@@ -1,0 +1,3431 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>夢幻模擬戰 — 配裝與傷害效益計算工具</title>
+<style>
+:root {
+  --bg: #0f131a;
+  --surface: #171d27;
+  --surface-2: #1e2634;
+  --surface-3: #263042;
+  --line: #2e3a4f;
+  --line-2: #3d4d68;
+  --ink: #e8eef7;
+  --ink-2: #a9b7cc;
+  --ink-3: #74849d;
+  --accent: #e5a93c;
+  --accent-dim: rgba(229, 169, 60, 0.16);
+  --good: #34d399;
+  --bad: #f87171;
+  --c0: #f59e0b;
+  --c1: #38bdf8;
+  --c2: #34d399;
+  --c3: #f472b6;
+  --radius: 10px;
+  --font: "Segoe UI", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+  --mono: "Cascadia Code", "Consolas", "SFMono-Regular", monospace;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+button, input, select { font-family: inherit; font-size: inherit; color: inherit; }
+input[type="number"], input[type="text"], select {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 5px 8px;
+  color: var(--ink);
+  outline: none;
+  transition: border-color .15s;
+}
+input:focus, select:focus { border-color: var(--accent); }
+button {
+  background: var(--surface-3);
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  padding: 5px 11px;
+  cursor: pointer;
+  color: var(--ink);
+  font-weight: 500;
+  transition: background .15s, border-color .15s, transform .05s;
+}
+button:hover { background: #313e55; border-color: #53688c; }
+button:active { transform: translateY(1px); }
+button.primary {
+  background: var(--accent);
+  color: #14171f;
+  border-color: var(--accent);
+  font-weight: 700;
+}
+button.primary:hover { filter: brightness(1.08); }
+button.ghost { background: transparent; border-color: var(--line); color: var(--ink-2); }
+button.ghost:hover { background: var(--surface-2); color: var(--ink); }
+button.sm { padding: 3px 8px; font-size: 12px; }
+button.danger { color: var(--bad); border-color: rgba(248,113,113,.35); background: rgba(248,113,113,.08); }
+button.danger:hover { background: rgba(248,113,113,.18); }
+
+/* Header */
+header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(15, 19, 26, 0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+  padding: 10px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand-logo {
+  width: 30px; height: 30px; border-radius: 8px;
+  background: linear-gradient(135deg, #f59e0b, #b45309);
+  display: grid; place-items: center;
+  font-weight: 800; color: #111; font-size: 15px;
+  box-shadow: 0 2px 10px rgba(245,158,11,.3);
+}
+.brand h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: .02em; }
+.brand .sub { font-size: 11.5px; color: var(--ink-3); }
+.toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 9px; border-radius: 999px;
+  font-size: 11.5px; background: var(--surface-2); border: 1px solid var(--line);
+  color: var(--ink-2);
+}
+.badge.ok { border-color: rgba(52,211,153,.4); color: var(--good); }
+.badge.warn { border-color: rgba(245,158,11,.4); color: var(--accent); }
+
+main { max-width: 1560px; margin: 0 auto; padding: 16px 20px 48px; display: flex; flex-direction: column; gap: 16px; }
+
+/* Defender Bar */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+}
+.card-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; margin-bottom: 12px; flex-wrap: wrap;
+}
+.card-title { font-size: 14.5px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.defender-grid {
+  display: grid;
+  grid-template-columns: 2.2fr 1.1fr 1fr 1fr 1fr 1.3fr;
+  gap: 12px;
+  align-items: end;
+}
+@media (max-width: 1100px) { .defender-grid { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 680px) {
+  header { padding: 10px 12px; }
+  main { padding: 10px 10px 40px; gap: 12px; }
+  .card { padding: 11px 12px; }
+  .defender-grid { grid-template-columns: repeat(2, 1fr); gap: 9px; }
+  .builds-wrap { grid-template-columns: 1fr; }
+  .params-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .picker-row, .picker-row-3 { grid-template-columns: 1fr; }
+  .chart-box { height: 300px; }
+  .tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 8px; }
+  .tabs button { white-space: nowrap; flex: none; }
+  .marginal-grid { grid-template-columns: 1fr; }
+  .m-row { grid-template-columns: 105px 1fr 105px; gap: 6px; font-size: 12px; }
+  input[type="number"], input[type="text"], select { font-size: 15px; padding: 6px 8px; }
+}
+
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field label { font-size: 11.5px; color: var(--ink-2); display: flex; justify-content: space-between; align-items: center; gap: 6px; min-width: 0; }
+.field label span.hint { color: var(--ink-3); font-size: 11px; flex-shrink: 1; min-width: 0; }
+.range-row { display: flex; align-items: center; gap: 8px; }
+.range-row input[type="range"] { flex: 1; accent-color: var(--accent); cursor: pointer; }
+.range-row input[type="number"] { width: 82px; text-align: right; font-family: var(--mono); }
+
+.seg {
+  display: inline-flex;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 2px;
+  gap: 2px;
+}
+.seg button {
+  border: 0; background: transparent; padding: 4px 10px; font-size: 12px; color: var(--ink-2); border-radius: 5px;
+}
+.seg button.active { background: var(--accent); color: #14171f; font-weight: 700; }
+
+/* Builds Grid */
+.builds-wrap {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+  gap: 18px;
+}
+.build-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--bcolor, var(--accent));
+  border-radius: 12px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+}
+.build-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+.build-name-wrap { display: flex; align-items: center; gap: 9px; flex: 1; min-width: 0; }
+.dot { width: 12px; height: 12px; border-radius: 50%; background: var(--bcolor); flex: none; }
+.build-name {
+  font-weight: 700; font-size: 15px; background: transparent;
+  border: 1px solid transparent; padding: 4px 8px; border-radius: 6px; width: 100%;
+}
+.build-name:hover, .build-name:focus { border-color: var(--line-2); background: var(--bg); }
+
+/* KPI Strip inside build card */
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 11px 12px;
+}
+.kpi { display: flex; flex-direction: column; gap: 2px; }
+.kpi .k-lbl { font-size: 11.5px; color: var(--ink-3); }
+.kpi .k-val { font-family: var(--mono); font-size: 17px; font-weight: 700; color: var(--ink); }
+.kpi .k-sub { font-size: 11.5px; color: var(--ink-2); font-family: var(--mono); }
+.kpi.main .k-val { color: var(--bcolor); }
+
+.stat-breakdown {
+  font-size: 12px;
+  font-family: var(--mono);
+  color: var(--ink-2);
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 11px;
+  line-height: 1.55;
+}
+.stat-breakdown b { color: var(--ink); }
+.stat-breakdown .hl { color: var(--accent); font-weight: 700; }
+
+.field.is-locked { opacity: .42; }
+.field.is-locked input, .field.is-locked label { cursor: not-allowed !important; }
+.field.is-locked input { background: #141922; color: var(--ink-3); border-color: #222a38; }
+
+.qbuff-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  background: rgba(245, 158, 11, 0.05);
+  border: 1px solid rgba(245, 158, 11, 0.22);
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+.qbuff-bar .q-title { font-size: 11.5px; color: var(--accent); font-weight: 700; margin-right: 2px; }
+.qbuff-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2);
+  background: var(--bg);
+  color: var(--ink-2);
+  cursor: pointer;
+  user-select: none;
+  transition: all .12s;
+}
+.qbuff-pill input { width: auto; margin: 0; accent-color: var(--accent); }
+.qbuff-pill.on {
+  border-color: rgba(52, 211, 153, 0.55);
+  background: rgba(52, 211, 153, 0.12);
+  color: var(--good);
+  font-weight: 600;
+}
+.src-hint { color: var(--good) !important; font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+
+/* Accordion Drawers inside build card */
+details.picker {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 13px;
+}
+details.picker summary {
+  cursor: pointer; font-weight: 600; font-size: 13px; color: var(--ink);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; list-style: none;
+  padding: 2px 0;
+}
+details.picker summary::-webkit-details-marker { display: none; }
+details.picker summary::after { content: "▾"; color: var(--ink-3); transition: transform .15s; flex: none; }
+details.picker[open] summary::after { transform: rotate(180deg); }
+.picker-body { margin-top: 12px; display: flex; flex-direction: column; gap: 11px; }
+.picker-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.picker-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.search-select { display: flex; flex-direction: column; gap: 5px; }
+.search-select input { font-size: 13px; padding: 6px 9px; }
+.search-select select { font-size: 13px; padding: 6px 8px; }
+.info-box {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 9px 11px;
+  font-size: 12px;
+  color: var(--ink-2);
+  max-height: 130px;
+  overflow-y: auto;
+  line-height: 1.6;
+}
+.info-box b { color: var(--ink); }
+.info-box .tag {
+  display: inline-block; padding: 1px 6px; border-radius: 4px;
+  background: var(--surface-3); color: var(--accent); font-size: 11px; margin-right: 5px;
+}
+
+/* Numeric params grid inside build card (2-col breathable layout!) */
+.params-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px 14px;
+}
+.params-grid .field input[type="number"] {
+  width: 100%; text-align: right; font-family: var(--mono); padding: 6px 9px;
+}
+.hits-row { display: flex; gap: 4px; align-items: center; }
+.hits-row input { flex: 1; min-width: 0; }
+.hits-row button { padding: 3px 6px; font-size: 11px; }
+.final-stat-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 6px 10px; border-radius: 6px;
+  background: var(--accent-dim); border: 1px solid rgba(229,169,60,.3);
+  font-size: 12.5px;
+}
+.final-stat-bar strong { font-family: var(--mono); font-size: 14px; color: var(--accent); }
+
+/* Analytics Tabs & Charts */
+.tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--line); padding-bottom: 10px; flex-wrap: wrap; }
+.tabs button { background: transparent; border: 1px solid transparent; color: var(--ink-2); padding: 6px 13px; }
+.tabs button.active { background: var(--surface-3); border-color: var(--line-2); color: var(--accent); font-weight: 700; }
+.tab-panel { display: none; padding-top: 14px; }
+.tab-panel.active { display: block; }
+
+.chart-controls {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; flex-wrap: wrap; margin-bottom: 10px;
+}
+.chart-controls .grp { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-2); }
+.chart-controls input[type="number"] { width: 76px; text-align: right; font-family: var(--mono); padding: 4px 6px; }
+.chart-box {
+  position: relative;
+  width: 100%;
+  height: 380px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+canvas.chart { width: 100%; height: 100%; display: block; cursor: crosshair; }
+.chart-tooltip {
+  position: absolute;
+  pointer-events: none;
+  background: rgba(18, 23, 33, 0.95);
+  border: 1px solid var(--line-2);
+  border-radius: 7px;
+  padding: 8px 11px;
+  font-size: 12px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.45);
+  display: none;
+  z-index: 10;
+  min-width: 190px;
+}
+.chart-tooltip .tt-head { font-weight: 700; margin-bottom: 5px; color: var(--accent); font-family: var(--mono); }
+.chart-tooltip .tt-row { display: flex; justify-content: space-between; gap: 14px; font-family: var(--mono); margin: 2px 0; }
+
+.crossover-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.chip {
+  background: var(--surface-2); border: 1px solid var(--line);
+  border-radius: 7px; padding: 6px 10px; font-size: 12px;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.chip b { color: var(--accent); font-family: var(--mono); }
+
+/* Marginal Efficiency */
+.marginal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; }
+.m-card { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.m-row { display: grid; grid-template-columns: 125px 1fr 125px; gap: 10px; align-items: center; margin: 8px 0; font-size: 12.5px; }
+.m-bar-bg { height: 10px; background: var(--surface-2); border-radius: 5px; overflow: hidden; }
+.m-bar-fill { height: 100%; border-radius: 5px; background: var(--bcolor, var(--accent)); }
+.m-val { text-align: right; font-family: var(--mono); font-size: 12px; }
+.equiv-box {
+  margin-top: 10px; padding: 8px 10px; border-radius: 6px;
+  background: var(--surface-2); font-size: 12px; color: var(--ink-2); line-height: 1.6;
+}
+.equiv-box b { color: var(--ink); font-family: var(--mono); }
+
+/* Tables */
+table.data-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; font-family: var(--mono); }
+table.data-tbl th, table.data-tbl td {
+  padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: right;
+}
+table.data-tbl th { color: var(--ink-2); font-family: var(--font); font-weight: 600; background: var(--surface-2); position: sticky; top: 0; }
+table.data-tbl tr:hover td { background: rgba(255,255,255,.03); }
+table.data-tbl tr.cur-row td { background: var(--accent-dim); }
+.pos { color: var(--good); }
+.neg { color: var(--bad); }
+
+/* Reverse Solver & Battle Check */
+.solver-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 14px; }
+@media (max-width: 900px) { .solver-grid { grid-template-columns: 1fr; } }
+.result-banner {
+  background: var(--bg); border: 1px solid var(--line-2); border-radius: 8px;
+  padding: 12px 14px; margin-top: 10px; font-size: 13px; line-height: 1.65;
+}
+.result-banner .big { font-size: 20px; font-weight: 800; color: var(--accent); font-family: var(--mono); }
+
+.formula-note {
+  font-size: 12px; color: var(--ink-3); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px;
+}
+.formula-note code { font-family: var(--mono); color: var(--ink-2); background: var(--bg); padding: 1px 5px; border-radius: 4px; }
+
+/* Page switcher & Account Stats Page */
+.page-nav { display: flex; gap: 6px; }
+.page-nav button { padding: 6px 13px; border-radius: 7px; font-weight: 600; font-size: 13px; }
+.page-nav button.active { background: var(--accent); color: #14171f; border-color: var(--accent); }
+.page-section { display: none; flex-direction: column; gap: 16px; }
+.page-section.active { display: flex; }
+
+.profile-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+.enchant-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+.enchant-table th, .enchant-table td { padding: 6px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+.enchant-table input[type="number"] { width: 72px; text-align: right; font-family: var(--mono); padding: 4px 6px; }
+
+/* Trigger & Heart Fetter Checklists inside Build Card */
+.trigger-box {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.trigger-box-title {
+  font-size: 12px; font-weight: 700; color: var(--ink);
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px;
+}
+.trig-item {
+  display: flex; align-items: flex-start; gap: 7px;
+  font-size: 12px; color: var(--ink-2); cursor: pointer;
+  padding: 4px 6px; border-radius: 5px; background: var(--surface);
+  border: 1px solid transparent;
+}
+.trig-item:hover { border-color: var(--line-2); }
+.trig-item.on { border-color: rgba(229,169,60,.45); background: rgba(229,169,60,.08); color: var(--ink); }
+.trig-item input { margin-top: 2px; flex: none; accent-color: var(--accent); }
+.trig-badge {
+  display: inline-block; padding: 1px 5px; border-radius: 4px;
+  font-size: 11px; font-family: var(--mono); font-weight: 700;
+  background: var(--surface-3); color: var(--accent); margin-right: 4px;
+}
+.trig-badge.def { color: var(--ink-3); font-weight: 500; }
+.trig-src {
+  display: inline-block; padding: 0 4px; border-radius: 3px;
+  font-size: 10.5px; background: var(--surface-2); color: var(--ink-3); margin-right: 4px;
+}
+.bonus-summary { font-size: 11.5px; color: var(--good); font-family: var(--mono); }
+.passive-row {
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 8px;
+  background: rgba(52, 211, 153, 0.08); border: 1px solid rgba(52, 211, 153, 0.3);
+  border-radius: 6px; font-size: 11.5px; color: var(--good);
+}
+.passive-pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  background: rgba(52, 211, 153, 0.14); padding: 2px 7px; border-radius: 999px; font-weight: 600;
+}
+.slider-item {
+  background: var(--surface); border: 1px solid var(--line-2); border-radius: 7px;
+  padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;
+}
+.slider-head {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+  font-size: 12.5px;
+}
+.slider-head strong { color: var(--accent); font-family: var(--mono); }
+.slider-desc { font-size: 11.5px; color: var(--ink-3); line-height: 1.45; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-logo">夢</div>
+    <div>
+      <h1>夢幻模擬戰 — 配裝與傷害效益計算工具</h1>
+      <div class="sub">結合拆包設定表（英雄／裝備／技能／附魔／兵種克制）與動態防禦交點・邊際效益分析</div>
+    </div>
+  </div>
+  <div class="toolbar">
+    <div class="page-nav" id="pageNav">
+      <button class="active" data-page="pageCalc">⚔️ 傷害試算</button>
+      <button class="ghost" data-page="pageProfile">🛠️ 養成數值設定</button>
+    </div>
+    <span id="dataBadge" class="badge">載入資料中…</span>
+    <button class="primary" id="btnAddBuild">+ 新增對比方案</button>
+    <button class="ghost" id="btnResetBlank" title="清空為空白的 α / β">重設空白</button>
+    <button class="ghost" id="btnImportJson" title="匯入 langrisser_calc_data.json 更新資料">匯入拆包 JSON</button>
+    <input type="file" id="fileJson" accept=".json" style="display:none">
+    <button class="ghost" id="btnSaveLocal" title="儲存目前配裝到瀏覽器">儲存設定</button>
+  </div>
+</header>
+
+<main>
+<div id="pageCalc" class="page-section active">
+  <!-- 1. 防守方共用設定 -->
+  <section class="card">
+    <div class="card-head">
+      <div class="card-title">🛡️ 防守方（目標敵人）設定 &amp; 檢視模式</div>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <div class="seg" id="arenaModeSeg" title="競技模式會在 (1+強化比率)×(白字+綠字) 之後額外加上競技精通數值">
+          <button data-arena="0" class="active">一般模式 (PVE)</button>
+          <button data-arena="1">競技模式 (PVP +競技精通)</button>
+        </div>
+        <div class="seg" id="dmgModeSeg">
+          <button data-mode="normal" class="active">無暴擊</button>
+          <button data-mode="crit">暴擊</button>
+          <button data-mode="expected">暴擊期望值</button>
+        </div>
+      </div>
+    </div>
+    <div class="defender-grid">
+      <div class="field">
+        <label>敵方基礎防禦 / 魔防 <span class="hint" id="effDefHint">強化+地形後：—</span></label>
+        <div class="range-row">
+          <input type="range" id="defSlider" min="0" max="2000" step="10" value="700">
+          <input type="number" id="defVal" value="700" step="10">
+        </div>
+      </div>
+      <div class="field">
+        <label>敵方兵種 <span class="hint">自動帶入克制</span></label>
+        <select id="defArmy">
+          <option value="0">不指定（手動填克制）</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>目標防禦 Buff (%) <span class="hint">超絕/強化</span></label>
+        <input type="number" id="defBuffPct" value="0" step="5">
+      </div>
+      <div class="field">
+        <label>目標破防 Debuff (%) <span class="hint">破甲/降防</span></label>
+        <input type="number" id="defDebuffPct" value="0" step="5">
+      </div>
+      <div class="field">
+        <label>地形增防 (%)</label>
+        <input type="number" id="defTerrain" value="0" step="5">
+      </div>
+      <div class="field">
+        <label>一般減傷 / 乘算減傷 (%)</label>
+        <div style="display:flex;gap:5px">
+          <input type="number" id="defDrGen" value="0" step="5" title="一般減傷 (%) 加減區" placeholder="一般" style="width:50%">
+          <input type="number" id="defDrMul" value="0" step="5" title="乘算減傷 (%) 獨立乘區" placeholder="乘算" style="width:50%">
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;align-items:center;font-size:12px;color:var(--ink-3)">
+      <span>快捷目標狀態：</span>
+      <button class="sm ghost" data-def-quick="buff20">防禦強化 +20%</button>
+      <button class="sm ghost" data-def-quick="debuff20">破防 -20%</button>
+      <button class="sm ghost" data-def-quick="debuff30">破防 -30%</button>
+      <button class="sm ghost" data-terrain="0">平地 0%</button>
+      <button class="sm ghost" data-terrain="20">樹林/城牆 +20%</button>
+      <button class="sm ghost" data-def-quick="clear">清除目標 Buff/Debuff</button>
+    </div>
+  </section>
+
+  <!-- 2. 多組配裝對比卡片 -->
+  <section class="builds-wrap" id="buildsWrap"></section>
+
+  <!-- 3. 視覺化效益分析區 -->
+  <section class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+      <div class="card-title">📊 視覺化效益與交點分析</div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span style="font-size:12px;color:var(--ink-3)">分析口徑：</span>
+        <div class="seg" id="dmgModeSegBottom">
+          <button class="active" data-mode="normal">無暴擊</button>
+          <button data-mode="crit">暴擊</button>
+          <button data-mode="expected">期望傷害</button>
+        </div>
+      </div>
+    </div>
+    <div class="tabs" id="chartTabs">
+      <button class="active" data-tab="t-def">📈 傷害 vs 敵方防禦曲線（交點分析）</button>
+      <button data-tab="t-dr">📉 傷害 vs 敵方減傷% 曲線</button>
+      <button data-tab="t-marginal">⚖️ 邊際效益（附魔／精通石換算）</button>
+      <button data-tab="t-solver">🎯 防禦交點反推 &amp; 實戰傷害核對</button>
+      <button data-tab="t-table">📋 防禦階梯對照表</button>
+    </div>
+
+    <!-- Tab 1: Damage vs Def -->
+    <div class="tab-panel active" id="t-def">
+      <div class="chart-controls">
+        <div class="grp">
+          <span>掃描防禦範圍：</span>
+          <input type="number" id="defMin" value="200" step="50">
+          <span>～</span>
+          <input type="number" id="defMax" value="1600" step="50">
+          <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;margin-left:8px">
+            <input type="checkbox" id="chkDiffMode"> 改顯示差值曲線（各方案 − 方案 α）
+          </label>
+        </div>
+        <div class="grp" style="font-size:12px;color:var(--ink-3)">
+          移動滑鼠查看精確傷害與差值；虛線標示當前敵防與自動求解的交點
+        </div>
+      </div>
+      <div class="chart-box">
+        <canvas id="chartDef" class="chart"></canvas>
+        <div id="ttDef" class="chart-tooltip"></div>
+      </div>
+      <div id="defCrossovers" class="crossover-chips"></div>
+    </div>
+
+    <!-- Tab 2: Damage vs DR -->
+    <div class="tab-panel" id="t-dr">
+      <div class="chart-controls">
+        <div class="grp">
+          <span>掃描敵方一般減傷範圍 (%)：</span>
+          <input type="number" id="drMin" value="0" step="5">
+          <span>～</span>
+          <input type="number" id="drMax" value="90" step="5">
+          <span style="margin-left:8px;color:var(--ink-3)">固定當前敵防與地形，觀察高增傷 vs 高面板在減傷環境下的抗稀釋曲線</span>
+        </div>
+      </div>
+      <div class="chart-box">
+        <canvas id="chartDr" class="chart"></canvas>
+        <div id="ttDr" class="chart-tooltip"></div>
+      </div>
+      <div id="drCrossovers" class="crossover-chips"></div>
+    </div>
+
+    <!-- Tab 3: Marginal Efficiency -->
+    <div class="tab-panel" id="t-marginal">
+      <div style="font-size:12.5px;color:var(--ink-2);margin-bottom:10px">
+        在<b>當前敵方防禦與減傷條件</b>下，計算每一組配裝再額外增加 1 單位屬性所帶來的實際傷害增量與相對收益 %，協助評估附魔詞條、精通石與裝備替換。
+      </div>
+      <div id="marginalWrap" class="marginal-grid"></div>
+    </div>
+
+    <!-- Tab 4: Reverse Solver & Battle Verification -->
+    <div class="tab-panel" id="t-solver">
+      <div class="solver-grid">
+        <div class="card" style="background:var(--surface-2)">
+          <div class="card-title" style="margin-bottom:10px">🎯 防禦交點反推（Excel「變數為差值」升級版）</div>
+          <div class="picker-row-3">
+            <div class="field">
+              <label>方案 A</label>
+              <select id="solveA"></select>
+            </div>
+            <div class="field">
+              <label>方案 B</label>
+              <select id="solveB"></select>
+            </div>
+            <div class="field">
+              <label>目標差值 (A − B)</label>
+              <input type="number" id="solveDiff" value="0" step="100">
+            </div>
+          </div>
+          <div id="solverOut" class="result-banner"></div>
+        </div>
+
+        <div class="card" style="background:var(--surface-2)">
+          <div class="card-title" style="margin-bottom:10px">🔍 實戰傷害反核對（對照 Excel「傷害確認」）</div>
+          <div class="picker-row-3">
+            <div class="field">
+              <label>敵方最大生命</label>
+              <input type="number" id="chkMaxHp" value="12353" step="100">
+            </div>
+            <div class="field">
+              <label>受擊後剩餘生命</label>
+              <input type="number" id="chkRemHp" value="10336" step="100">
+            </div>
+            <div class="field">
+              <label>其中固定傷害</label>
+              <input type="number" id="chkFixDmg" value="0" step="100">
+            </div>
+          </div>
+          <div id="verifyOut" class="result-banner"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 5: Step Table -->
+    <div class="tab-panel" id="t-table">
+      <div class="chart-controls">
+        <div class="grp">
+          <span>起始防禦：</span><input type="number" id="tblStart" value="400" step="50">
+          <span>結束防禦：</span><input type="number" id="tblEnd" value="1500" step="50">
+          <span>間隔：</span><input type="number" id="tblStep" value="100" step="50">
+        </div>
+        <button class="sm" id="btnCopyCsv">複製 CSV</button>
+      </div>
+      <div style="max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:8px">
+        <table class="data-tbl" id="stepTable"></table>
+      </div>
+    </div>
+  </section>
+
+  <div class="formula-note">
+    <b>計算公式說明：</b>
+    <code>最終攻智 = 進場白字 × (1 + (裝備技能% + 強化%) / 100)</code>；
+    <code>有效攻智 = 最終攻智 × (1 + (職業克制% + 技能克制%) / 100)</code>；
+    <code>有效防禦 = 敵方防禦 × (1 + 地形增防% / 100) × (1 − 無視防禦% / 100)</code>（無視防禦在敵方防禦強化與地形乘算後生效）；<br>
+    <code>單體傷害 = max(0, 有效攻智 − 有效防禦) ÷ 2 × 段數 × 增減傷乘區 × 技能倍率</code>（預設 20 段 → 等效 ×10）；
+    <code>範圍 AOE 傷害 = max(0, 有效攻智 − 有效防禦) × 段數 × 增減傷乘區 × 技能倍率</code>（預設 10 段 → 等效 ×10，同倍率與 20 段單體總傷一致）；
+    <code>暴擊傷害 = 無暴擊傷害 × (1.3 + 暴擊增傷%/100)</code>。
+  </div>
+</div>
+
+<!-- 獨立頁面：我的帳號養成數值設定 -->
+<div id="pageProfile" class="page-section">
+  <section class="card">
+    <div class="card-head">
+      <div class="card-title">🛠️ 我的帳號養成數值設定（鑄紋 / 附魔 / 神契 / 聖鏡）</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="primary" id="btnProfileAllMax">一鍵全部預設滿</button>
+        <button id="btnApplyProfileAll">將養成數值套用到所有方案</button>
+      </div>
+    </div>
+    <div id="profileSummaryBar" class="final-stat-bar" style="margin-bottom:14px"></div>
+
+    <div class="profile-grid">
+      <!-- 1. 附魔數值 -->
+      <div class="card" style="background:var(--surface-2)">
+        <div class="card-head" style="margin-bottom:8px">
+          <div class="card-title">✨ 附魔詞條（%數 與 +值）</div>
+          <button class="sm primary" id="btnEnchantMax">預設滿（滿%無加值）</button>
+        </div>
+        <div class="field" style="margin-bottom:8px">
+          <label>附魔完成度快捷比例 <span class="hint">依滿%上限自動縮放（武器15%/防5%/頭5%/飾10%）</span></label>
+          <select id="profEnchantPctScale">
+            <option value="custom">自訂數值</option>
+            <option value="100">100%（滿%：總計 35% + 0）</option>
+            <option value="90">90%（約 31.5%）</option>
+            <option value="80">80%（約 28.0%）</option>
+            <option value="70">70%（約 24.5%）</option>
+            <option value="60">60%（約 21.0%）</option>
+            <option value="50">50%（約 17.5%）</option>
+            <option value="40">40%（約 14.0%）</option>
+            <option value="30">30%（約 10.5%）</option>
+            <option value="20">20%（約 7.0%）</option>
+            <option value="10">10%（約 3.5%）</option>
+          </select>
+        </div>
+        <table class="enchant-table">
+          <thead><tr><th>部位（滿%上限）</th><th>攻/智 %</th><th>攻/智 +值</th></tr></thead>
+          <tbody>
+            <tr><td>武器 (15%)</td><td><input type="number" id="enW_pct" step="0.5"></td><td><input type="number" id="enW_flat" step="5"></td></tr>
+            <tr><td>防具 (5%)</td><td><input type="number" id="enA_pct" step="0.5"></td><td><input type="number" id="enA_flat" step="5"></td></tr>
+            <tr><td>頭飾 (5%)</td><td><input type="number" id="enH_pct" step="0.5"></td><td><input type="number" id="enH_flat" step="5"></td></tr>
+            <tr><td>飾品 (10%)</td><td><input type="number" id="enO_pct" step="0.5"></td><td><input type="number" id="enO_flat" step="5"></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 2. 神契石板（預設滿） & 晨曦之祝共用數值 -->
+      <div class="card" style="background:var(--surface-2)">
+        <div class="card-head" style="margin-bottom:8px">
+          <div class="card-title">⚡ 神契石板（預設滿）＆ 晨曦之祝（共用）</div>
+          <div style="display:flex;gap:4px">
+            <button class="sm" id="btnDawn90">晨曦 90%</button>
+            <button class="sm primary" id="btnCovMax">全部滿 (100%)</button>
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:8px">
+          <label>出戰神契石板 <span class="hint">石板預設滿 100%</span></label>
+          <select id="profCovId"></select>
+        </div>
+        <div class="picker-row" style="margin-bottom:10px">
+          <div class="field">
+            <label>石板攻擊（滿）</label>
+            <input type="number" id="profCovAtk" step="1">
+          </div>
+          <div class="field">
+            <label>石板智力（滿）</label>
+            <input type="number" id="profCovMag" step="1">
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:8px">
+          <label>晨曦之祝共用屬性進度 <span class="hint">全 9 神契共用，滿值 攻+75 / 智+75（一般封頂 90%）</span></label>
+          <select id="profDawnScale">
+            <option value="100">100%（全滿：攻+75 / 智+75）</option>
+            <option value="90">90%（一般封頂：攻+68 / 智+68）</option>
+            <option value="80">80%（攻+60 / 智+60）</option>
+            <option value="70">70%（攻+53 / 智+53）</option>
+            <option value="60">60%（攻+45 / 智+45）</option>
+            <option value="50">50%（攻+38 / 智+38）</option>
+            <option value="40">40%（攻+30 / 智+30）</option>
+            <option value="30">30%（攻+23 / 智+23）</option>
+            <option value="20">20%（攻+15 / 智+15）</option>
+            <option value="10">10%（攻+8 / 智+8）</option>
+            <option value="0">0%（不計晨曦外圍）</option>
+          </select>
+        </div>
+        <div class="picker-row">
+          <div class="field">
+            <label>晨曦共用攻擊（實得）</label>
+            <input type="number" id="profDawnAtk" step="1">
+          </div>
+          <div class="field">
+            <label>晨曦共用智力（實得）</label>
+            <input type="number" id="profDawnMag" step="1">
+          </div>
+        </div>
+        <div id="covTotalHint" style="font-size:11.5px;color:var(--ink-3);margin-top:6px"></div>
+      </div>
+
+      <!-- 3. 鑄紋數值 -->
+      <div class="card" style="background:var(--surface-2)">
+        <div class="card-head" style="margin-bottom:8px">
+          <div class="card-title">🔰 鑄紋數值</div>
+          <button class="sm primary" id="btnCastMax">預設滿</button>
+        </div>
+        <label style="display:flex;align-items:center;gap:6px;margin-bottom:10px;cursor:pointer;font-size:12.5px">
+          <input type="checkbox" id="profCastAutoMax" checked>
+          <span>自動採用所選英雄拆包滿級鑄紋（物理／魔法輸出封頂皆為 +150）</span>
+        </label>
+        <div class="picker-row">
+          <div class="field">
+            <label>自訂鑄紋攻擊（未選英雄或關閉自動時用）</label>
+            <input type="number" id="profCastAtk" value="150" step="10">
+          </div>
+          <div class="field">
+            <label>自訂鑄紋智力</label>
+            <input type="number" id="profCastMag" value="150" step="10">
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. 聖鏡 & 一般精通 & 競技精通 -->
+      <div class="card" style="background:var(--surface-2)">
+        <div class="card-head" style="margin-bottom:8px">
+          <div class="card-title">🪞 聖鏡 &amp; 精通石（一般／競技分開）</div>
+          <button class="sm primary" id="btnMirrorMax">預設滿</button>
+        </div>
+        <div class="picker-row" style="margin-bottom:8px">
+          <div class="field">
+            <label>一般精通 攻擊 (+) <span class="hint">進綠字，預設滿 80</span></label>
+            <input type="number" id="profMasteryAtk" value="80" step="5">
+          </div>
+          <div class="field">
+            <label>一般精通 智力 (+) <span class="hint">進綠字，預設滿 80</span></label>
+            <input type="number" id="profMasteryMag" value="80" step="5">
+          </div>
+        </div>
+        <div class="picker-row" style="margin-bottom:8px">
+          <div class="field">
+            <label>競技精通 攻擊 (+) <span class="hint">競技模式乘完後再加，滿 60</span></label>
+            <input type="number" id="profArenaAtk" value="60" step="5">
+          </div>
+          <div class="field">
+            <label>競技精通 智力 (+) <span class="hint">競技模式乘完後再加，滿 60</span></label>
+            <input type="number" id="profArenaMag" value="60" step="5">
+          </div>
+        </div>
+        <div class="picker-row">
+          <div class="field">
+            <label>聖鏡 攻擊 (+) <span class="hint">目前實裝滿 50</span></label>
+            <input type="number" id="profMirrorAtk" value="50" step="5">
+          </div>
+          <div class="field">
+            <label>聖鏡 智力 (+) <span class="hint">目前實裝滿 50</span></label>
+            <input type="number" id="profMirrorMag" value="50" step="5">
+          </div>
+        </div>
+        <div style="font-size:11.5px;color:var(--ink-3);margin-top:10px;line-height:1.6">
+          <b>精確計算結構：</b><br>
+          <code>白字 = Lv70(星數) × (1 + 5小心+大心30%) + 全職業精通獎勵</code><br>
+          <code>綠字 = 裝備白值 + 白字 × (附魔2件% + 4部位附魔%) + 附魔+值 + 鑄紋 + 一般精通(80) + 神契 + 聖鏡(50)</code><br>
+          <code>最終攻智 = (1 + 強化比率) × (白字 + 綠字) + [競技模式時 + 競技精通(60)]</code>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. 晨曦之祝中間詞條（全 9 神契共用） -->
+    <div class="card" style="background:var(--surface-2);margin-top:14px">
+      <div class="card-head" style="margin-bottom:8px">
+        <div class="card-title">🌟 晨曦之祝中間詞條（全 9 神契共用 · 含拆包增減傷類別）</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="sm primary" id="btnDawnBuffDefault">套用主流輸出滿值</button>
+          <button class="sm" id="btnDawnBuffClear">全部清空</button>
+        </div>
+      </div>
+      <div style="font-size:12px;color:var(--ink-3);margin-bottom:8px;line-height:1.5">
+        各神契中間格可洗出 1 條詞條並全帳號共用；攻擊向詞條會自動帶入「傷害試算」頁對應的乘區（如 <b>索爾範圍傷／奧丁範圍3人</b> 進<code>技能增傷區</code>，<b>菲依雅／奧丁／提爾／洛基／海姆達爾</b> 進<code>一般增傷區</code>，<b>提爾暴傷</b> 進<code>暴傷</code>）。
+      </div>
+      <div style="overflow-x:auto">
+        <table class="enchant-table" id="dawnCenterTable" style="min-width:620px">
+          <thead>
+            <tr>
+              <th style="width:82px">神契</th>
+              <th>中間詞條選擇</th>
+              <th style="width:78px">數值 (%)</th>
+              <th style="width:185px">拆包乘區類別</th>
+            </tr>
+          </thead>
+          <tbody id="dawnCenterBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+</main>
+
+<!-- 預先拆包的輕量遊戲設定檔（雙擊開啟即刻載入，無須伺服器） -->
+<script src="langrisser_calc_data.js"></script>
+<script>
+(() => {
+  const COLORS = ["#f59e0b", "#38bdf8", "#34d399", "#f472b6"];
+  const GREEK = ["α", "β", "γ", "δ"];
+  const STORAGE_KEY = "langrisser_dmg_calc_v1";
+  const COMMON_BUFFS = [
+    { id: "fb", name: "超絕攻智", stat: "buffPct", val: 20, defaultOn: true },
+    { id: "cmd", name: "攻擊指揮", stat: "buffPct", val: 10, defaultOn: false },
+    { id: "fbDmg", name: "超絕特效增傷", stat: "dmgGen", val: 15, defaultOn: false },
+    { id: "miracle", name: "神跡", stat: "dmgGen", val: 15, defaultOn: false },
+    { id: "atkBless", name: "進擊加護", stat: "dmgGen", val: 30, defaultOn: false },
+  ];
+
+  let GAME = window.LANGRISSER_CALC_DATA || null;
+  let HERO_MAP = new Map();
+  let EQUIP_MAP = new Map();
+  let SKILL_MAP = new Map();
+  let SOLDIER_MAP = new Map();
+  let RES_MAP = new Map();
+  let COV_MAP = new Map();
+  let RESTRAINT_MAP = new Map(); // "atk_def" -> pct
+
+  const ENCHANT_MAX_PCT = { w: 15, a: 5, h: 5, o: 10 };
+
+  function defaultProfile() {
+    return {
+      enchantScale: "100",
+      enchant: {
+        w: { pct: 15, flat: 0 },
+        a: { pct: 5, flat: 0 },
+        h: { pct: 5, flat: 0 },
+        o: { pct: 10, flat: 0 },
+      },
+      covId: 0,
+      covAtk: 45,
+      covMag: 45,
+      dawnScale: 90,
+      dawnAtk: 68,
+      dawnMag: 68,
+      dawnBuffs: {}, // covId -> { slot: 0|1|2|3, val: number }
+      castAutoMax: true,
+      castAtk: 150,
+      castMag: 150,
+      mirrorAtk: 50,
+      mirrorMag: 50,
+      masteryAtk: 80,
+      masteryMag: 80,
+      arenaAtk: 60,
+      arenaMag: 60,
+    };
+  }
+
+  const state = {
+    schemaVersion: 3,
+    dmgMode: "normal", // normal | crit | expected
+    arenaMode: false,  // false = 一般 PVE；true = 競技 PVP (乘完強化比率後 + 競技精通)
+    defender: { def: 700, defBuff: 0, defDebuff: 0, armyTag: 0, terrain: 0, drGen: 0, drMul: 0 },
+    profile: defaultProfile(),
+    builds: [],
+  };
+
+  function indexGameData(data) {
+    GAME = data;
+    HERO_MAP = new Map();
+    EQUIP_MAP = new Map();
+    SKILL_MAP = new Map();
+    SOLDIER_MAP = new Map();
+    RES_MAP = new Map();
+    COV_MAP = new Map();
+    RESTRAINT_MAP = new Map();
+    const badge = document.getElementById("dataBadge");
+    if (!data) {
+      badge.textContent = "未載入拆包資料（純手動模式）";
+      badge.className = "badge warn";
+      return;
+    }
+    for (const h of data.heroes || []) HERO_MAP.set(h.id, h);
+    for (const e of data.equips || []) EQUIP_MAP.set(e.id, e);
+    for (const [k, s] of Object.entries(data.skills || {})) SKILL_MAP.set(Number(k), s);
+    for (const s of data.soldiers || []) SOLDIER_MAP.set(s.id, s);
+    for (const r of data.resonances || []) RES_MAP.set(r.id, r);
+    for (const c of data.covenants || []) COV_MAP.set(c.id, c);
+    for (const rel of data.restraint || []) {
+      RESTRAINT_MAP.set(`${rel.atk_tag}_${rel.def_tag}`, rel.atk_pct);
+    }
+    badge.textContent = `已載入拆包：${HERO_MAP.size} 英雄 / ${EQUIP_MAP.size} 裝備 / ${SOLDIER_MAP.size} 士兵`;
+    badge.className = "badge ok";
+
+    // Populate defender army dropdown (11 standard armies only)
+    const defArmy = document.getElementById("defArmy");
+    const curVal = defArmy.value;
+    defArmy.innerHTML = `<option value="0">不指定（手動填克制）</option>`;
+    for (const [tag, name] of Object.entries(data.army_tags || {})) {
+      const opt = document.createElement("option");
+      opt.value = tag;
+      opt.textContent = name;
+      defArmy.appendChild(opt);
+    }
+    defArmy.value = curVal || "0";
+
+    // Populate Covenant dropdown in Profile page (石板滿級；晨曦之祝為全9神契共用)
+    const covSel = document.getElementById("profCovId");
+    if (covSel) {
+      covSel.innerHTML = `<option value="0">— 自訂 / 不選神契 —</option>` +
+        (data.covenants || []).map(c => {
+          const fl = c.flat || {};
+          const a = fl["攻擊"] || 0, m = fl["智力"] || 0;
+          return `<option value="${c.id}">${c.name}：石板滿級 攻+${a} / 智+${m}</option>`;
+        }).join("");
+      if (!state.profile.covId && (data.covenants || []).length) {
+        const thor = data.covenants.find(c => c.name === "索爾") || data.covenants[0];
+        state.profile.covId = thor.id;
+        recalcProfileCov();
+      }
+      covSel.value = String(state.profile.covId || 0);
+    }
+    if (state.profile.dawnScale != null) recalcProfileDawn();
+    if (!state.profile.dawnBuffs || !Object.keys(state.profile.dawnBuffs).length) {
+      initDefaultDawnBuffs(false);
+    }
+  }
+
+  function makeBuild(overrides = {}) {
+    return Object.assign({
+      id: Math.random().toString(36).slice(2, 9),
+      name: "新配裝",
+      dmgType: "magic", // magic | phys
+      heroId: 0,
+      jobConnId: 0,
+      star: 6,
+      skillId: 0,
+      eqWeapon: 0,
+      eqArmor: 0,
+      eqHelm: 0,
+      eqAcc: 0,
+      soldierId: 0,
+      showAllEquips: false,
+      resonanceId: 0,
+      resonanceActive: true,
+      pickerOpen: false,
+      triggersOpen: false,
+      paramsOpen: true,
+      // Core numeric inputs (Excel compatible)
+      baseWhite: 558,
+      greenStat: 496,
+      overrideBase: false,
+      entryWhite: 1054,
+      equipPct: 18,
+      buffPct: 0,
+      dmgGen: 58,
+      dmgSkill: 0,
+      critDmg: 0,
+      critRate: 30,
+      skillMult: 0.36,
+      isAoe: false,     // false = 單體 (攻-防)/2 * 段數；true = AOE (攻-防) * 段數
+      hits: 20,
+      // Compound skill (second segment, e.g., 青龍破陣 single 1.7x + AOE 0.3x)
+      subEnabled: false,
+      subIsAoe: true,
+      subMult: 0.3,
+      subHits: 10,
+      subDmgSkill: 0,
+      defIgnore: 0,       // 無視比率防禦 (%) — 在敵方防禦強化與地形乘完後生效
+      classCounter: 0,
+      skillCounter: 0,
+      useProfile: false,  // 是否套用「養成數值設定頁」的附魔/鑄紋/神契/聖鏡綠字
+      commonBuffs: { fb: true }, // 常用 Buff 快捷勾選（預設勾選超絕攻智+20%）
+      activeTriggers: {}, // key -> boolean (天賦/技能/裝備/鑄紋條件)
+      sliderVals: {},     // sliderName -> number (層數/格數/BUFF數拉桿)
+      activeHearts: {},   // key -> boolean (心之羈絆觸發)
+    }, overrides);
+  }
+
+  // ---------------- Account Profile Helpers ----------------
+  function recalcProfileCov() {
+    const c = COV_MAP.get(Number(state.profile.covId));
+    if (!c) return;
+    const fl = c.flat || {};
+    state.profile.covAtk = fl["攻擊"] || 0;
+    state.profile.covMag = fl["智力"] || 0;
+  }
+
+  function recalcProfileDawn() {
+    const ds = (GAME && GAME.dawn_shared) || { 攻擊: 75, 智力: 75 };
+    const sc = Number(state.profile.dawnScale ?? 90) / 100;
+    state.profile.dawnAtk = Math.round((ds["攻擊"] || 75) * sc);
+    state.profile.dawnMag = Math.round((ds["智力"] || 75) * sc);
+  }
+
+  function initDefaultDawnBuffs(applyPopular = true) {
+    const out = {};
+    // Popular offensive center affixes (1-based slot per covenant ID)
+    const popular = { 1: 1, 2: 1, 5: 2, 7: 3, 8: 1 }; // 菲依雅魔傷8% / 索爾範圍8% / 奧丁範圍3人6% / 提爾暴傷10% / 洛基弱化魔傷8%
+    for (const c of (GAME && GAME.covenants) || []) {
+      const slot = applyPopular ? (popular[c.id] || 0) : 0;
+      const cb = (c.center_buffs || []).find(x => x.slot === slot);
+      out[c.id] = { slot, val: cb ? cb.max : 0 };
+    }
+    state.profile.dawnBuffs = out;
+  }
+
+  function getProfileEnchantTotals() {
+    const en = state.profile.enchant;
+    const pct = ["w", "a", "h", "o"].reduce((s, k) => s + (Number(en[k]?.pct) || 0), 0);
+    const flat = ["w", "a", "h", "o"].reduce((s, k) => s + (Number(en[k]?.flat) || 0), 0);
+    return { pct, flat };
+  }
+
+  function getEquipFlatForBuild(b) {
+    if (!GAME) return 0;
+    const statCodeAdd = b.dmgType === "magic" ? "PropertyModifyType_Hero1_MagicAdd" : "PropertyModifyType_Hero1_ATAdd";
+    let eqFlat = 0;
+    for (const eid of [b.eqWeapon, b.eqArmor, b.eqHelm, b.eqAcc]) {
+      const eq = EQUIP_MAP.get(Number(eid));
+      if (eq && eq.stats && eq.stats[statCodeAdd]) eqFlat += eq.stats[statCodeAdd].max || 0;
+    }
+    return eqFlat;
+  }
+
+  function getResonance2Pct(b) {
+    const res = RES_MAP.get(Number(b.resonanceId));
+    if (!res) return 0;
+    return (res.desc2 || "").includes("攻擊、智力+5%") ? 5 : 0;
+  }
+
+  function computeProfileGreenDetail(b) {
+    const p = state.profile;
+    const isMag = b.dmgType === "magic";
+    const en = getProfileEnchantTotals();
+    const res2Pct = getResonance2Pct(b);
+    const enPctTotal = en.pct + res2Pct;
+    const enFromPct = Math.round((Number(b.baseWhite) || 0) * enPctTotal / 100);
+    const eqFlat = getEquipFlatForBuild(b);
+    const hero = HERO_MAP.get(Number(b.heroId));
+    let castVal = isMag ? Number(p.castMag || 0) : Number(p.castAtk || 0);
+    if (p.castAutoMax && hero && hero.casting && hero.casting.flat) {
+      castVal = hero.casting.flat[isMag ? "智力" : "攻擊"] || 0;
+    }
+    const covVal = (isMag ? Number(p.covMag || 0) : Number(p.covAtk || 0)) + (isMag ? Number(p.dawnMag || 0) : Number(p.dawnAtk || 0));
+    const mirVal = isMag ? Number(p.mirrorMag || 0) : Number(p.mirrorAtk || 0);
+    const masVal = isMag ? Number(p.masteryMag || 0) : Number(p.masteryAtk || 0);
+    const total = eqFlat + enFromPct + en.flat + castVal + masVal + covVal + mirVal;
+    return { total, eqFlat, res2Pct, enPctTotal, enFromPct, enFlat: en.flat, castVal, masVal, covVal, mirVal };
+  }
+
+  function computeProfileGreenForBuild(b) {
+    return computeProfileGreenDetail(b).total;
+  }
+
+  function getArenaMasteryAdd(b) {
+    if (!state.arenaMode) return 0;
+    return b.dmgType === "magic" ? Number(state.profile.arenaMag || 0) : Number(state.profile.arenaAtk || 0);
+  }
+
+  // ---------------- Trigger & Heart Fetter Auto-Parser ----------------
+  function parseEffectsFromClause(clause, dmgType) {
+    const effs = [];
+    const statWord = dmgType === "magic" ? "智力" : "攻擊";
+    const defWord = dmgType === "magic" ? "魔防" : "防禦";
+    if (!clause) return effs;
+
+    // 1. 無視比率防禦 / 魔防
+    const mIgn = clause.match(/無視(?:敵軍|敵方|目標)?(?:[「「“"'『]?[^0-9。；]{0,6})?(\d+)%(?:的)?[「「“"'『]?(防禦|魔防|雙防)/);
+    if (mIgn) {
+      const targetDef = mIgn[2];
+      const matchesType = targetDef === "雙防" || targetDef === defWord || clause.includes("魔防和防禦") || clause.includes("防禦和魔防");
+      if (matchesType) effs.push({ kind: "defIgnore", val: Number(mIgn[1]), label: `無視${targetDef} ${mIgn[1]}%` });
+    } else {
+      const mIgn2 = clause.match(/無視(?:敵軍|敵方|目標)(?:的)?(防禦|魔防)(\d+)%/);
+      if (mIgn2 && (mIgn2[1] === defWord)) {
+        effs.push({ kind: "defIgnore", val: Number(mIgn2[2]), label: `無視${mIgn2[1]} ${mIgn2[2]}%` });
+      }
+    }
+
+    // 2. 範圍技能傷害 / 技能傷害 / 一般傷害提升 (exclude 遭受/受到/固定傷害)
+    if (!clause.includes("遭受傷害") && !clause.includes("受到傷害") && !clause.includes("固定傷害")) {
+      const mAoe = clause.match(/範圍(?:技能)?傷害(?:提升|提高|增加)(\d+)%/);
+      if (mAoe) effs.push({ kind: "dmgSkillAoe", val: Number(mAoe[1]), label: `範圍技傷 +${mAoe[1]}%` });
+
+      const mSk = clause.match(/(?<!範圍)技能傷害(?:提升|提高|增加)(\d+)%/);
+      if (mSk) effs.push({ kind: "dmgSkill", val: Number(mSk[1]), label: `技能增傷 +${mSk[1]}%` });
+
+      const mGen = clause.match(/(?<!技能)(?<!暴擊)(?<!固定)(?<!遭受)(?<!受到)(?<!範圍)(?<!反擊)傷害(?:提升|提高|增加)(\d+)%/);
+      if (mGen) effs.push({ kind: "dmgGen", val: Number(mGen[1]), label: `一般增傷 +${mGen[1]}%` });
+      if (!mSk && !mAoe) {
+        const mCnt = clause.match(/反擊傷害(?:提升|提高|增加)(\d+)%/);
+        if (mCnt) effs.push({ kind: "dmgGen", val: Number(mCnt[1]), label: `反擊增傷 +${mCnt[1]}%` });
+      }
+    }
+
+    // 3. 攻擊 / 智力 / 全屬性提升%
+    const mStat = clause.match(new RegExp(`(?:${statWord}|全屬性|攻防屬性)[^。；，,]{0,6}(?:提升|提高|增加|\\+)(\\d+)%`));
+    if (mStat) effs.push({ kind: "buffPct", val: Number(mStat[1]), label: `攻智強化 +${mStat[1]}%` });
+
+    // 4. 暴擊傷害 / 暴擊率
+    const mCd = clause.match(/暴擊傷害(?:提升|提高|增加|\+)(\d+)%/);
+    if (mCd) effs.push({ kind: "critDmg", val: Number(mCd[1]), label: `暴傷 +${mCd[1]}%` });
+    const mCr = clause.match(/暴擊率(?:提升|提高|增加|\+)(\d+)%/);
+    if (mCr) effs.push({ kind: "critRate", val: Number(mCr[1]), label: `暴率 +${mCr[1]}%` });
+
+    return effs;
+  }
+
+  function extractTriggersForBuild(b) {
+    const out = [];
+    if (!GAME) return out;
+    const hero = HERO_MAP.get(Number(b.heroId));
+    const skill = SKILL_MAP.get(Number(b.skillId));
+
+    const scanText = (srcTag, srcId, text) => {
+      if (!text) return;
+      const clauses = text.split(/[。；;\n]+/).map(s => s.trim()).filter(Boolean);
+      clauses.forEach((cl, ci) => {
+        const effs = parseEffectsFromClause(cl, b.dmgType);
+        if (!effs.length) return;
+        const key = `${srcId}_${ci}`;
+        out.push({ key, srcTag, text: cl, effs });
+      });
+    };
+
+    if (hero) {
+      const curJob = hero.jobs.find(j => j.conn_id === Number(b.jobConnId));
+      const tDesc = (curJob && curJob.is_sp && curJob.talent_desc) ? curJob.talent_desc : hero.talent_desc;
+      if (tDesc) scanText(curJob && curJob.is_sp ? "SP天賦" : "天賦", `t_${hero.id}_${curJob ? curJob.conn_id : 0}`, tDesc);
+    }
+    if (skill && skill.desc) scanText("技能", `s_${skill.id}`, skill.desc);
+    if (hero && hero.casting && hero.casting.skill_desc) scanText("鑄紋技", `c_${hero.id}`, hero.casting.skill_desc);
+    for (const eid of [b.eqWeapon, b.eqArmor, b.eqHelm, b.eqAcc]) {
+      const eq = EQUIP_MAP.get(Number(eid));
+      if (eq && eq.skill_desc && (eq.skill_desc.includes("無視") || eq.skill_desc.includes("時，") || eq.skill_desc.includes("如果") || eq.skill_desc.includes("若"))) {
+        scanText(`裝備:${eq.name}`, `e_${eq.id}`, eq.skill_desc);
+      }
+    }
+    return out;
+  }
+
+  function getHeartMilestonesForBuild(b) {
+    if (!GAME) return [];
+    const hero = HERO_MAP.get(Number(b.heroId));
+    if (!hero || !hero.heart_fetter || !hero.heart_fetter.milestones) return [];
+    const curJob = hero.jobs.find(j => j.conn_id === Number(b.jobConnId));
+    const jName = curJob ? curJob.name : "";
+    const all = hero.heart_fetter.milestones;
+    // Match current job's Lv4 & Lv7 plus Lv10; fallback to all if none match job name
+    const matched = all.filter(m => m.lv === 10 || !jName || (m.desc && m.desc.includes(jName)));
+    const list = matched.length >= 2 ? matched : all;
+    return list.map((m, i) => {
+      const key = `hf_${hero.id}_${m.lv}_${i}`;
+      const isLv10 = m.lv === 10;
+      const effs = isLv10 ? [] : parseEffectsFromClause(m.desc, b.dmgType);
+      const isDefOnly = !isLv10 && effs.length === 0 && (m.desc.includes("遭受") || m.desc.includes("減"));
+      return { key, lv: m.lv, desc: m.desc, effs, isDefOnly, isLv10 };
+    });
+  }
+
+  function applyTypedStatEffect(bonus, stat, val, dmgType, srcLabel = "") {
+    if (!val) return;
+    const add = (key) => {
+      bonus[key] += val;
+      if (bonus.sources && bonus.sources[key] && srcLabel) {
+        const vStr = `${val > 0 ? "+" : ""}${Math.round(val * 10) / 10}%`;
+        bonus.sources[key].push(`${srcLabel}${vStr}`);
+      }
+    };
+    if (stat === "buffPctPhys" || stat === "atkPct") { if (dmgType === "phys") add("buffPct"); return; }
+    if (stat === "buffPctMag" || stat === "magPct") { if (dmgType === "magic") add("buffPct"); return; }
+    if (stat === "dmgPhys") { if (dmgType === "phys") add("dmgGen"); return; }
+    if (stat === "dmgMag") { if (dmgType === "magic") add("dmgGen"); return; }
+    if (stat === "defIgnorePhys") { if (dmgType === "phys") add("defIgnore"); return; }
+    if (stat === "defIgnoreMag") { if (dmgType === "magic") add("defIgnore"); return; }
+    if (stat === "defDebuff") { if (dmgType === "phys") add("defDebuff"); return; }
+    if (stat === "mdefDebuff") { if (dmgType === "magic") add("defDebuff"); return; }
+    if (stat === "bothDefDebuff") { add("defDebuff"); return; }
+    if (stat === "critOverflowToDmgGenCap") { bonus.critOverflowCap = Math.max(bonus.critOverflowCap, val); return; }
+    if (stat in bonus) add(stat);
+  }
+
+  function computeDexBaseCrit(b) {
+    if (!GAME) return 0;
+    const hero = HERO_MAP.get(Number(b.heroId));
+    const curJob = hero ? (hero.jobs.find(j => j.conn_id === Number(b.jobConnId)) || hero.jobs[0]) : null;
+    if (!hero || !curJob) return 0;
+    const dexWhite = computeHeroMaxWhite(hero, curJob, "DEX", b.star);
+    let dexEq = 0, dexMul = 0;
+    for (const eid of [b.eqWeapon, b.eqArmor, b.eqHelm, b.eqAcc]) {
+      const eq = EQUIP_MAP.get(Number(eid));
+      if (!eq) continue;
+      if (eq.stats && eq.stats["PropertyModifyType_Hero1_DEXAdd"]) dexEq += eq.stats["PropertyModifyType_Hero1_DEXAdd"].max || 0;
+      for (const p of eq.skill_props || []) {
+        if ((p.prop_code || "").endsWith("DEXMul")) dexMul += (p.value || 0) / 100;
+      }
+    }
+    const resForDex = RES_MAP.get(Number(b.resonanceId));
+    if (resForDex && b.resonanceActive && resForDex.name === "滿月") dexMul += 10;
+    const dexCast = (b.useProfile && state.profile.castAutoMax && hero.casting && hero.casting.flat) ? (hero.casting.flat["技巧"] || 0) : 0;
+    const covForDex = b.useProfile ? COV_MAP.get(Number(state.profile.covId)) : null;
+    const dexCov = (covForDex && covForDex.flat) ? (covForDex.flat["技巧"] || 0) : 0;
+    const totalDex = Math.round((dexWhite + dexEq + dexCast + dexCov) * (1 + dexMul / 100));
+    return Math.round(totalDex) / 10; // 每 10 點技巧 = 1% 基礎暴擊率
+  }
+
+  function getMechanicsForBuild(b) {
+    const passives = [];
+    const conditions = [];
+    const sliderMap = new Map(); // name -> merged slider
+
+    const addSlider = (sl) => {
+      const slMax = sl.max || 5;
+      const taggedEffects = (sl.effects || []).map(e => Object.assign({}, e, { maxSteps: e.maxSteps || slMax }));
+      if (!sliderMap.has(sl.name)) {
+        sliderMap.set(sl.name, {
+          name: sl.name,
+          unit: sl.unit || "層",
+          max: slMax,
+          srcs: [sl.src].filter(Boolean),
+          descs: [sl.desc].filter(Boolean),
+          effects: taggedEffects,
+        });
+      } else {
+        const cur = sliderMap.get(sl.name);
+        cur.max = Math.max(cur.max, slMax);
+        if (sl.src && !cur.srcs.includes(sl.src)) cur.srcs.push(sl.src);
+        if (sl.desc && !cur.descs.includes(sl.desc)) cur.descs.push(sl.desc);
+        cur.effects.push(...taggedEffects);
+      }
+    };
+
+    if (GAME && GAME.mechanics) {
+      const hero = HERO_MAP.get(Number(b.heroId));
+      const curJob = hero ? hero.jobs.find(j => j.conn_id === Number(b.jobConnId)) : null;
+      const hm = hero ? GAME.mechanics.heroes[String(hero.id)] : null;
+      if (hm) {
+        const srcM = (curJob && curJob.is_sp && hm.sp) ? hm.sp : hm;
+        (srcM.passives || []).forEach(p => passives.push(p));
+        (srcM.conditions || []).forEach(c => conditions.push(c));
+        (srcM.sliders || []).forEach(sl => addSlider(sl));
+      }
+      const sm = b.skillId ? GAME.mechanics.skills[String(b.skillId)] : null;
+      if (sm) {
+        (sm.passives || []).forEach(p => passives.push(p));
+        (sm.conditions || []).forEach(c => conditions.push(c));
+        (sm.sliders || []).forEach(sl => addSlider(sl));
+      }
+    }
+
+    // Equip & Casting Law conditional triggers
+    if (GAME) {
+      const hero = HERO_MAP.get(Number(b.heroId));
+      const scanExtra = (srcTag, srcId, text) => {
+        if (!text) return;
+        const clauses = text.split(/[。；;\n]+/).map(s => s.trim()).filter(Boolean);
+        clauses.forEach((cl, ci) => {
+          const effs = parseEffectsFromClause(cl, b.dmgType);
+          if (!effs.length) return;
+          conditions.push({
+            id: `${srcId}_${ci}`,
+            src: srcTag,
+            desc: cl,
+            effects: effs.map(e => ({ stat: e.kind, val: e.val, label: e.label })),
+          });
+        });
+      };
+      if (hero && hero.casting && hero.casting.skill_desc) scanExtra("鑄紋技", `c_${hero.id}`, hero.casting.skill_desc);
+      const COND_RX = /時|如果|若|無視|主動|進入戰鬥|被攻擊|行動結束|觸發|處於|低於|高於|大於|小於|以上|以下|周圍|附近|格|反擊/;
+      // Unconditional Equipment passives + curated equip mechanics (118 equips audited)
+      const eqMechMap = (GAME.mechanics && GAME.mechanics.equips) || {};
+      for (const eid of [b.eqWeapon, b.eqArmor, b.eqHelm, b.eqAcc]) {
+        const eq = EQUIP_MAP.get(Number(eid));
+        if (!eq) continue;
+        const eff = parseEquipEffects(eq, b.dmgType, true);
+        if (eff.dmgGen) passives.push({ src: `裝備:${eq.name}`, stat: "dmgGen", val: eff.dmgGen, label: `${eq.name}：一般增傷 +${eff.dmgGen}%` });
+        if (eff.dmgSkill) passives.push({ src: `裝備:${eq.name}`, stat: "dmgSkill", val: eff.dmgSkill, label: `${eq.name}：技能增傷 +${eff.dmgSkill}%` });
+        if (eff.dmgSkillAoe) passives.push({ src: `裝備:${eq.name}`, stat: "dmgSkillAoe", val: eff.dmgSkillAoe, label: `${eq.name}：範圍技傷 +${eff.dmgSkillAoe}%` });
+        if (eff.critDmg) passives.push({ src: `裝備:${eq.name}`, stat: "critDmg", val: eff.critDmg, label: `${eq.name}：暴傷 +${eff.critDmg}%` });
+        if (eff.critRate) passives.push({ src: `裝備:${eq.name}`, stat: "critRate", val: eff.critRate, label: `${eq.name}：暴率 +${eff.critRate}%` });
+        const em = eqMechMap[String(eq.id)];
+        if (em) {
+          (em.passives || []).forEach(p => passives.push(Object.assign({ src: `裝備:${eq.name}` }, p, { label: `${eq.name}：${p.label || p.desc || ""}` })));
+          (em.conditions || []).forEach(c => conditions.push(Object.assign({ src: `裝備:${eq.name}` }, c)));
+          (em.sliders || []).forEach(sl => addSlider(Object.assign({ src: `裝備:${eq.name}` }, sl)));
+        } else if (eq.skill_desc && COND_RX.test(eq.skill_desc)) {
+          const condClauses = eq.skill_desc.split(/[。；;\n]+/).map(s => s.trim()).filter(cl => cl && COND_RX.test(cl));
+          if (condClauses.length) scanExtra(`裝備:${eq.name}`, `e_${eq.id}`, condClauses.join("。"));
+        }
+      }
+
+      // Curated Soldier mechanics (22 hero-affecting soldiers: 黑天馬騎士、SP暗精靈射手、SP姬武神、燼色衛隊等)
+      const solMechMap = (GAME.mechanics && GAME.mechanics.soldiers) || {};
+      const solObj = SOLDIER_MAP.get(Number(b.soldierId));
+      if (solObj) {
+        const smObj = solMechMap[String(solObj.id)];
+        if (smObj) {
+          (smObj.passives || []).forEach(p => passives.push(Object.assign({ src: `士兵:${solObj.name}` }, p, { label: `${solObj.name}：${p.label || p.desc || ""}` })));
+          (smObj.conditions || []).forEach(c => conditions.push(Object.assign({ src: `士兵:${solObj.name}` }, c)));
+          (smObj.sliders || []).forEach(sl => addSlider(Object.assign({ src: `士兵:${solObj.name}` }, sl)));
+        }
+      }
+
+      // Resonance 2pc/4pc passives (烈日暴傷+25%/暴率+7%、輕風增傷+10%、魔術技傷+10%/範圍+15%)
+      const resObj = RES_MAP.get(Number(b.resonanceId));
+      if (resObj) {
+        const rEff = parseResonanceEffects(resObj, b.resonanceActive, b.isAoe);
+        if (rEff.dmgGen) passives.push({ src: `共鳴:${resObj.name}`, stat: "dmgGen", val: rEff.dmgGen, label: `共鳴·${resObj.name}：一般增傷 +${rEff.dmgGen}%` });
+        if (rEff.dmgSkill) passives.push({ src: `共鳴:${resObj.name}`, stat: "dmgSkill", val: rEff.dmgSkill, label: `共鳴·${resObj.name}：技能增傷 +${rEff.dmgSkill}%` });
+        if (rEff.dmgSkillAoe) passives.push({ src: `共鳴:${resObj.name}`, stat: "dmgSkillAoe", val: rEff.dmgSkillAoe, label: `共鳴·${resObj.name}：範圍技傷 +${rEff.dmgSkillAoe}%` });
+        if (rEff.critDmg) passives.push({ src: `共鳴:${resObj.name}`, stat: "critDmg", val: rEff.critDmg, label: `共鳴·${resObj.name}：暴傷 +${rEff.critDmg}%` });
+        if (rEff.critRate) passives.push({ src: `共鳴:${resObj.name}`, stat: "critRate", val: rEff.critRate, label: `共鳴·${resObj.name}：暴率 +${rEff.critRate}%` });
+      }
+
+      // Dawn Blessing Center Affixes (晨曦之祝中間詞條，從養成頁帶入攻擊向詞條)
+      const dbMap = state.profile.dawnBuffs || {};
+      for (const cov of GAME.covenants || []) {
+        const sel = dbMap[cov.id] || dbMap[String(cov.id)];
+        if (!sel || !sel.slot || !(Number(sel.val) > 0)) continue;
+        const cb = (cov.center_buffs || []).find(x => x.slot === Number(sel.slot));
+        if (!cb || cb.side !== "atk") continue;
+        if (cb.dmg_type === "magic" && b.dmgType !== "magic") continue;
+        if (cb.dmg_type === "phys" && b.dmgType !== "phys") continue;
+        if (!["dmgGen", "dmgSkillAoe", "critRate", "critDmg"].includes(cb.cat)) continue;
+        const v = Number(sel.val);
+        const effLabel = `${cb.cat_label} +${v}%`;
+        // 索爾 Buff1「範圍傷害提升」無任何觸發條件 -> 常駐生效（僅作用於 AOE 段）
+        if (cb.id === "dc_2_1") {
+          passives.push({
+            src: `晨曦:${cov.name}`,
+            stat: cb.cat,
+            val: v,
+            label: `晨曦·${cov.name}：${cb.name} +${v}% [${cb.cat_label}]`,
+          });
+        } else {
+          conditions.push({
+            id: `dawn_${cb.id}`,
+            src: `晨曦:${cov.name}`,
+            desc: `${cb.name} +${v}%`,
+            effects: [{ stat: cb.cat, val: v, label: effLabel }],
+          });
+        }
+      }
+    }
+
+    return { passives, conditions, sliders: [...sliderMap.values()] };
+  }
+
+  function getBonusFromChecklists(b) {
+    const bonus = {
+      buffPct: 0, dmgGen: 0, dmgSkill: 0, dmgSkillAoe: 0, critDmg: 0, critRate: 0, defIgnore: 0, defDebuff: 0, critOverflowCap: 0,
+      sources: { buffPct: [], dmgGen: [], dmgSkill: [], dmgSkillAoe: [], critDmg: [], critRate: [], defIgnore: [], defDebuff: [] },
+    };
+    const mech = getMechanicsForBuild(b);
+    const shortSrc = (s) => String(s || "").replace(/^(裝備|士兵|共鳴|晨曦):/, "");
+
+    // 0. Common Buffs (超絕攻智 / 攻擊指揮 / 超絕特效 / 神跡 / 進擊加護)
+    const cbMap = b.commonBuffs || {};
+    for (const cb of COMMON_BUFFS) {
+      if (cbMap[cb.id]) applyTypedStatEffect(bonus, cb.stat, cb.val, b.dmgType, cb.name);
+    }
+    // 1. Unconditional passives -> ALWAYS applied automatically!
+    for (const p of mech.passives) {
+      applyTypedStatEffect(bonus, p.stat, p.val, b.dmgType, shortSrc(p.src || "常駐"));
+    }
+    // 2. Checked conditions
+    for (const c of mech.conditions) {
+      if (b.activeTriggers && b.activeTriggers[c.id]) {
+        for (const e of c.effects || []) applyTypedStatEffect(bonus, e.stat, e.val, b.dmgType, shortSrc(c.src || "條件"));
+      }
+    }
+    // 3. Sliders (stacks / tiles / buffs — respect per-effect maxSteps cap when sliders merge!)
+    for (const sl of mech.sliders) {
+      const val = Number((b.sliderVals && b.sliderVals[sl.name]) ?? 0);
+      if (val > 0) {
+        for (const e of sl.effects || []) {
+          if (e.requiresCond && !(b.activeTriggers && b.activeTriggers[e.requiresCond])) continue;
+          const effSteps = e.maxSteps ? Math.min(val, e.maxSteps) : val;
+          applyTypedStatEffect(bonus, e.stat, e.per * effSteps, b.dmgType, sl.name);
+        }
+      }
+    }
+    // 4. Checked Heart Fetter milestones
+    for (const m of getHeartMilestonesForBuild(b)) {
+      if (b.activeHearts && b.activeHearts[m.key]) {
+        for (const e of m.effs) applyTypedStatEffect(bonus, e.kind, e.val, b.dmgType, `大心Lv${m.lv || ""}`);
+      }
+    }
+    // 5. Special: Crit Rate > 100% overflow converted into dmgGen (e.g. 妮 [迸發])
+    if (bonus.critOverflowCap > 0) {
+      const totalCrit = Number(b.critRate || 0) + bonus.critRate;
+      if (totalCrit > 100) {
+        const ov = Math.round(Math.min(bonus.critOverflowCap, totalCrit - 100) * 10) / 10;
+        if (ov > 0) {
+          bonus.dmgGen += ov;
+          bonus.sources.dmgGen.push(`暴率溢出+${ov}%`);
+        }
+      }
+    }
+    return bonus;
+  }
+
+  function canJobUseEquip(eq, hero, job) {
+    if (eq.hero_ids && eq.hero_ids.length) {
+      if (!hero || !eq.hero_ids.includes(hero.id)) return false;
+    }
+    if (!job) return true;
+    const noArmy = !eq.army_ids || !eq.army_ids.length;
+    const noJob = !eq.job_ids || !eq.job_ids.length;
+    if (noArmy && noJob) return true;
+    return (eq.army_ids && eq.army_ids.includes(job.army_id)) ||
+           (eq.job_ids && eq.job_ids.includes(job.job_id));
+  }
+
+  function pruneInvalidEquips(b) {
+    if (b.showAllEquips || !GAME) return;
+    const hero = HERO_MAP.get(Number(b.heroId));
+    const job = hero ? hero.jobs.find(j => j.conn_id === Number(b.jobConnId)) : null;
+    if (!hero || !job) return;
+    for (const k of ["eqWeapon", "eqArmor", "eqHelm", "eqAcc"]) {
+      const eid = Number(b[k]);
+      if (!eid) continue;
+      const eq = EQUIP_MAP.get(eid);
+      if (eq && !canJobUseEquip(eq, hero, job)) b[k] = 0;
+    }
+  }
+
+  // ---------------- Core Math Engine ----------------
+  function getEntryWhite(b) {
+    if (b.overrideBase) return Number(b.entryWhite || 0);
+    const green = b.useProfile ? computeProfileGreenForBuild(b) : Number(b.greenStat || 0);
+    return Number(b.baseWhite || 0) + green;
+  }
+
+  function getFinalStat(b, bonus = null) {
+    const bn = bonus || getBonusFromChecklists(b);
+    const entry = getEntryWhite(b);
+    const mult = 1 + 0.01 * (Number(b.equipPct || 0) + Number(b.buffPct || 0) + bn.buffPct);
+    return entry * mult + getArenaMasteryAdd(b);
+  }
+
+  function getEffectiveAtk(b, bonus = null) {
+    return getFinalStat(b, bonus) * (1 + 0.01 * (Number(b.classCounter || 0) + Number(b.skillCounter || 0)));
+  }
+
+  function getTotalDefIgnore(b, bonus = null) {
+    const bn = bonus || getBonusFromChecklists(b);
+    return Math.max(0, Math.min(100, Number(b.defIgnore || 0) + bn.defIgnore));
+  }
+
+  function getCritFactor(b, mode, bonus = null) {
+    const bn = bonus || getBonusFromChecklists(b);
+    const cf = 1.3 + 0.01 * (Number(b.critDmg || 0) + bn.critDmg);
+    if (mode === "normal") return 1;
+    if (mode === "crit") return cf;
+    const r = Math.max(0, Math.min(1, (Number(b.critRate || 0) + bn.critRate) / 100));
+    return (1 - r) + r * cf;
+  }
+
+  function getHitCoeff(hits, isAoe) {
+    // 單體: (攻-防)/2 * 段數 (預設20段 => *10)；AOE: (攻-防) * 段數 (預設10段 => *10)
+    const h = Math.max(0, Number(hits || 0));
+    return isAoe ? h : h * 0.5;
+  }
+
+  function getDefenderMultiplier(defObj = state.defender, extraDebuff = 0) {
+    // 敵方防禦強化/破防（含裝備/士兵降防）× 地形增防 (無視防禦在此之後乘算)
+    const buffMult = Math.max(0, 1 + 0.01 * (Number(defObj.defBuff || 0) - Number(defObj.defDebuff || 0) - Number(extraDebuff || 0)));
+    const terrMult = Math.max(0, 1 + 0.01 * Number(defObj.terrain || 0));
+    return buffMult * terrMult;
+  }
+
+  function calcDamage(b, defObj = state.defender, mode = state.dmgMode) {
+    const bn = getBonusFromChecklists(b);
+    const finalStat = getFinalStat(b, bn);
+    const effAtk = getEffectiveAtk(b, bn);
+    const defAfterTerrain = Number(defObj.def || 0) * getDefenderMultiplier(defObj, bn.defDebuff);
+    const defIgnPct = getTotalDefIgnore(b, bn);
+    // 無視比率防禦：在敵方防禦強化與地形乘完之後生效
+    const effDef = defAfterTerrain * (1 - 0.01 * defIgnPct);
+
+    const hitC1 = getHitCoeff(b.hits, b.isAoe);
+    const mGen = Math.max(0, 1 + 0.01 * (Number(b.dmgGen || 0) + bn.dmgGen - Number(defObj.drGen || 0)));
+    const skBonus1 = bn.dmgSkill + (b.isAoe ? bn.dmgSkillAoe : 0);
+    const mSk = Math.max(0, 1 + 0.01 * (Number(b.dmgSkill || 0) + skBonus1));
+    const mMulDr = Math.max(0, 1 - 0.01 * Number(defObj.drMul || 0));
+    const mult = Math.max(0, Number(b.skillMult || 0));
+    const K1 = hitC1 * mGen * mSk * mult * mMulDr;
+
+    const skBonus2 = bn.dmgSkill + (b.subIsAoe ? bn.dmgSkillAoe : 0);
+    const K2 = b.subEnabled
+      ? getHitCoeff(b.subHits, b.subIsAoe) * mGen * Math.max(0, 1 + 0.01 * (Number(b.subDmgSkill || 0) + skBonus2)) * Math.max(0, Number(b.subMult || 0)) * mMulDr
+      : 0;
+    const K = K1 + K2;
+    const diff = Math.max(0, effAtk - effDef);
+    const normal1 = diff * K1;
+    const normal2 = diff * K2;
+    const normal = normal1 + normal2;
+    const crit = normal * (1.3 + 0.01 * (Number(b.critDmg || 0) + bn.critDmg));
+    const r = Math.max(0, Math.min(1, (Number(b.critRate || 0) + bn.critRate) / 100));
+    const expected = normal * (1 - r) + crit * r;
+    const shown = mode === "crit" ? crit : mode === "expected" ? expected : normal;
+    return { normal, normal1, normal2, crit, expected, shown, finalStat, effAtk, effDef, defIgnPct, K, bn };
+  }
+
+  /**
+   * Solve exact Defender Defense D where Damage(bA) - Damage(bB) = targetDiff
+   * Accounts for per-build Def Ignore % (applied after terrain!).
+   */
+  function solveDefForDiff(bA, bB, targetDiff = 0, defObj = state.defender, mode = state.dmgMode) {
+    const rA = calcDamage(bA, defObj, mode);
+    const rB = calcDamage(bB, defObj, mode);
+    const cA = rA.K * getCritFactor(bA, mode, rA.bn);
+    const cB = rB.K * getCritFactor(bB, mode, rB.bn);
+    const TA = getDefenderMultiplier(defObj, rA.bn.defDebuff);
+    const TB = getDefenderMultiplier(defObj, rB.bn.defDebuff);
+    const fA = 1 - 0.01 * rA.defIgnPct;
+    const fB = 1 - 0.01 * rB.defIgnPct;
+    if (Math.abs(TA) < 1e-9 && Math.abs(TB) < 1e-9) return { ok: false, reason: "敵方防禦強化/地形總倍率為 0，無法反推原始防禦。" };
+    const denom = TA * fA * cA - TB * fB * cB;
+    if (Math.abs(denom) < 1e-9) {
+      const gap = rA.effAtk * cA - rB.effAtk * cB;
+      return {
+        ok: false,
+        reason: `兩方案防禦斜率完全相同（平行），無交點。在雙方均破防時，${bA.name} 恆比 ${bB.name} ${gap >= 0 ? "高" : "低"} ${fmt(Math.abs(gap))} 傷害。`,
+      };
+    }
+    const def = (rA.effAtk * cA - rB.effAtk * cB - targetDiff) / denom;
+    const effDef = def * TA;
+    if (def < 0) {
+      return {
+        ok: false,
+        def,
+        reason: `數學解為負防禦 (${fmt(def, 1)})，代表在防禦 ≥ 0 的實戰區間內沒有交點（一邊全程領先）。`,
+      };
+    }
+    if (def * TA * fA > rA.effAtk && def * TB * fB > rB.effAtk) {
+      return {
+        ok: false,
+        def,
+        reason: `交點防禦 (${fmt(def, 1)}) 已超過雙方有效攻智（雙方皆不破防，傷害皆為 0）。`,
+      };
+    }
+    const checkDef = Object.assign({}, defObj, { def });
+    const dA = calcDamage(bA, checkDef, mode).shown;
+    const dB = calcDamage(bB, checkDef, mode).shown;
+    return { ok: true, def, effDef, dmgA: dA, dmgB: dB };
+  }
+
+  /**
+   * Solve exact Defender General DR (%) where Damage(bA) == Damage(bB)
+   */
+  function solveDrCrossover(bA, bB, defObj = state.defender, mode = state.dmgMode) {
+    const baseOf = (b) => {
+      const bn = getBonusFromChecklists(b);
+      const effDef = Number(defObj.def || 0) * getDefenderMultiplier(defObj, bn.defDebuff) * (1 - 0.01 * getTotalDefIgnore(b, bn));
+      const diff = Math.max(0, getEffectiveAtk(b, bn) - effDef);
+      const skB1 = bn.dmgSkill + (b.isAoe ? bn.dmgSkillAoe : 0);
+      const skB2 = bn.dmgSkill + (b.subIsAoe ? bn.dmgSkillAoe : 0);
+      const mSk1 = Math.max(0, 1 + 0.01 * (Number(b.dmgSkill || 0) + skB1));
+      const mMulDr = Math.max(0, 1 - 0.01 * Number(defObj.drMul || 0));
+      const mult = Math.max(0, Number(b.skillMult || 0));
+      const p1 = getHitCoeff(b.hits, b.isAoe) * mSk1 * mult;
+      const p2 = b.subEnabled ? getHitCoeff(b.subHits, b.subIsAoe) * Math.max(0, 1 + 0.01 * (Number(b.subDmgSkill || 0) + skB2)) * Math.max(0, Number(b.subMult || 0)) : 0;
+      return { p: diff * (p1 + p2) * mMulDr * getCritFactor(b, mode, bn), g: 100 + Number(b.dmgGen || 0) + bn.dmgGen };
+    };
+    const A = baseOf(bA), B = baseOf(bB);
+    if (Math.abs(B.p - A.p) < 1e-9) return null;
+    const x = (B.p * B.g - A.p * A.g) / (B.p - A.p);
+    if (x < 0 || x > 100) return null;
+    const checkDef = Object.assign({}, defObj, { drGen: x });
+    return { dr: x, dmg: calcDamage(bA, checkDef, mode).shown };
+  }
+
+  // ---------------- Game Data Auto-Fill Helpers ----------------
+  function parseEquipEffects(eq, dmgType, isAoe) {
+    let statPct = 0, dmgGen = 0, dmgSkill = 0, dmgSkillAoe = 0, critDmg = 0, critRate = 0;
+    const statCode = dmgType === "magic" ? "MagicMul" : "ATMul";
+    const desc = eq.skill_desc || "";
+
+    // 1. From structured passive buff props
+    for (const p of eq.skill_props || []) {
+      const code = p.prop_code || "";
+      if (code.endsWith(statCode) || code.endsWith("ATMul") && dmgType === "phys" || code.endsWith("MagicMul") && dmgType === "magic") {
+        statPct += p.value / 100;
+      } else if (code.includes("CriticalDamage")) {
+        critDmg += p.value / 100;
+      } else if (code.includes("CriticalRate")) {
+        critRate += p.value / 100;
+      } else if (code.includes("BFSkillDmgMul")) {
+        dmgSkillAoe += p.value / 100;
+      } else if (code.includes("SkillDmgMul")) {
+        dmgSkill += p.value / 100;
+      }
+    }
+
+    // 2. Fallback regex on unconditional clauses ONLY (conditional clauses belong in checkboxes, never double-counted)
+    const uncondClauses = desc.split(/[。；;\n]+/).map(s => s.trim()).filter(cl => cl && !/時|如果|若|主動|進入戰鬥|被攻擊|行動結束|觸發|處於|低於|高於|大於|小於|以上|以下|周圍|附近|格|反擊/.test(cl));
+    const uncondText = uncondClauses.join("。");
+    if (statPct === 0 && uncondText) {
+      const statWord = dmgType === "magic" ? "智力" : "攻擊";
+      const mStat = uncondText.match(new RegExp(`${statWord}[、攻擊智力防禦魔防生命]*\\+(\\d+)%`));
+      if (mStat) statPct += Number(mStat[1]);
+    }
+    if (uncondText) {
+      if (dmgSkillAoe === 0) {
+        const mAoe = uncondText.match(/範圍(?:技能)?傷害提升(\d+)%/);
+        if (mAoe) dmgSkillAoe += Number(mAoe[1]);
+      }
+      if (dmgSkill === 0) {
+        const mSk = uncondText.match(/(?<!範圍)技能傷害提升(\d+)%/);
+        if (mSk) dmgSkill += Number(mSk[1]);
+      }
+      const mGen = uncondText.match(/造成傷害提升(\d+)%/);
+      if (mGen) dmgGen += Number(mGen[1]);
+    }
+
+    return { statPct, dmgGen, dmgSkill, dmgSkillAoe, critDmg, critRate };
+  }
+
+  function parseResonanceEffects(res, active4, isAoe) {
+    if (!res) return { statPct: 0, dmgGen: 0, dmgSkill: 0, dmgSkillAoe: 0, critDmg: 0, critRate: 0 };
+    let statPct = 0, dmgGen = 0, dmgSkill = 0, dmgSkillAoe = 0, critDmg = 0, critRate = 0;
+    const d2 = res.desc2 || "";
+    // 註：2件套的「攻擊、智力+5%」屬於綠字附魔%乘區（白字 × 附魔%），已計入 computeProfileGreenDetail，不放進強化比率！
+    if (d2.includes("暴擊率+7%")) critRate += 7;
+    if (active4) {
+      if (res.name === "滿月") statPct += 10;
+      if (res.name === "怒濤") statPct += 10;
+      if (res.name === "輕風") dmgGen += 10;
+      if (res.name === "魔術") { dmgSkill += 10; dmgSkillAoe += 5; } // 單體10%、AOE共15%（對多段複合技各自精準生效）
+      if (res.name === "烈日") critDmg += 25;
+    }
+    return { statPct, dmgGen, dmgSkill, dmgSkillAoe, critDmg, critRate };
+  }
+
+  function computeHeroMaxWhite(hero, job, statK, star) {
+    if (!hero || !job) return 0;
+    const ini = job.ini[statK] || 0;
+    const up = job.up[statK] || 0;
+    const starMap = (job.is_sp && hero.sp_star_mul) ? hero.sp_star_mul : hero.star_mul;
+    const sArr = (starMap && starMap[statK]) || [];
+    const sIdx = Math.max(0, Math.min(sArr.length - 1, (Number(star) || 6) - 1));
+    const sm = sArr[sIdx] || 0;
+    const bare = (ini + up * 69 / 10) * (1 + sm / 10000);
+    const fm = (hero.fetter_mul && hero.fetter_mul[statK] != null) ? hero.fetter_mul[statK] : 3000;
+    const ma = ((hero.mastery_add && hero.mastery_add[statK]) || 0)
+      + ((job.is_sp && hero.sp_mastery_extra && hero.sp_mastery_extra[statK]) || 0);
+    return Math.round(bare * (1 + fm / 10000) + ma);
+  }
+
+  function applyGameDataToBuild(b, opts = { keepManualBuffs: true }) {
+    if (!GAME) return;
+    const hero = HERO_MAP.get(Number(b.heroId));
+    const skill = SKILL_MAP.get(Number(b.skillId));
+    const isAoe = skill ? skill.is_aoe : (b.hits <= 10);
+
+    // 精確白字：Lv70(星數) × (1 + 5小心+大心30%) + 全職業精通獎勵（不含裝備白值！）
+    let white = 0;
+    let job = null;
+    if (hero) {
+      job = hero.jobs.find(j => j.conn_id === Number(b.jobConnId))
+        || hero.jobs.find(j => j.conn_id === hero.default_job_conn_id)
+        || hero.jobs[0];
+      if (job) {
+        b.jobConnId = job.conn_id;
+        const statK = b.dmgType === "magic" ? "Magic" : "AT";
+        white = computeHeroMaxWhite(hero, job, statK, b.star);
+      }
+    }
+
+    // Equipment passive % (Equipment flat stats go into Green via computeProfileGreenDetail!)
+    let eqPct = 0, eqGen = 0, eqSk = 0, eqCritDmg = 0;
+    for (const eid of [b.eqWeapon, b.eqArmor, b.eqHelm, b.eqAcc]) {
+      const eq = EQUIP_MAP.get(Number(eid));
+      if (!eq) continue;
+      const eff = parseEquipEffects(eq, b.dmgType, isAoe);
+      eqPct += eff.statPct;
+      eqGen += eff.dmgGen;
+      eqSk += eff.dmgSkill;
+      eqCritDmg += eff.critDmg;
+    }
+
+    // Resonance 4-piece effects (2-piece +5% is in Green enchant %)
+    const res = RES_MAP.get(Number(b.resonanceId));
+    const rEff = parseResonanceEffects(res, b.resonanceActive, isAoe);
+
+    if (hero && !b.overrideBase) {
+      b.baseWhite = white;
+      b.useProfile = true;
+      b.greenStat = computeProfileGreenForBuild(b);
+    }
+    b.equipPct = Math.round((eqPct + rEff.statPct) * 10) / 10;
+    if (hero) b.critRate = computeDexBaseCrit(b);
+    // 註：裝備與共鳴的常駐 增傷/技傷/範圍傷/暴傷/暴率 已由 getMechanicsForBuild 自動帶入 passives，不再寫入或覆寫手填欄位！
+    if (!opts.keepManualBuffs) {
+      b.buffPct = 0;
+      b.dmgGen = 0;
+      b.dmgSkill = 0;
+      b.critDmg = 0;
+      b.defIgnore = 0;
+    }
+
+    // Army restraint auto-fill
+    if (job && state.defender.armyTag > 0) {
+      const pct = RESTRAINT_MAP.get(`${job.army_tag}_${state.defender.armyTag}`) || 0;
+      b.classCounter = pct;
+    }
+  }
+
+  // ---------------- Formatting ----------------
+  function fmt(n, dec = 0) {
+    if (!Number.isFinite(n)) return "—";
+    return n.toLocaleString("zh-Hant", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  }
+
+  // ---------------- Default Blank Builds (α / β) ----------------
+  function loadBlankBuilds() {
+    state.defender = { def: 700, defBuff: 0, defDebuff: 0, armyTag: 0, terrain: 0, drGen: 0, drMul: 0 };
+    state.builds = [
+      makeBuild({ name: "α", baseWhite: 0, greenStat: 0, equipPct: 0, buffPct: 0, dmgGen: 0, dmgSkill: 0, skillMult: 1.0, isAoe: false, hits: 20, critDmg: 0, critRate: 0, useProfile: true, commonBuffs: { fb: true }, pickerOpen: true, paramsOpen: false }),
+      makeBuild({ name: "β", baseWhite: 0, greenStat: 0, equipPct: 0, buffPct: 0, dmgGen: 0, dmgSkill: 0, skillMult: 1.0, isAoe: false, hits: 20, critDmg: 0, critRate: 0, useProfile: true, commonBuffs: { fb: true }, pickerOpen: true, paramsOpen: false }),
+    ];
+    syncDefenderInputs();
+    renderAll();
+  }
+
+  // ---------------- UI Rendering ----------------
+  function syncDefenderInputs() {
+    document.getElementById("defVal").value = state.defender.def;
+    document.getElementById("defSlider").value = Math.min(2000, Math.max(0, state.defender.def));
+    document.getElementById("defArmy").value = String(state.defender.armyTag || 0);
+    document.getElementById("defBuffPct").value = state.defender.defBuff || 0;
+    document.getElementById("defDebuffPct").value = state.defender.defDebuff || 0;
+    document.getElementById("defTerrain").value = state.defender.terrain;
+    document.getElementById("defDrGen").value = state.defender.drGen;
+    document.getElementById("defDrMul").value = state.defender.drMul;
+    updateEffDefHint();
+  }
+
+  function updateEffDefHint() {
+    const eff = state.defender.def * getDefenderMultiplier(state.defender);
+    document.getElementById("effDefHint").textContent = `強化+地形後：${fmt(eff, 1)}`;
+  }
+
+  function renderBuilds() {
+    const wrap = document.getElementById("buildsWrap");
+    wrap.innerHTML = "";
+    const baseRes = state.builds.length ? calcDamage(state.builds[0]) : null;
+
+    state.builds.forEach((b, idx) => {
+      const color = COLORS[idx % COLORS.length];
+      const res = calcDamage(b);
+      const card = document.createElement("div");
+      card.className = "build-card";
+      card.style.setProperty("--bcolor", color);
+      card.dataset.idx = idx;
+
+      const diffFromA = idx === 0 || !baseRes ? null : res.shown - baseRes.shown;
+      const pctFromA = idx === 0 || !baseRes || baseRes.shown <= 0 ? null : (diffFromA / baseRes.shown) * 100;
+      const diffHtml = diffFromA === null
+        ? `<span class="k-sub">基準方案</span>`
+        : `<span class="k-sub ${diffFromA >= 0 ? "pos" : "neg"}">${diffFromA >= 0 ? "+" : ""}${fmt(diffFromA)} (${pctFromA !== null ? (pctFromA >= 0 ? "+" : "") + pctFromA.toFixed(1) + "%" : "—"})</span>`;
+
+      const entryW = getEntryWhite(b);
+      const hero = HERO_MAP.get(Number(b.heroId));
+      const skill = SKILL_MAP.get(Number(b.skillId));
+
+      // Build picker HTML
+      let pickerHtml = "";
+      if (GAME) {
+        const heroOpts = [`<option value="0">— 選擇英雄 —</option>`]
+          .concat(GAME.heroes.map(h => `<option value="${h.id}" ${h.id === Number(b.heroId) ? "selected" : ""}>[${h.rank}] ${h.name}</option>`)).join("");
+
+        const curJob = hero ? hero.jobs.find(j => j.conn_id === Number(b.jobConnId)) || hero.jobs[hero.jobs.length - 1] : null;
+        const jobOpts = hero
+          ? hero.jobs.map(j => `<option value="${j.conn_id}" ${j.conn_id === Number(b.jobConnId) ? "selected" : ""}>${j.name} (${j.army_name})</option>`).join("")
+          : `<option value="0">— 先選英雄 —</option>`;
+
+        const heroSkillIds = hero ? hero.skills : [];
+        const skOpts = [`<option value="0">— 選擇技能 —</option>`]
+          .concat(heroSkillIds.map(sid => {
+            const s = SKILL_MAP.get(sid);
+            if (!s) return "";
+            const segs = s.segments || [];
+            let tag = s.is_aoe ? "AOE" : "單體";
+            let mStr = s.mult ? ` ${s.mult}x` : "";
+            if (segs.length >= 2) {
+              tag = "複合";
+              mStr = ` ${segs[0].mult}x+${segs[1].mult}x`;
+            }
+            return `<option value="${s.id}" ${s.id === Number(b.skillId) ? "selected" : ""}>[${tag}${mStr}] ${s.name}</option>`;
+          })).join("");
+
+        const makeEqOpts = (slot, curId) => {
+          const exSet = new Set(hero ? hero.exclusive_equips : []);
+          const list = GAME.equips.filter(e => e.slot === slot && (b.showAllEquips || canJobUseEquip(e, hero, curJob)));
+          list.sort((a, c) => (exSet.has(c.id) ? 1 : 0) - (exSet.has(a.id) ? 1 : 0) || c.rank - a.rank);
+          return {
+            count: list.length,
+            html: `<option value="0">— 無 —</option>` + list.map(e => {
+              const star = exSet.has(e.id) ? "★專屬 " : "";
+              return `<option value="${e.id}" ${e.id === Number(curId) ? "selected" : ""}>${star}${e.name}</option>`;
+            }).join(""),
+          };
+        };
+        const wEq = makeEqOpts(0, b.eqWeapon);
+        const aEq = makeEqOpts(1, b.eqArmor);
+        const hEq = makeEqOpts(2, b.eqHelm);
+        const oEq = makeEqOpts(3, b.eqAcc);
+
+        const segs = skill && skill.segments ? skill.segments : [];
+        const compoundBarHtml = segs.length >= 2 ? `
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:var(--bg);border:1px solid var(--accent);border-radius:6px;padding:6px 8px;font-size:12px">
+            <span style="color:var(--accent);font-weight:700">⚡ 複合技能分段：</span>
+            <button class="sm ${b.subEnabled ? "primary" : "ghost"}" data-compound="both">合計 ${segs[0].mult}x(${segs[0].hits}段) + ${segs[1].mult}x(${segs[1].hits}段)</button>
+            <button class="sm ${!b.subEnabled && b.skillMult === segs[0].mult ? "primary" : "ghost"}" data-compound="p1">僅${segs[0].label} ${segs[0].mult}x</button>
+            <button class="sm ${!b.subEnabled && b.skillMult === segs[1].mult ? "primary" : "ghost"}" data-compound="p2">僅${segs[1].label} ${segs[1].mult}x</button>
+          </div>` : "";
+
+        const resOpts = `<option value="0">— 無套裝 —</option>` + GAME.resonances.map(r =>
+          `<option value="${r.id}" ${r.id === Number(b.resonanceId) ? "selected" : ""}>${r.name}</option>`
+        ).join("");
+
+        const solMechMap = (GAME.mechanics && GAME.mechanics.soldiers) || {};
+        const heroSolIds = (hero && hero.soldier_ids && hero.soldier_ids.length && !b.showAllEquips)
+          ? hero.soldier_ids
+          : (GAME.soldiers || []).map(s => s.id);
+        const solList = heroSolIds.map(sid => SOLDIER_MAP.get(sid)).filter(Boolean);
+        solList.sort((a, c) => (solMechMap[String(c.id)] ? 1 : 0) - (solMechMap[String(a.id)] ? 1 : 0) || (c.is_sp ? 1 : 0) - (a.is_sp ? 1 : 0));
+        const solOpts = `<option value="0">— 不指定士兵 —</option>` + solList.map(s => {
+          const mark = solMechMap[String(s.id)] ? "⭐ " : "";
+          return `<option value="${s.id}" ${s.id === Number(b.soldierId) ? "selected" : ""}>${mark}${s.name}（${s.army}）</option>`;
+        }).join("");
+        const curSol = SOLDIER_MAP.get(Number(b.soldierId));
+
+        const infoParts = [];
+        if (hero && hero.talent_desc) infoParts.push(`<div><span class="tag">天賦</span><b>${hero.talent_name}</b>：${hero.talent_desc}</div>`);
+        if (skill && skill.desc) infoParts.push(`<div><span class="tag">技能</span><b>${skill.name}</b>（${skill.cd || "無CD"}／射程${skill.distance || "-"}／範圍${skill.range || "-"}）：${skill.desc}</div>`);
+        if (curSol && curSol.skill_desc) infoParts.push(`<div><span class="tag">士兵</span><b>${curSol.name}</b>：${curSol.skill_desc}</div>`);
+        for (const eid of [b.eqWeapon, b.eqArmor, b.eqHelm, b.eqAcc]) {
+          const eq = EQUIP_MAP.get(Number(eid));
+          if (eq && eq.skill_desc) infoParts.push(`<div><span class="tag">${eq.slot_name}</span><b>${eq.name}</b>：${eq.skill_desc}</div>`);
+        }
+        if (hero && hero.casting && hero.casting.skill_desc) {
+          infoParts.push(`<div><span class="tag">鑄紋技</span><b>${hero.casting.skill_name}</b>：${hero.casting.skill_desc}</div>`);
+        }
+
+        pickerHtml = `
+        <details class="picker" ${b.pickerOpen ? "open" : ""} data-role="picker">
+          <summary><span>📦 從拆包資料快速帶入（英雄 / 裝備 / 技能 / 附魔）</span></summary>
+          <div class="picker-body">
+            <div class="picker-row">
+              <div class="search-select">
+                <input type="text" placeholder="搜尋英雄名稱…" data-role="heroSearch">
+                <select data-field="heroId">${heroOpts}</select>
+              </div>
+              <div class="search-select">
+                <div style="display:flex;gap:4px">
+                  <select data-field="dmgType" style="flex:1">
+                    <option value="magic" ${b.dmgType === "magic" ? "selected" : ""}>魔法（智力）</option>
+                    <option value="phys" ${b.dmgType === "phys" ? "selected" : ""}>物理（攻擊）</option>
+                  </select>
+                  <select data-field="star" style="width:66px" title="星數">
+                    ${[6,5,4,3].map(s => `<option value="${s}" ${Number(b.star)===s?"selected":""}>${s}★</option>`).join("")}
+                  </select>
+                </div>
+                <select data-field="jobConnId">${jobOpts}</select>
+              </div>
+            </div>
+            <div class="picker-row">
+              <div class="field">
+                <label>技能（自動帶入倍率、段數與複合分段）</label>
+                <select data-field="skillId">${skOpts}</select>
+              </div>
+              <div class="field">
+                <label>附魔共鳴 <span class="hint"><label style="cursor:pointer"><input type="checkbox" data-field="resonanceActive" ${b.resonanceActive?"checked":""}> 觸發4件</label></span></label>
+                <select data-field="resonanceId">${resOpts}</select>
+              </div>
+            </div>
+            ${compoundBarHtml}
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--ink-3);margin-top:2px">
+              <span>${curJob && !b.showAllEquips ? `🔒 已依職業「${curJob.name}（${curJob.army_name}）」篩選可穿戴裝備` : "顯示全部裝備"}</span>
+              <label style="cursor:pointer"><input type="checkbox" data-field="showAllEquips" ${b.showAllEquips?"checked":""}> 顯示全裝備</label>
+            </div>
+            <div class="picker-row">
+              <div class="field"><label>武器 <span class="hint">(${wEq.count})</span></label><select data-field="eqWeapon">${wEq.html}</select></div>
+              <div class="field"><label>飾品 <span class="hint">(${oEq.count})</span></label><select data-field="eqAcc">${oEq.html}</select></div>
+            </div>
+            <div class="picker-row">
+              <div class="field"><label>防具 <span class="hint">(${aEq.count})</span></label><select data-field="eqArmor">${aEq.html}</select></div>
+              <div class="field"><label>頭飾 <span class="hint">(${hEq.count})</span></label><select data-field="eqHelm">${hEq.html}</select></div>
+            </div>
+            <div class="field">
+              <label>攜帶士兵 <span class="hint">(${solList.length}；⭐ 代表具影響英雄輸出／降防／易傷／受暴效果)</span></label>
+              <select data-field="soldierId">${solOpts}</select>
+            </div>
+            <div style="display:flex;gap:6px;justify-content:flex-end">
+              <button class="sm primary" data-action="applyGame">套用拆包數值到面板</button>
+            </div>
+            ${infoParts.length ? `<div class="info-box">${infoParts.join("")}</div>` : ""}
+          </div>
+        </details>`;
+      }
+
+      // Build Structured Mechanics (Passives / Sliders / Conditional Triggers) & Heart Fetter
+      const mech = getMechanicsForBuild(b);
+      const hearts = getHeartMilestonesForBuild(b);
+      const bn = res.bn || {};
+      const bnSummary = [
+        bn.buffPct ? `攻智+${bn.buffPct}%` : "",
+        bn.dmgGen ? `一般增傷+${bn.dmgGen.toFixed(0)}%` : "",
+        bn.dmgSkill ? `技傷+${bn.dmgSkill}%` : "",
+        bn.dmgSkillAoe ? `範圍傷+${bn.dmgSkillAoe}%` : "",
+        bn.defDebuff ? `敵破防-${bn.defDebuff}%` : "",
+        bn.defIgnore ? `無視防+${bn.defIgnore}%` : "",
+        bn.critDmg ? `暴傷+${bn.critDmg}%` : "",
+        bn.critRate ? `暴率+${bn.critRate}%` : "",
+      ].filter(Boolean).join(" / ");
+
+      const passivesHtml = mech.passives.length ? `
+        <div class="passive-row">
+          <span>✔ 常駐生效（免勾選）：</span>
+          ${mech.passives.map(p => `<span class="passive-pill">${escapeHtml(p.label || p.desc)}</span>`).join("")}
+        </div>` : "";
+
+      const slidersHtml = mech.sliders.length ? `
+        <div class="trigger-box">
+          <div class="trigger-box-title">
+            <span>🎚️ 層數／動態效果拉桿</span>
+            <span style="font-size:11px;color:var(--ink-3)">即時連動天賦與技能效果</span>
+          </div>
+          ${mech.sliders.map(sl => {
+            const cur = Number((b.sliderVals && b.sliderVals[sl.name]) ?? 0);
+            const effBadges = (sl.effects || []).map(e => {
+              const effSteps = e.maxSteps ? Math.min(cur, e.maxSteps) : cur;
+              const tot = Math.round(e.per * effSteps * 10) / 10;
+              return `<span class="trig-badge">${escapeHtml(e.label)} → ${tot > 0 ? "+" + tot + "%" : "0%"}</span>`;
+            }).join("");
+            return `<div class="slider-item">
+              <div class="slider-head">
+                <span><span class="trig-src">${escapeHtml(sl.srcs.join("/"))}</span><b>${escapeHtml(sl.name)}</b>：<strong data-slider-val>${cur} / ${sl.max} ${escapeHtml(sl.unit)}</strong></span>
+                <div data-slider-badges>${effBadges}</div>
+              </div>
+              <input type="range" min="0" max="${sl.max}" step="1" value="${cur}" data-slider="${escapeHtml(sl.name)}" style="width:100%;accent-color:var(--accent);touch-action:none">
+              ${sl.descs.length ? `<div class="slider-desc">${escapeHtml(sl.descs.join(" ｜ ").slice(0, 140))}</div>` : ""}
+            </div>`;
+          }).join("")}
+        </div>` : "";
+
+      const triggersHtml = mech.conditions.length ? `
+        <div class="trigger-box">
+          <div class="trigger-box-title">
+            <span>⚡ 條件觸發（有條件限制才需勾選）</span>
+            ${bnSummary ? `<span class="bonus-summary">${bnSummary}</span>` : ""}
+          </div>
+          ${mech.conditions.map(c => {
+            const on = !!(b.activeTriggers && b.activeTriggers[c.id]);
+            const badges = (c.effects || []).map(e => `<span class="trig-badge">${escapeHtml(e.label)}</span>`).join("");
+            return `<label class="trig-item ${on ? "on" : ""}">
+              <input type="checkbox" data-trig="${escapeHtml(c.id)}" ${on ? "checked" : ""}>
+              <div><span class="trig-src">${escapeHtml(c.src)}</span>${badges}<span>${escapeHtml(c.desc)}</span></div>
+            </label>`;
+          }).join("")}
+        </div>` : "";
+
+      const heartsHtml = hearts.length ? `
+        <div class="trigger-box">
+          <div class="trigger-box-title">
+            <span>💖 心之羈絆（大心）觸發檢核</span>
+            <span style="font-size:11px;color:var(--ink-3)">依目前職業自動篩選</span>
+          </div>
+          ${hearts.map(m => {
+            if (m.isLv10) {
+              return `<div class="trig-item" style="cursor:default;opacity:.85;border-color:rgba(52,211,153,.3);background:rgba(52,211,153,.06)">
+                <div><span class="trig-src">Lv10</span><span class="trig-badge" style="color:var(--good);background:rgba(52,211,153,.15)">✔ 已計入白字</span><span>${escapeHtml(m.desc)}</span></div>
+              </div>`;
+            }
+            const on = !!(b.activeHearts && b.activeHearts[m.key]);
+            const badges = m.effs.length
+              ? m.effs.map(e => `<span class="trig-badge">${e.label}</span>`).join("")
+              : `<span class="trig-badge def">${m.isDefOnly ? "防禦/減傷型" : "參考說明"}</span>`;
+            return `<label class="trig-item ${on ? "on" : ""}">
+              <input type="checkbox" data-heart="${escapeHtml(m.key)}" ${on ? "checked" : ""}>
+              <div><span class="trig-src">Lv${m.lv || "?"}</span>${badges}<span>${escapeHtml(m.desc)}</span></div>
+            </label>`;
+          }).join("")}
+        </div>` : "";
+
+      const effGreen = b.useProfile ? computeProfileGreenForBuild(b) : Number(b.greenStat || 0);
+      const gDetail = b.useProfile ? computeProfileGreenDetail(b) : null;
+      const totalBoostPct = Number(b.equipPct || 0) + Number(b.buffPct || 0) + (bn.buffPct || 0);
+      const arenaAdd = getArenaMasteryAdd(b);
+      const breakdownHtml = b.overrideBase
+        ? `進場白字 <b>${fmt(entryW)}</b> × (1 + ${totalBoostPct}%)${arenaAdd ? ` + 競技精通 <b>${arenaAdd}</b>` : ""} = <span class="hl">${fmt(res.finalStat, 1)}</span>`
+        : `白字 <b>${fmt(b.baseWhite)}</b> + 綠字 <b>${fmt(effGreen)}</b>${gDetail ? ` <span style="color:var(--ink-3)">(裝${gDetail.eqFlat} + 附魔${gDetail.enPctTotal}%:${gDetail.enFromPct}${gDetail.enFlat ? "+" + gDetail.enFlat : ""} + 鑄${gDetail.castVal} + 精${gDetail.masVal} + 契${gDetail.covVal} + 鏡${gDetail.mirVal})</span>` : ""} → ×${(1 + totalBoostPct / 100).toFixed(2)}${arenaAdd ? ` + 競技<b>${arenaAdd}</b>` : ""} = <span class="hl">${fmt(res.finalStat, 1)}</span>`;
+
+      const activeTrigCount = mech.conditions.filter(c => b.activeTriggers && b.activeTriggers[c.id]).length
+        + hearts.filter(m => b.activeHearts && b.activeHearts[m.key]).length;
+      const totalCheckItems = hearts.length + mech.conditions.length;
+      const checksDrawerHtml = (totalCheckItems || mech.sliders.length || mech.passives.length) ? `
+        ${passivesHtml}
+        ${slidersHtml}
+        ${totalCheckItems ? `
+        <details class="picker" ${b.triggersOpen ? "open" : ""} data-role="triggersDrawer">
+          <summary>
+            <span>💖 大心 &amp; ⚡ 條件觸發 ${activeTrigCount ? `<span class="trig-badge">已啟用 ${activeTrigCount} 項</span>` : `<span style="color:var(--ink-3);font-weight:400;font-size:12px">(${totalCheckItems} 項可勾選)</span>`}</span>
+            ${bnSummary ? `<span class="bonus-summary">${bnSummary}</span>` : ""}
+          </summary>
+          <div class="picker-body">
+            ${heartsHtml}
+            ${triggersHtml}
+          </div>
+        </details>` : ""}` : "";
+
+      const cbMap = b.commonBuffs || {};
+      const qbuffBarHtml = `
+        <div class="qbuff-bar">
+          <span class="q-title">⚡ 常用 Buff：</span>
+          ${COMMON_BUFFS.map(cb => {
+            const on = !!cbMap[cb.id];
+            return `<label class="qbuff-pill ${on ? "on" : ""}">
+              <input type="checkbox" data-qbuff="${cb.id}" ${on ? "checked" : ""}>
+              <span>${cb.name} +${cb.val}%</span>
+            </label>`;
+          }).join("")}
+        </div>`;
+
+      const srcOf = (key, fallback, manualDelta = 0, extraPrefix = "") => {
+        const list = [];
+        if (extraPrefix) list.push(extraPrefix);
+        if (bn.sources && bn.sources[key]) list.push(...bn.sources[key]);
+        if (key === "dmgSkill" && b.isAoe && bn.sources && bn.sources.dmgSkillAoe) list.push(...bn.sources.dmgSkillAoe);
+        if (Math.abs(manualDelta) > 1e-6) {
+          list.push(`手填${manualDelta > 0 ? "+" : ""}${Math.round(manualDelta * 10) / 10}%`);
+        }
+        if (!list.length) return { text: fallback, title: fallback, hasSrc: false };
+        const full = list.join(" · ");
+        return { text: full, title: full, hasSrc: true };
+      };
+      const effSkillAuto = (bn.dmgSkill || 0) + (b.isAoe ? (bn.dmgSkillAoe || 0) : 0);
+      const dispBuff = Math.round(((Number(b.buffPct) || 0) + (bn.buffPct || 0)) * 10) / 10;
+      const dispGen = Math.round(((Number(b.dmgGen) || 0) + (bn.dmgGen || 0)) * 10) / 10;
+      const dispSkill = Math.round(((Number(b.dmgSkill) || 0) + effSkillAuto) * 10) / 10;
+      const dispCritDmg = Math.round(((Number(b.critDmg) || 0) + (bn.critDmg || 0)) * 10) / 10;
+      const dispCritRate = Math.round(((Number(b.critRate) || 0) + (bn.critRate || 0)) * 10) / 10;
+      const dispDefIgn = Math.round(((Number(b.defIgnore) || 0) + (bn.defIgnore || 0)) * 10) / 10;
+
+      const sBuff = srcOf("buffPct", "勾選常用Buff或手填", Number(b.buffPct) || 0);
+      const sGen = srcOf("dmgGen", "天賦/大心/裝備/Buff", Number(b.dmgGen) || 0);
+      const sSkill = srcOf("dmgSkill", (!b.isAoe && bn.dmgSkillAoe ? `AOE+${fmt(bn.dmgSkillAoe,1)}%(單體不套)` : "獨立乘區"), Number(b.dmgSkill) || 0);
+      const sCritDmg = srcOf("critDmg", "基底+30%", Number(b.critDmg) || 0);
+      const dexBase = b.heroId ? computeDexBaseCrit(b) : 0;
+      const critManualDelta = b.heroId ? (Number(b.critRate || 0) - dexBase) : (Number(b.critRate) || 0);
+      const sCritRate = srcOf("critRate", "技巧÷10，可微調", critManualDelta, dexBase > 0 ? `技巧+${dexBase}%` : "");
+      const sDefIgn = srcOf("defIgnore", "地形後生效", Number(b.defIgnore) || 0);
+
+      card.innerHTML = `
+        <div class="build-top">
+          <div class="build-name-wrap">
+            <span class="dot"></span>
+            <input class="build-name" type="text" value="${escapeHtml(b.name)}" data-field="name">
+          </div>
+          <div style="display:flex;gap:5px">
+            <button class="sm ghost" data-action="clone" title="複製此方案來改裝備比較">複製</button>
+            ${state.builds.length > 1 ? `<button class="sm danger" data-action="remove" title="移除此方案">✕</button>` : ""}
+          </div>
+        </div>
+
+        <div class="kpi-strip">
+          <div class="kpi main">
+            <span class="k-lbl">${state.dmgMode === "crit" ? "暴擊傷害" : state.dmgMode === "expected" ? "期望傷害" : "無暴擊傷害"}</span>
+            <span class="k-val">${fmt(res.shown)}</span>
+            ${diffHtml}
+          </div>
+          <div class="kpi">
+            <span class="k-lbl">無暴擊 / 暴擊</span>
+            <span class="k-val" style="font-size:14px">${fmt(res.normal)}</span>
+            <span class="k-sub">${b.subEnabled ? `主 ${fmt(res.normal1)} + 副 ${fmt(res.normal2)}` : `暴 ${fmt(res.crit)}`}</span>
+          </div>
+          <div class="kpi">
+            <span class="k-lbl">最終${b.dmgType === "magic" ? "智力" : "攻擊"}</span>
+            <span class="k-val" style="font-size:15px">${fmt(res.finalStat, 1)}</span>
+            <span class="k-sub">${(res.defIgnPct > 0 || (bn.defDebuff > 0)) ? `${bn.defDebuff > 0 ? `破防-${bn.defDebuff}% ` : ""}${res.defIgnPct > 0 ? `無視防${res.defIgnPct}% ` : ""}→ 敵防 ${fmt(res.effDef, 0)}` : `克制後 ${fmt(res.effAtk, 1)}`}</span>
+          </div>
+        </div>
+
+        <div class="stat-breakdown">${breakdownHtml}</div>
+
+        ${pickerHtml}
+        ${qbuffBarHtml}
+        ${checksDrawerHtml}
+
+        <details class="picker" ${b.paramsOpen ? "open" : ""} data-role="paramsDrawer">
+          <summary><span>🎛️ 數值明細與微調（倍率 ${b.skillMult}x · ${b.isAoe ? "AOE" : "單體"}${b.hits}段${dispDefIgn ? ` · 無視防${Math.min(100, dispDefIgn)}%` : ""}${bn.defDebuff ? ` · 破防-${bn.defDebuff}%` : ""}）</span></summary>
+          <div class="picker-body">
+            <div class="params-grid">
+              <div class="field ${b.overrideBase ? "is-locked" : ""}">
+                <label>白字 <span class="hint">${b.overrideBase ? "已鎖定" : "星數/羈絆/轉職"}</span></label>
+                <input type="number" data-field="baseWhite" value="${b.baseWhite}" step="10" ${b.overrideBase ? "disabled" : ""}>
+              </div>
+              <div class="field ${b.overrideBase ? "is-locked" : ""}">
+                <label>綠字 <span class="hint"><label style="cursor:${b.overrideBase ? "not-allowed" : "pointer"}" title="自動套用「養成數值設定」頁（裝備+附魔%+鑄紋+一般精通+神契+聖鏡）"><input type="checkbox" data-field="useProfile" ${b.useProfile?"checked":""} ${b.overrideBase ? "disabled" : ""}> 養成頁</label></span></label>
+                <input type="number" data-field="greenStat" value="${effGreen}" step="10" ${b.overrideBase || b.useProfile ? "disabled" : ""}>
+              </div>
+              <div class="field">
+                <label>進場白字 <span class="hint"><label style="cursor:pointer"><input type="checkbox" data-field="overrideBase" ${b.overrideBase?"checked":""}> 手填覆寫</label></span></label>
+                <input type="number" data-field="entryWhite" value="${entryW}" step="10" ${b.overrideBase ? "" : "disabled"}>
+              </div>
+
+          <div class="field">
+            <label>裝備技能 (%)</label>
+            <input type="number" data-field="equipPct" value="${b.equipPct}" step="1">
+          </div>
+          <div class="field">
+            <label>強化百分比 (%) <span class="hint ${sBuff.hasSrc ? "src-hint" : ""}" data-src="buffPct" title="${escapeHtml(sBuff.title)}">${escapeHtml(sBuff.text)}</span></label>
+            <input type="number" data-auto-field="buffPct" data-auto-base="${bn.buffPct || 0}" value="${dispBuff}" step="5">
+          </div>
+          <div class="field">
+            <label>技能倍率</label>
+            <input type="number" data-field="skillMult" value="${b.skillMult}" step="0.02">
+          </div>
+
+          <div class="field">
+            <label>一般增傷 (%) <span class="hint ${sGen.hasSrc ? "src-hint" : ""}" data-src="dmgGen" title="${escapeHtml(sGen.title)}">${escapeHtml(sGen.text)}</span></label>
+            <input type="number" data-auto-field="dmgGen" data-auto-base="${bn.dmgGen || 0}" value="${dispGen}" step="5">
+          </div>
+          <div class="field">
+            <label>技能增傷 (%) <span class="hint ${sSkill.hasSrc ? "src-hint" : ""}" data-src="dmgSkill" title="${escapeHtml(sSkill.title)}">${escapeHtml(sSkill.text)}</span></label>
+            <input type="number" data-auto-field="dmgSkill" data-auto-base="${effSkillAuto}" value="${dispSkill}" step="5">
+          </div>
+          <div class="field">
+            <label>段數 <span class="hint">${b.isAoe ? `AOE ×${getHitCoeff(b.hits, true)}` : `單體÷2 = ×${getHitCoeff(b.hits, false)}`}</span></label>
+            <div class="hits-row">
+              <input type="number" data-field="hits" value="${b.hits}" min="1" step="1">
+              <button class="sm ${b.isAoe ? "primary" : "ghost"}" data-set-mode="aoe" title="AOE 範圍 (攻-防)×10">AOE</button>
+              <button class="sm ${!b.isAoe ? "primary" : "ghost"}" data-set-mode="single" title="單體 (攻-防)÷2×20">單體</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>暴擊增傷 (%) <span class="hint ${sCritDmg.hasSrc ? "src-hint" : ""}" data-src="critDmg" title="${escapeHtml(sCritDmg.title)}">${escapeHtml(sCritDmg.text)}</span></label>
+            <input type="number" data-auto-field="critDmg" data-auto-base="${bn.critDmg || 0}" value="${dispCritDmg}" step="5">
+          </div>
+          <div class="field">
+            <label>暴擊率 (%) <span class="hint ${sCritRate.hasSrc ? "src-hint" : ""}" data-src="critRate" title="${escapeHtml(sCritRate.title)}">${escapeHtml(sCritRate.text)}</span></label>
+            <input type="number" data-auto-field="critRate" data-auto-base="${bn.critRate || 0}" value="${dispCritRate}" min="0" max="300" step="0.5">
+          </div>
+          <div class="field">
+            <label>職業 / 技能克制 (%)</label>
+            <div style="display:flex;gap:4px">
+              <input type="number" data-field="classCounter" value="${b.classCounter}" step="10" title="職業克制 %" placeholder="職業">
+              <input type="number" data-field="skillCounter" value="${b.skillCounter}" step="10" title="技能克制 %" placeholder="技能">
+            </div>
+          </div>
+          <div class="field">
+            <label>無視防禦 (%) <span class="hint ${sDefIgn.hasSrc ? "src-hint" : ""}" data-src="defIgnore" title="${escapeHtml(sDefIgn.title)}">${escapeHtml(sDefIgn.text)}</span></label>
+            <input type="number" data-auto-field="defIgnore" data-auto-base="${bn.defIgnore || 0}" value="${dispDefIgn}" min="0" max="100" step="5" title="如蜂刺 20%、暗鐮 30%">
+          </div>
+        </div>
+
+        <div style="border-top:1px dashed var(--line);padding-top:8px">
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-2);cursor:pointer">
+            <input type="checkbox" data-field="subEnabled" ${b.subEnabled ? "checked" : ""}>
+            <span>啟用第二段複合傷害（如青龍破陣：單體後接範圍傷害／追擊）</span>
+          </label>
+          ${b.subEnabled ? `
+          <div class="params-grid" style="margin-top:8px">
+            <div class="field">
+              <label>副段技能倍率</label>
+              <input type="number" data-field="subMult" value="${b.subMult}" step="0.05">
+            </div>
+            <div class="field">
+              <label>副段段數 <span class="hint">${b.subIsAoe ? `AOE ×${getHitCoeff(b.subHits, true)}` : `單體÷2 = ×${getHitCoeff(b.subHits, false)}`}</span></label>
+              <div class="hits-row">
+                <input type="number" data-field="subHits" value="${b.subHits}" min="1" step="1">
+                <button class="sm ${b.subIsAoe ? "primary" : "ghost"}" data-set-submode="aoe">AOE</button>
+                <button class="sm ${!b.subIsAoe ? "primary" : "ghost"}" data-set-submode="single">單體</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>副段技能增傷 (%)</label>
+              <input type="number" data-field="subDmgSkill" value="${b.subDmgSkill}" step="5">
+            </div>
+          </div>` : ""}
+        </div>
+          </div>
+        </details>
+      `;
+
+      // Wire events for this card
+      const pickerEl = card.querySelector('details[data-role="picker"]');
+      if (pickerEl) pickerEl.addEventListener("toggle", () => { b.pickerOpen = pickerEl.open; });
+      const trigEl = card.querySelector('details[data-role="triggersDrawer"]');
+      if (trigEl) trigEl.addEventListener("toggle", () => { b.triggersOpen = trigEl.open; });
+      const paramsEl = card.querySelector('details[data-role="paramsDrawer"]');
+      if (paramsEl) paramsEl.addEventListener("toggle", () => { b.paramsOpen = paramsEl.open; });
+      const heroSearch = card.querySelector('input[data-role="heroSearch"]');
+      if (heroSearch && GAME) {
+        heroSearch.addEventListener("input", () => {
+          const q = heroSearch.value.trim().toLowerCase();
+          const sel = card.querySelector('select[data-field="heroId"]');
+          const list = q ? GAME.heroes.filter(h => h.name.toLowerCase().includes(q)) : GAME.heroes;
+          sel.innerHTML = `<option value="0">— 選擇英雄 (${list.length}) —</option>` +
+            list.map(h => `<option value="${h.id}" ${h.id === Number(b.heroId) ? "selected" : ""}>[${h.rank}] ${h.name}</option>`).join("");
+        });
+      }
+
+      card.querySelectorAll("[data-field]").forEach(el => {
+        const field = el.dataset.field;
+        const evName = (el.tagName === "SELECT" || el.type === "checkbox") ? "change" : "input";
+        el.addEventListener(evName, () => {
+          if (el.type === "checkbox") {
+            b[field] = el.checked;
+            if (field === "overrideBase" && b.overrideBase) {
+              b.entryWhite = getEntryWhite(Object.assign({}, b, { overrideBase: false }));
+            }
+            if (field === "resonanceActive") {
+              applyGameDataToBuild(b, { keepManualBuffs: true });
+            }
+            renderAll();
+            return;
+          }
+          if (el.type === "number") {
+            b[field] = parseFloat(el.value) || 0;
+            updateKPIsAndCharts();
+            return;
+          }
+          if (field === "name") {
+            b.name = el.value;
+            updateKPIsAndCharts();
+            return;
+          }
+          // Select changes
+          b[field] = el.tagName === "SELECT" && field !== "dmgType" ? Number(el.value) : el.value;
+          if (field === "heroId") {
+            const h = HERO_MAP.get(b.heroId);
+            if (h) {
+              // 預設優先選 SP 職業（若無 SP 則選最高階常規職業）
+              const defJob = h.jobs.find(j => j.conn_id === h.default_job_conn_id) || h.jobs[0];
+              b.jobConnId = defJob ? defJob.conn_id : 0;
+              b.dmgType = defJob && defJob.max_white_6star.Magic > defJob.max_white_6star.AT ? "magic" : "phys";
+              b.name = `${GREEK[idx % 4]} ${h.name}${defJob && defJob.is_sp ? "(SP)" : ""}`;
+              b.skillId = 0;
+              b.soldierId = 0;
+              b.subEnabled = false;
+              pruneInvalidEquips(b);
+              applyGameDataToBuild(b, { keepManualBuffs: true });
+            }
+            renderAll();
+          } else if (field === "skillId") {
+            const sk = SKILL_MAP.get(b.skillId);
+            if (sk) {
+              const segs = sk.segments || [];
+              if (segs.length >= 2) {
+                b.skillMult = segs[0].mult;
+                b.isAoe = !!segs[0].is_aoe;
+                b.hits = segs[0].hits;
+                b.subEnabled = true;
+                b.subMult = segs[1].mult;
+                b.subIsAoe = !!segs[1].is_aoe;
+                b.subHits = segs[1].hits;
+                b.subDmgSkill = b.dmgSkill;
+              } else if (segs.length === 1) {
+                b.skillMult = segs[0].mult;
+                b.isAoe = !!segs[0].is_aoe;
+                b.hits = segs[0].hits;
+                b.subEnabled = false;
+              } else {
+                if (sk.mult) b.skillMult = sk.mult;
+                b.isAoe = !!sk.is_aoe;
+                b.hits = sk.is_aoe ? 10 : 20;
+                b.subEnabled = false;
+              }
+              if (sk.is_magic) b.dmgType = "magic";
+            }
+            renderAll();
+          } else if (["jobConnId", "star", "dmgType", "eqWeapon", "eqArmor", "eqHelm", "eqAcc", "resonanceId", "soldierId"].includes(field)) {
+            if (field === "jobConnId") pruneInvalidEquips(b);
+            if (field !== "soldierId") applyGameDataToBuild(b, { keepManualBuffs: true });
+            renderAll();
+          }
+        });
+      });
+
+      // Auto-summed black boxes: display total, store manual delta = input - autoBase
+      card.querySelectorAll("[data-auto-field]").forEach(el => {
+        el.addEventListener("input", () => {
+          const f = el.dataset.autoField;
+          const autoBase = parseFloat(el.dataset.autoBase) || 0;
+          const entered = parseFloat(el.value) || 0;
+          b[f] = Math.round((entered - autoBase) * 10) / 10;
+          updateKPIsAndCharts();
+        });
+        el.addEventListener("change", () => {
+          renderAll();
+        });
+      });
+      card.querySelectorAll("[data-qbuff]").forEach(chk => {
+        chk.addEventListener("change", () => {
+          if (!b.commonBuffs) b.commonBuffs = {};
+          b.commonBuffs[chk.dataset.qbuff] = chk.checked;
+          renderAll();
+        });
+      });
+
+      card.querySelectorAll("[data-set-mode]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          b.isAoe = btn.dataset.setMode === "aoe";
+          b.hits = b.isAoe ? 10 : 20;
+          renderAll();
+        });
+      });
+      card.querySelectorAll("[data-set-submode]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          b.subIsAoe = btn.dataset.setSubmode === "aoe";
+          b.subHits = b.subIsAoe ? 10 : 20;
+          renderAll();
+        });
+      });
+      card.querySelectorAll("[data-slider]").forEach(sl => {
+        const slName = sl.dataset.slider;
+        const slDef = mech.sliders.find(x => x.name === slName);
+        sl.addEventListener("input", () => {
+          const val = Number(sl.value) || 0;
+          if (!b.sliderVals) b.sliderVals = {};
+          b.sliderVals[slName] = val;
+          // Update slider text & badges in-place so dragging never loses pointer/touch capture!
+          const itemEl = sl.closest(".slider-item");
+          if (itemEl && slDef) {
+            const valEl = itemEl.querySelector("[data-slider-val]");
+            if (valEl) valEl.textContent = `${val} / ${slDef.max} ${slDef.unit}`;
+            const badgesEl = itemEl.querySelector("[data-slider-badges]");
+            if (badgesEl) {
+              badgesEl.innerHTML = (slDef.effects || []).map(e => {
+                const effSteps = e.maxSteps ? Math.min(val, e.maxSteps) : val;
+                const tot = Math.round(e.per * effSteps * 10) / 10;
+                return `<span class="trig-badge">${escapeHtml(e.label)} → ${tot > 0 ? "+" + tot + "%" : "0%"}</span>`;
+              }).join("");
+            }
+          }
+          updateKPIsAndCharts();
+        });
+        sl.addEventListener("change", () => {
+          renderAll();
+        });
+      });
+      card.querySelectorAll("[data-trig]").forEach(chk => {
+        chk.addEventListener("change", () => {
+          if (!b.activeTriggers) b.activeTriggers = {};
+          b.activeTriggers[chk.dataset.trig] = chk.checked;
+          renderAll();
+        });
+      });
+      card.querySelectorAll("[data-heart]").forEach(chk => {
+        chk.addEventListener("change", () => {
+          if (!b.activeHearts) b.activeHearts = {};
+          b.activeHearts[chk.dataset.heart] = chk.checked;
+          renderAll();
+        });
+      });
+      card.querySelectorAll("[data-compound]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const sk = SKILL_MAP.get(Number(b.skillId));
+          const segs = sk && sk.segments ? sk.segments : [];
+          if (segs.length < 2) return;
+          const mode = btn.dataset.compound;
+          if (mode === "both") {
+            b.skillMult = segs[0].mult; b.isAoe = !!segs[0].is_aoe; b.hits = segs[0].hits;
+            b.subEnabled = true; b.subMult = segs[1].mult; b.subIsAoe = !!segs[1].is_aoe; b.subHits = segs[1].hits;
+          } else if (mode === "p1") {
+            b.skillMult = segs[0].mult; b.isAoe = !!segs[0].is_aoe; b.hits = segs[0].hits; b.subEnabled = false;
+          } else if (mode === "p2") {
+            b.skillMult = segs[1].mult; b.isAoe = !!segs[1].is_aoe; b.hits = segs[1].hits; b.subEnabled = false;
+          }
+          renderAll();
+        });
+      });
+
+      const btnApply = card.querySelector('[data-action="applyGame"]');
+      if (btnApply) {
+        btnApply.addEventListener("click", () => {
+          applyGameDataToBuild(b, { keepManualBuffs: false });
+          renderAll();
+        });
+      }
+      card.querySelector('[data-action="clone"]').addEventListener("click", () => {
+        if (state.builds.length >= 4) { alert("最多支援同時對比 4 組配裝。"); return; }
+        const copy = Object.assign(JSON.parse(JSON.stringify(b)), {
+          id: Math.random().toString(36).slice(2, 9),
+          name: `${GREEK[state.builds.length % 4]} ${b.name.replace(/^[αβγδ]\s*/, "")} (複製)`,
+        });
+        state.builds.push(copy);
+        renderAll();
+      });
+      const btnRem = card.querySelector('[data-action="remove"]');
+      if (btnRem) {
+        btnRem.addEventListener("click", () => {
+          state.builds.splice(idx, 1);
+          renderAll();
+        });
+      }
+
+      wrap.appendChild(card);
+    });
+  }
+
+  function updateKPIsOnly() {
+    const baseRes = state.builds.length ? calcDamage(state.builds[0]) : null;
+    const cards = document.querySelectorAll(".build-card");
+    cards.forEach((card, idx) => {
+      const b = state.builds[idx];
+      if (!b) return;
+      const res = calcDamage(b);
+      const kpis = card.querySelectorAll(".kpi");
+      if (kpis.length >= 3) {
+        kpis[0].querySelector(".k-val").textContent = fmt(res.shown);
+        const sub0 = kpis[0].querySelector(".k-sub");
+        if (idx > 0 && baseRes && sub0) {
+          const d = res.shown - baseRes.shown;
+          const p = baseRes.shown > 0 ? (d / baseRes.shown) * 100 : null;
+          sub0.className = "k-sub " + (d >= 0 ? "pos" : "neg");
+          sub0.textContent = `${d >= 0 ? "+" : ""}${fmt(d)} (${p !== null ? (p >= 0 ? "+" : "") + p.toFixed(1) + "%" : "—"})`;
+        }
+        kpis[1].querySelector(".k-val").textContent = fmt(res.normal);
+        kpis[1].querySelector(".k-sub").textContent = b.subEnabled ? `主 ${fmt(res.normal1)} + 副 ${fmt(res.normal2)}` : `暴 ${fmt(res.crit)}`;
+        kpis[2].querySelector(".k-val").textContent = fmt(res.finalStat, 1);
+        const bn = res.bn || {};
+        kpis[2].querySelector(".k-sub").textContent = (res.defIgnPct > 0 || bn.defDebuff > 0)
+          ? `${bn.defDebuff > 0 ? `破防-${bn.defDebuff}% ` : ""}${res.defIgnPct > 0 ? `無視防${res.defIgnPct}% ` : ""}→ 敵防 ${fmt(res.effDef, 0)}`
+          : `克制後 ${fmt(res.effAtk, 1)}`;
+      }
+      // Also update auto-summed black boxes live (e.g., while dragging sliders)
+      const bn2 = res.bn || {};
+      const autoTotals = {
+        buffPct: bn2.buffPct || 0,
+        dmgGen: bn2.dmgGen || 0,
+        dmgSkill: (bn2.dmgSkill || 0) + (b.isAoe ? (bn2.dmgSkillAoe || 0) : 0),
+        critDmg: bn2.critDmg || 0,
+        critRate: bn2.critRate || 0,
+        defIgnore: bn2.defIgnore || 0,
+      };
+      for (const [k, autoV] of Object.entries(autoTotals)) {
+        const inp = card.querySelector(`input[data-auto-field="${k}"]`);
+        if (inp && document.activeElement !== inp) {
+          inp.dataset.autoBase = String(autoV);
+          inp.value = Math.round(((Number(b[k]) || 0) + autoV) * 10) / 10;
+        }
+      }
+      // Also update auto entryWhite if not overridden
+      if (!b.overrideBase) {
+        const ewInput = card.querySelector('input[data-field="entryWhite"]');
+        if (ewInput) ewInput.value = getEntryWhite(b);
+      }
+    });
+  }
+
+  // ---------------- Canvas Line Chart Engine (Zero-dependency) ----------------
+  function drawLineChart(canvas, tooltipEl, cfg) {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    const ctx = canvas.getContext("2d");
+    ctx.scale(dpr, dpr);
+
+    const W = rect.width, H = rect.height;
+    const pad = { l: 68, r: 24, t: 22, b: 40 };
+    const pw = W - pad.l - pad.r;
+    const ph = H - pad.t - pad.b;
+
+    const { xMin, xMax, xLabel, series, vLines = [], hoverX = null } = cfg;
+    let yMin = Infinity, yMax = -Infinity;
+    for (const s of series) {
+      for (const pt of s.points) {
+        if (pt.y < yMin) yMin = pt.y;
+        if (pt.y > yMax) yMax = pt.y;
+      }
+    }
+    if (!Number.isFinite(yMin) || !Number.isFinite(yMax)) { yMin = 0; yMax = 1000; }
+    if (!cfg.allowNegative) yMin = Math.min(0, yMin);
+    if (Math.abs(yMax - yMin) < 1) { yMax += 100; yMin -= 100; }
+    const yPad = (yMax - yMin) * 0.08;
+    yMax += yPad;
+    if (cfg.allowNegative) yMin -= yPad;
+
+    const sx = x => pad.l + ((x - xMin) / (xMax - xMin || 1)) * pw;
+    const sy = y => pad.t + (1 - (y - yMin) / (yMax - yMin || 1)) * ph;
+
+    // Background
+    ctx.clearRect(0, 0, W, H);
+
+    // Grid lines
+    ctx.strokeStyle = "#232c3d";
+    ctx.lineWidth = 1;
+    ctx.font = "11px Consolas, monospace";
+    ctx.fillStyle = "#74849d";
+
+    const yTicks = 6;
+    for (let i = 0; i <= yTicks; i++) {
+      const yv = yMin + (i / yTicks) * (yMax - yMin);
+      const py = sy(yv);
+      ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(W - pad.r, py); ctx.stroke();
+      ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      ctx.fillText(fmt(yv, 0), pad.l - 8, py);
+    }
+
+    const xTicks = 8;
+    for (let i = 0; i <= xTicks; i++) {
+      const xv = xMin + (i / xTicks) * (xMax - xMin);
+      const px = sx(xv);
+      ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, H - pad.b); ctx.stroke();
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillText(fmt(xv, 0), px, H - pad.b + 8);
+    }
+
+    // Zero line if negative exists
+    if (yMin < 0 && yMax > 0) {
+      ctx.strokeStyle = "#4b5c78";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(pad.l, sy(0)); ctx.lineTo(W - pad.r, sy(0)); ctx.stroke();
+    }
+
+    // X axis label
+    ctx.fillStyle = "#a9b7cc";
+    ctx.font = "12px 'Microsoft JhengHei', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(xLabel, pad.l + pw / 2, H - 14);
+
+    // Vertical reference / crossover lines
+    for (const vl of vLines) {
+      if (vl.x < xMin || vl.x > xMax) continue;
+      const px = sx(vl.x);
+      ctx.save();
+      ctx.strokeStyle = vl.color || "#e5a93c";
+      ctx.lineWidth = vl.width || 1.3;
+      ctx.setLineDash(vl.dash || [5, 4]);
+      ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, H - pad.b); ctx.stroke();
+      ctx.restore();
+      if (vl.label) {
+        ctx.fillStyle = vl.color || "#e5a93c";
+        ctx.font = "bold 11px 'Microsoft JhengHei', sans-serif";
+        ctx.textAlign = px > W - 120 ? "right" : "left";
+        ctx.fillText(vl.label, px + (px > W - 120 ? -5 : 5), pad.t + 12 + (vl.yOffset || 0));
+      }
+    }
+
+    // Series lines
+    for (const s of series) {
+      ctx.strokeStyle = s.color;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      s.points.forEach((pt, i) => {
+        const px = sx(pt.x), py = sy(pt.y);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+    }
+
+    // Legend top-right
+    let lx = pad.l + 8;
+    ctx.font = "12px 'Microsoft JhengHei', sans-serif";
+    ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    for (const s of series) {
+      ctx.fillStyle = s.color;
+      ctx.fillRect(lx, 8, 12, 4);
+      ctx.fillStyle = "#e8eef7";
+      ctx.fillText(s.name, lx + 16, 10);
+      lx += ctx.measureText(s.name).width + 30;
+    }
+
+    // Hover crosshair
+    if (hoverX !== null && hoverX >= xMin && hoverX <= xMax) {
+      const px = sx(hoverX);
+      ctx.save();
+      ctx.strokeStyle = "rgba(255,255,255,.45)";
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, H - pad.b); ctx.stroke();
+      ctx.restore();
+      for (const s of series) {
+        const yv = s.evalAt(hoverX);
+        const py = sy(yv);
+        ctx.fillStyle = s.color;
+        ctx.beginPath(); ctx.arc(px, py, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#0f131a"; ctx.lineWidth = 1.5; ctx.stroke();
+      }
+    }
+
+    // Store geometry for mousemove
+    canvas._chartMeta = { pad, pw, ph, xMin, xMax, cfg };
+  }
+
+  function attachChartHover(canvas, tooltipEl, rerenderFn) {
+    const handlePointer = (clientX, clientY) => {
+      const m = canvas._chartMeta;
+      if (!m) return;
+      const rect = canvas.getBoundingClientRect();
+      const mx = clientX - rect.left;
+      const my = clientY - rect.top;
+      if (mx < m.pad.l || mx > rect.width - m.pad.r) {
+        tooltipEl.style.display = "none";
+        rerenderFn(null);
+        return;
+      }
+      const xv = m.xMin + ((mx - m.pad.l) / m.pw) * (m.xMax - m.xMin);
+      rerenderFn(xv);
+
+      const rows = m.cfg.series.map(s => {
+        const v = s.evalAt(xv);
+        return `<div class="tt-row"><span style="color:${s.color}">● ${escapeHtml(s.name)}</span><b>${fmt(v, 0)}</b></div>`;
+      });
+      if (m.cfg.series.length === 2 && !m.cfg.isDiff) {
+        const d = m.cfg.series[0].evalAt(xv) - m.cfg.series[1].evalAt(xv);
+        rows.push(`<div class="tt-row" style="border-top:1px solid #2e3a4f;margin-top:4px;padding-top:4px"><span>差值 (α − β)</span><b class="${d >= 0 ? "pos" : "neg"}">${d >= 0 ? "+" : ""}${fmt(d, 0)}</b></div>`);
+      }
+      tooltipEl.innerHTML = `<div class="tt-head">${m.cfg.xUnitPrefix || ""}${fmt(xv, 0)}${m.cfg.xUnitSuffix || ""}</div>${rows.join("")}`;
+      tooltipEl.style.display = "block";
+      const tx = mx + 14 + tooltipEl.offsetWidth > rect.width ? Math.max(6, mx - tooltipEl.offsetWidth - 14) : mx + 14;
+      const ty = Math.max(8, Math.min(rect.height - tooltipEl.offsetHeight - 8, my - 20));
+      tooltipEl.style.left = tx + "px";
+      tooltipEl.style.top = ty + "px";
+    };
+
+    canvas.addEventListener("mousemove", e => handlePointer(e.clientX, e.clientY));
+    canvas.addEventListener("mouseleave", () => {
+      tooltipEl.style.display = "none";
+      rerenderFn(null);
+    });
+    canvas.addEventListener("touchstart", e => {
+      if (e.touches.length) {
+        handlePointer(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    }, { passive: true });
+    canvas.addEventListener("touchmove", e => {
+      if (e.touches.length) {
+        e.preventDefault();
+        handlePointer(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    }, { passive: false });
+    canvas.addEventListener("touchend", () => {
+      setTimeout(() => { tooltipEl.style.display = "none"; rerenderFn(null); }, 1500);
+    });
+  }
+
+  function renderDefChart(hoverX = null) {
+    const xMin = Number(document.getElementById("defMin").value) || 0;
+    const xMax = Math.max(xMin + 100, Number(document.getElementById("defMax").value) || 1600);
+    const isDiff = document.getElementById("chkDiffMode").checked;
+    const steps = 120;
+    const baseB = state.builds[0];
+
+    const series = state.builds.map((b, idx) => {
+      const evalAt = (x) => {
+        const dObj = Object.assign({}, state.defender, { def: x });
+        const v = calcDamage(b, dObj).shown;
+        if (!isDiff) return v;
+        return v - calcDamage(baseB, dObj).shown;
+      };
+      const points = [];
+      for (let i = 0; i <= steps; i++) {
+        const x = xMin + (i / steps) * (xMax - xMin);
+        points.push({ x, y: evalAt(x) });
+      }
+      return { name: b.name, color: COLORS[idx % COLORS.length], points, evalAt };
+    });
+
+    const vLines = [
+      { x: state.defender.def, color: "#94a3b8", dash: [3, 3], label: `當前敵防 ${state.defender.def}`, yOffset: 0 },
+    ];
+    const chips = [];
+    let yOff = 16;
+    for (let i = 0; i < state.builds.length; i++) {
+      for (let j = i + 1; j < state.builds.length; j++) {
+        const sol = solveDefForDiff(state.builds[i], state.builds[j], 0);
+        if (sol.ok) {
+          vLines.push({
+            x: sol.def,
+            color: "#e5a93c",
+            dash: [6, 3],
+            label: `交點 ${fmt(sol.def, 0)}`,
+            yOffset: yOff,
+          });
+          yOff += 15;
+          chips.push(`<div class="chip"><span>${escapeHtml(state.builds[i].name)} ✕ ${escapeHtml(state.builds[j].name)} 交點：</span><b>敵防 ${fmt(sol.def, 1)}</b><span>（該點傷害 ${fmt(sol.dmgA, 0)}）</span></div>`);
+        } else {
+          chips.push(`<div class="chip" style="color:var(--ink-3)">${escapeHtml(state.builds[i].name)} vs ${escapeHtml(state.builds[j].name)}：無實戰交點</div>`);
+        }
+      }
+    }
+    document.getElementById("defCrossovers").innerHTML = chips.join("");
+
+    drawLineChart(document.getElementById("chartDef"), document.getElementById("ttDef"), {
+      xMin, xMax, xLabel: "敵方防禦 / 魔防", xUnitPrefix: "敵方防禦：",
+      series, vLines, hoverX, allowNegative: isDiff, isDiff,
+    });
+  }
+
+  function renderDrChart(hoverX = null) {
+    const xMin = Number(document.getElementById("drMin").value) || 0;
+    const xMax = Math.max(xMin + 10, Number(document.getElementById("drMax").value) || 90);
+    const steps = 90;
+
+    const series = state.builds.map((b, idx) => {
+      const evalAt = (x) => calcDamage(b, Object.assign({}, state.defender, { drGen: x })).shown;
+      const points = [];
+      for (let i = 0; i <= steps; i++) {
+        const x = xMin + (i / steps) * (xMax - xMin);
+        points.push({ x, y: evalAt(x) });
+      }
+      return { name: b.name, color: COLORS[idx % COLORS.length], points, evalAt };
+    });
+
+    const vLines = [
+      { x: state.defender.drGen, color: "#94a3b8", dash: [3, 3], label: `當前減傷 ${state.defender.drGen}%`, yOffset: 0 },
+    ];
+    const chips = [];
+    for (let i = 0; i < state.builds.length; i++) {
+      for (let j = i + 1; j < state.builds.length; j++) {
+        const sol = solveDrCrossover(state.builds[i], state.builds[j]);
+        if (sol) {
+          vLines.push({ x: sol.dr, color: "#e5a93c", dash: [6, 3], label: `交點 ${sol.dr.toFixed(1)}%`, yOffset: 16 });
+          chips.push(`<div class="chip"><span>${escapeHtml(state.builds[i].name)} ✕ ${escapeHtml(state.builds[j].name)} 交點：</span><b>敵方減傷 ${sol.dr.toFixed(1)}%</b><span>（傷害 ${fmt(sol.dmg, 0)}）</span></div>`);
+        }
+      }
+    }
+    document.getElementById("drCrossovers").innerHTML = chips.join("") || `<div class="chip" style="color:var(--ink-3)">此區間內無減傷交點</div>`;
+
+    drawLineChart(document.getElementById("chartDr"), document.getElementById("ttDr"), {
+      xMin, xMax, xLabel: "敵方一般減傷 (%)", xUnitPrefix: "一般減傷：", xUnitSuffix: "%",
+      series, vLines, hoverX, allowNegative: false,
+    });
+  }
+
+  function renderMarginal() {
+    const wrap = document.getElementById("marginalWrap");
+    wrap.innerHTML = "";
+    state.builds.forEach((b, idx) => {
+      const color = COLORS[idx % COLORS.length];
+      const base = calcDamage(b).shown;
+      const deltaOf = (patch) => calcDamage(Object.assign({}, b, patch)).shown - base;
+
+      const items = [
+        { label: "+1% 攻/智屬性", d: deltaOf({ equipPct: Number(b.equipPct) + 1 }) },
+        { label: "+1% 一般增傷", d: deltaOf({ dmgGen: Number(b.dmgGen) + 1 }) },
+        { label: "+1% 技能增傷", d: deltaOf({ dmgSkill: Number(b.dmgSkill) + 1 }) },
+        { label: "+10 進場白字/綠字", d: b.overrideBase ? deltaOf({ entryWhite: Number(b.entryWhite) + 10 }) : deltaOf({ greenStat: Number(b.greenStat) + 10 }) },
+        { label: "+5% 暴擊傷害", d: deltaOf({ critDmg: Number(b.critDmg) + 5 }) },
+      ];
+      const maxD = Math.max(1, ...items.map(x => Math.abs(x.d)));
+
+      const dAttr = items[0].d;
+      const dGen = items[1].d;
+      const dSk = items[2].d;
+      const d10Flat = items[3].d;
+
+      const eqLines = [];
+      if (dAttr > 0 && dGen > 0) eqLines.push(`<b>1% 攻/智</b> ≈ <b>${(dAttr / dGen).toFixed(2)}%</b> 一般增傷`);
+      if (dAttr > 0 && dSk > 0) eqLines.push(`<b>1% 攻/智</b> ≈ <b>${(dAttr / dSk).toFixed(2)}%</b> 技能增傷`);
+      if (dAttr > 0 && d10Flat > 0) eqLines.push(`<b>1% 攻/智</b> ≈ <b>${(dAttr / (d10Flat / 10)).toFixed(1)}</b> 點綠字/白字`);
+
+      const div = document.createElement("div");
+      div.className = "m-card";
+      div.style.setProperty("--bcolor", color);
+      div.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <strong style="color:${color}">${escapeHtml(b.name)}</strong>
+          <span style="font-size:12px;color:var(--ink-3);font-family:var(--mono)">基準：${fmt(base)}</span>
+        </div>
+        ${items.map(it => {
+          const pct = base > 0 ? (it.d / base) * 100 : 0;
+          const w = Math.min(100, (Math.max(0, it.d) / maxD) * 100);
+          return `<div class="m-row">
+            <span>${it.label}</span>
+            <div class="m-bar-bg"><div class="m-bar-fill" style="width:${w.toFixed(1)}%"></div></div>
+            <span class="m-val">+${fmt(it.d, 1)} <span style="color:var(--ink-3)">(${pct.toFixed(2)}%)</span></span>
+          </div>`;
+        }).join("")}
+        <div class="equiv-box">
+          ${base <= 0 ? "目前未破防（傷害為 0），請調低敵防或提高面板。" : (eqLines.length ? "<b>等效屬性換算：</b><br>" + eqLines.join("　｜　") : "")}
+        </div>
+      `;
+      wrap.appendChild(div);
+    });
+  }
+
+  function renderSolverAndVerify() {
+    const selA = document.getElementById("solveA");
+    const selB = document.getElementById("solveB");
+    const prevA = selA.value, prevB = selB.value;
+    const opts = state.builds.map((b, i) => `<option value="${i}">${escapeHtml(b.name)}</option>`).join("");
+    selA.innerHTML = opts;
+    selB.innerHTML = opts;
+    selA.value = prevA && state.builds[prevA] ? prevA : "0";
+    selB.value = prevB && state.builds[prevB] ? prevB : String(Math.min(1, state.builds.length - 1));
+
+    const bA = state.builds[Number(selA.value)];
+    const bB = state.builds[Number(selB.value)];
+    const diff = Number(document.getElementById("solveDiff").value) || 0;
+    const out = document.getElementById("solverOut");
+
+    if (!bA || !bB || selA.value === selB.value) {
+      out.innerHTML = "請選擇兩個不同的方案進行反推。";
+    } else {
+      const sol = solveDefForDiff(bA, bB, diff);
+      if (sol.ok) {
+        const lowTest = calcDamage(bA, Object.assign({}, state.defender, { def: Math.max(0, sol.def - 50) })).shown
+          - calcDamage(bB, Object.assign({}, state.defender, { def: Math.max(0, sol.def - 50) })).shown;
+        const winnerLow = lowTest >= diff ? bA.name : bB.name;
+        const winnerHigh = lowTest >= diff ? bB.name : bA.name;
+        out.innerHTML = `
+          <div>當 <b>${escapeHtml(bA.name)} − ${escapeHtml(bB.name)} = ${fmt(diff)}</b> 時：</div>
+          <div class="big">敵方防禦 = ${fmt(sol.def, 1)}</div>
+          <div style="color:var(--ink-2);font-size:12px;margin-top:4px">
+            計入地形 (${state.defender.terrain}%) 後有效防禦：<b>${fmt(sol.effDef, 1)}</b><br>
+            該防禦下傷害：${escapeHtml(bA.name)} = <b>${fmt(sol.dmgA, 0)}</b>，${escapeHtml(bB.name)} = <b>${fmt(sol.dmgB, 0)}</b><br>
+            結論：敵防低於 <b>${fmt(sol.def, 0)}</b> 時 <b>${escapeHtml(winnerLow)}</b> 較高；高於時 <b>${escapeHtml(winnerHigh)}</b> 反超！
+          </div>
+        `;
+      } else {
+        out.innerHTML = `<span style="color:var(--accent)">⚠ ${sol.reason}</span>`;
+      }
+    }
+
+    // Battle Verification
+    const maxHp = Number(document.getElementById("chkMaxHp").value) || 0;
+    const remHp = Number(document.getElementById("chkRemHp").value) || 0;
+    const fixDmg = Number(document.getElementById("chkFixDmg").value) || 0;
+    const actual = maxHp - remHp - fixDmg;
+    const vOut = document.getElementById("verifyOut");
+    const compRows = state.builds.map((b, i) => {
+      const r = calcDamage(b);
+      const errN = actual > 0 ? ((r.normal - actual) / actual) * 100 : 0;
+      const errC = actual > 0 ? ((r.crit - actual) / actual) * 100 : 0;
+      return `<div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:12px;margin-top:4px">
+        <span style="color:${COLORS[i % COLORS.length]}">${escapeHtml(b.name)}</span>
+        <span>無暴 ${fmt(r.normal)} (${errN >= 0 ? "+" : ""}${errN.toFixed(1)}%) ／ 暴擊 ${fmt(r.crit)} (${errC >= 0 ? "+" : ""}${errC.toFixed(1)}%)</span>
+      </div>`;
+    }).join("");
+    vOut.innerHTML = `
+      <div>實戰技能傷害量（最大HP − 剩餘HP − 固傷）：</div>
+      <div class="big">${fmt(actual)}</div>
+      ${compRows}
+    `;
+  }
+
+  function renderStepTable() {
+    const start = Number(document.getElementById("tblStart").value) || 0;
+    const end = Math.max(start, Number(document.getElementById("tblEnd").value) || 1500);
+    const step = Math.max(10, Number(document.getElementById("tblStep").value) || 100);
+    const tbl = document.getElementById("stepTable");
+
+    let head = `<thead><tr><th>敵方防禦</th><th>有效防禦</th>`;
+    state.builds.forEach((b, i) => {
+      head += `<th style="color:${COLORS[i % COLORS.length]}">${escapeHtml(b.name)}</th>`;
+    });
+    if (state.builds.length >= 2) head += `<th>差值 (α − β)</th><th>領先 %</th>`;
+    head += `</tr></thead>`;
+
+    let body = "<tbody>";
+    for (let d = start; d <= end; d += step) {
+      const dObj = Object.assign({}, state.defender, { def: d });
+      const vals = state.builds.map(b => calcDamage(b, dObj).shown);
+      const isCur = Math.abs(d - state.defender.def) < step / 2;
+      body += `<tr class="${isCur ? "cur-row" : ""}"><td>${fmt(d)}</td><td>${fmt(d * (1 + 0.01 * state.defender.terrain), 0)}</td>`;
+      vals.forEach(v => { body += `<td>${fmt(v)}</td>`; });
+      if (vals.length >= 2) {
+        const diff = vals[0] - vals[1];
+        const pct = vals[1] > 0 ? (diff / vals[1]) * 100 : 0;
+        body += `<td class="${diff >= 0 ? "pos" : "neg"}">${diff >= 0 ? "+" : ""}${fmt(diff)}</td>`;
+        body += `<td class="${diff >= 0 ? "pos" : "neg"}">${diff >= 0 ? "+" : ""}${pct.toFixed(1)}%</td>`;
+      }
+      body += `</tr>`;
+    }
+    body += "</tbody>";
+    tbl.innerHTML = head + body;
+  }
+
+  function updateKPIsAndCharts() {
+    updateKPIsOnly();
+    updateEffDefHint();
+    renderActiveAnalytics();
+  }
+
+  function renderActiveAnalytics() {
+    const activeTab = document.querySelector("#chartTabs button.active")?.dataset.tab || "t-def";
+    if (activeTab === "t-def") renderDefChart();
+    else if (activeTab === "t-dr") renderDrChart();
+    else if (activeTab === "t-marginal") renderMarginal();
+    else if (activeTab === "t-solver") renderSolverAndVerify();
+    else if (activeTab === "t-table") renderStepTable();
+  }
+
+  function renderAll() {
+    renderBuilds();
+    renderActiveAnalytics();
+  }
+
+  function escapeHtml(s) {
+    return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  // ---------------- Global Event Wiring ----------------
+  document.getElementById("defSlider").addEventListener("input", e => {
+    state.defender.def = Number(e.target.value) || 0;
+    document.getElementById("defVal").value = state.defender.def;
+    updateKPIsAndCharts();
+  });
+  document.getElementById("defVal").addEventListener("input", e => {
+    state.defender.def = Number(e.target.value) || 0;
+    document.getElementById("defSlider").value = Math.min(2000, Math.max(0, state.defender.def));
+    updateKPIsAndCharts();
+  });
+  document.getElementById("defBuffPct").addEventListener("input", e => {
+    state.defender.defBuff = Number(e.target.value) || 0;
+    updateKPIsAndCharts();
+  });
+  document.getElementById("defDebuffPct").addEventListener("input", e => {
+    state.defender.defDebuff = Number(e.target.value) || 0;
+    updateKPIsAndCharts();
+  });
+  document.getElementById("defTerrain").addEventListener("input", e => {
+    state.defender.terrain = Number(e.target.value) || 0;
+    updateKPIsAndCharts();
+  });
+  document.querySelectorAll("[data-def-quick]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const k = btn.dataset.defQuick;
+      if (k === "buff20") state.defender.defBuff = 20;
+      else if (k === "debuff20") state.defender.defDebuff = 20;
+      else if (k === "debuff30") state.defender.defDebuff = 30;
+      else if (k === "clear") { state.defender.defBuff = 0; state.defender.defDebuff = 0; state.defender.terrain = 0; }
+      syncDefenderInputs();
+      updateKPIsAndCharts();
+    });
+  });
+  document.getElementById("defDrGen").addEventListener("input", e => {
+    state.defender.drGen = Number(e.target.value) || 0;
+    updateKPIsAndCharts();
+  });
+  document.getElementById("defDrMul").addEventListener("input", e => {
+    state.defender.drMul = Number(e.target.value) || 0;
+    updateKPIsAndCharts();
+  });
+  document.getElementById("defArmy").addEventListener("change", e => {
+    state.defender.armyTag = Number(e.target.value) || 0;
+    if (state.defender.armyTag > 0 && GAME) {
+      for (const b of state.builds) {
+        const h = HERO_MAP.get(Number(b.heroId));
+        if (!h) continue;
+        const job = h.jobs.find(j => j.conn_id === Number(b.jobConnId));
+        if (job) b.classCounter = RESTRAINT_MAP.get(`${job.army_tag}_${state.defender.armyTag}`) || 0;
+      }
+      renderAll();
+    } else {
+      updateKPIsAndCharts();
+    }
+  });
+  document.querySelectorAll("[data-terrain]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.defender.terrain = Number(btn.dataset.terrain);
+      document.getElementById("defTerrain").value = state.defender.terrain;
+      updateKPIsAndCharts();
+    });
+  });
+
+  document.querySelectorAll("#arenaModeSeg button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#arenaModeSeg button").forEach(x => x.classList.remove("active"));
+      btn.classList.add("active");
+      state.arenaMode = btn.dataset.arena === "1";
+      renderAll();
+    });
+  });
+
+  function syncDmgModeUI() {
+    document.querySelectorAll("#dmgModeSeg button, #dmgModeSegBottom button").forEach(x => {
+      x.classList.toggle("active", x.dataset.mode === state.dmgMode);
+    });
+  }
+  document.querySelectorAll("#dmgModeSeg button, #dmgModeSegBottom button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.dmgMode = btn.dataset.mode;
+      syncDmgModeUI();
+      renderAll();
+    });
+  });
+
+  document.querySelectorAll("#chartTabs button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#chartTabs button").forEach(x => x.classList.remove("active"));
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById(btn.dataset.tab).classList.add("active");
+      renderActiveAnalytics();
+    });
+  });
+
+  ["defMin", "defMax", "chkDiffMode"].forEach(id => {
+    document.getElementById(id).addEventListener("input", () => renderDefChart());
+  });
+  ["drMin", "drMax"].forEach(id => {
+    document.getElementById(id).addEventListener("input", () => renderDrChart());
+  });
+  ["solveA", "solveB", "solveDiff", "chkMaxHp", "chkRemHp", "chkFixDmg"].forEach(id => {
+    document.getElementById(id).addEventListener("input", () => renderSolverAndVerify());
+    document.getElementById(id).addEventListener("change", () => renderSolverAndVerify());
+  });
+  ["tblStart", "tblEnd", "tblStep"].forEach(id => {
+    document.getElementById(id).addEventListener("input", () => renderStepTable());
+  });
+
+  document.getElementById("btnCopyCsv").addEventListener("click", () => {
+    const tbl = document.getElementById("stepTable");
+    const rows = [...tbl.querySelectorAll("tr")].map(tr =>
+      [...tr.children].map(td => `"${td.textContent.replace(/"/g, '""')}"`).join(",")
+    ).join("\n");
+    navigator.clipboard.writeText(rows).then(() => alert("已複製對照表 CSV 到剪貼簿！"));
+  });
+
+  document.getElementById("btnAddBuild").addEventListener("click", () => {
+    if (state.builds.length >= 4) { alert("最多支援同時對比 4 組配裝。"); return; }
+    const idx = state.builds.length;
+    state.builds.push(makeBuild({ name: GREEK[idx % 4], baseWhite: 0, greenStat: 0, equipPct: 0, buffPct: 20, dmgGen: 0, dmgSkill: 0, skillMult: 1.0, isAoe: false, hits: 20, useProfile: true, pickerOpen: true, paramsOpen: false }));
+    renderAll();
+  });
+
+  document.getElementById("btnResetBlank").addEventListener("click", () => {
+    localStorage.removeItem(STORAGE_KEY);
+    loadBlankBuilds();
+  });
+
+  document.getElementById("btnSaveLocal").addEventListener("click", () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    alert("已將目前配裝與敵方設定儲存到瀏覽器！");
+  });
+
+  document.getElementById("btnImportJson").addEventListener("click", () => {
+    document.getElementById("fileJson").click();
+  });
+  document.getElementById("fileJson").addEventListener("change", e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        indexGameData(parsed);
+        renderAll();
+      } catch (err) {
+        alert("JSON 解析失敗：" + err.message);
+      }
+    };
+    reader.readAsText(f, "utf-8");
+  });
+
+  attachChartHover(document.getElementById("chartDef"), document.getElementById("ttDef"), renderDefChart);
+  attachChartHover(document.getElementById("chartDr"), document.getElementById("ttDr"), renderDrChart);
+  window.addEventListener("resize", () => renderActiveAnalytics());
+
+  // ---------------- Page Switcher & Account Profile Wiring ----------------
+  function syncProfileUI() {
+    const p = state.profile;
+    document.getElementById("profEnchantPctScale").value = p.enchantScale || "custom";
+    ["w", "a", "h", "o"].forEach(k => {
+      const cap = k.toUpperCase();
+      document.getElementById(`en${cap}_pct`).value = p.enchant[k].pct;
+      document.getElementById(`en${cap}_flat`).value = p.enchant[k].flat;
+    });
+    document.getElementById("profCovId").value = String(p.covId || 0);
+    document.getElementById("profCovAtk").value = p.covAtk;
+    document.getElementById("profCovMag").value = p.covMag;
+    document.getElementById("profDawnScale").value = String(p.dawnScale ?? 90);
+    document.getElementById("profDawnAtk").value = p.dawnAtk;
+    document.getElementById("profDawnMag").value = p.dawnMag;
+    const covTotAtk = Number(p.covAtk || 0) + Number(p.dawnAtk || 0);
+    const covTotMag = Number(p.covMag || 0) + Number(p.dawnMag || 0);
+    const covHintEl = document.getElementById("covTotalHint");
+    if (covHintEl) {
+      covHintEl.innerHTML = `神契合計（石板 + 晨曦共用）：<b>攻 +${covTotAtk} ／ 智 +${covTotMag}</b>`;
+    }
+    document.getElementById("profCastAutoMax").checked = !!p.castAutoMax;
+    document.getElementById("profCastAtk").value = p.castAtk;
+    document.getElementById("profCastMag").value = p.castMag;
+    document.getElementById("profMirrorAtk").value = p.mirrorAtk;
+    document.getElementById("profMirrorMag").value = p.mirrorMag;
+    document.getElementById("profMasteryAtk").value = p.masteryAtk;
+    document.getElementById("profMasteryMag").value = p.masteryMag;
+    document.getElementById("profArenaAtk").value = p.arenaAtk;
+    document.getElementById("profArenaMag").value = p.arenaMag;
+
+    // Render 9-covenant Dawn Blessing center affixes table
+    const dcBody = document.getElementById("dawnCenterBody");
+    if (dcBody && GAME && GAME.covenants) {
+      const dbMap = p.dawnBuffs || {};
+      dcBody.innerHTML = GAME.covenants.map(c => {
+        const cur = dbMap[c.id] || dbMap[String(c.id)] || { slot: 0, val: 0 };
+        const selCb = (c.center_buffs || []).find(x => x.slot === Number(cur.slot));
+        const opts = `<option value="0">— 不啟用 / 未洗 —</option>` +
+          (c.center_buffs || []).map(cb => `<option value="${cb.slot}" ${Number(cur.slot) === cb.slot ? "selected" : ""}>${cb.name}（${cb.min}~${cb.max}%）</option>`).join("");
+        const catColor = !selCb ? "var(--ink-3)"
+          : selCb.cat === "dmgSkillAoe" ? "#f59e0b"
+          : selCb.cat === "drSkillAoe" ? "#a78bfa"
+          : selCb.side === "atk" ? "#34d399"
+          : "#38bdf8";
+        return `<tr>
+          <td><b>${escapeHtml(c.name)}</b></td>
+          <td><select data-dc-cov="${c.id}" style="width:100%">${opts}</select></td>
+          <td><input type="number" data-dc-val="${c.id}" value="${selCb ? (cur.val || 0) : 0}" min="0" max="${selCb ? selCb.max : 15}" step="1" ${selCb ? "" : "disabled"} style="width:68px"></td>
+          <td style="font-size:11.5px;color:${catColor};font-weight:600">${selCb ? escapeHtml(selCb.cat_label) : "—"}</td>
+        </tr>`;
+      }).join("");
+      dcBody.querySelectorAll("select[data-dc-cov]").forEach(sel => {
+        sel.addEventListener("change", e => {
+          const cid = Number(e.target.dataset.dcCov);
+          const slot = Number(e.target.value) || 0;
+          const cov = COV_MAP.get(cid);
+          const cb = cov && (cov.center_buffs || []).find(x => x.slot === slot);
+          state.profile.dawnBuffs = state.profile.dawnBuffs || {};
+          state.profile.dawnBuffs[cid] = { slot, val: cb ? cb.max : 0 };
+          syncProfileUI();
+          renderAll();
+        });
+      });
+      dcBody.querySelectorAll("input[data-dc-val]").forEach(inp => {
+        inp.addEventListener("input", e => {
+          const cid = Number(e.target.dataset.dcVal);
+          state.profile.dawnBuffs = state.profile.dawnBuffs || {};
+          const cur = state.profile.dawnBuffs[cid] || { slot: 0, val: 0 };
+          cur.val = parseFloat(e.target.value) || 0;
+          state.profile.dawnBuffs[cid] = cur;
+          updateKPIsAndCharts();
+        });
+      });
+    }
+
+    const en = getProfileEnchantTotals();
+    const flatAtk = en.flat + covTotAtk + Number(p.castAtk || 0) + Number(p.mirrorAtk || 0) + Number(p.masteryAtk || 0);
+    const flatMag = en.flat + covTotMag + Number(p.castMag || 0) + Number(p.mirrorMag || 0) + Number(p.masteryMag || 0);
+    document.getElementById("profileSummaryBar").innerHTML = `
+      <span>附魔4部位 <b>+${en.pct.toFixed(1)}%</b>（紅2件再+5%）／ <b>+${en.flat}</b></span>
+      <span>綠字平添（鑄紋+一般精通+神契石板&amp;晨曦+聖鏡）：<strong>攻+${flatAtk} ／ 智+${flatMag}</strong>　｜　競技精通：<strong>攻+${p.arenaAtk} ／ 智+${p.arenaMag}</strong></span>
+    `;
+  }
+
+  document.querySelectorAll("#pageNav button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#pageNav button").forEach(x => {
+        x.classList.remove("active");
+        x.classList.add("ghost");
+      });
+      btn.classList.add("active");
+      btn.classList.remove("ghost");
+      document.querySelectorAll(".page-section").forEach(s => s.classList.remove("active"));
+      document.getElementById(btn.dataset.page).classList.add("active");
+      if (btn.dataset.page === "pageProfile") syncProfileUI();
+      else renderAll();
+    });
+  });
+
+  function applyEnchantScale(scaleVal) {
+    const sc = Number(scaleVal) / 100;
+    state.profile.enchantScale = String(scaleVal);
+    ["w", "a", "h", "o"].forEach(k => {
+      state.profile.enchant[k].pct = Math.round(ENCHANT_MAX_PCT[k] * sc * 10) / 10;
+      state.profile.enchant[k].flat = 0;
+    });
+    syncProfileUI();
+    renderAll();
+  }
+
+  document.getElementById("btnEnchantMax").addEventListener("click", () => applyEnchantScale(100));
+  document.getElementById("profEnchantPctScale").addEventListener("change", e => {
+    if (e.target.value !== "custom") applyEnchantScale(e.target.value);
+  });
+  ["w", "a", "h", "o"].forEach(k => {
+    const cap = k.toUpperCase();
+    document.getElementById(`en${cap}_pct`).addEventListener("input", e => {
+      state.profile.enchant[k].pct = parseFloat(e.target.value) || 0;
+      state.profile.enchantScale = "custom";
+      syncProfileUI();
+      updateKPIsAndCharts();
+    });
+    document.getElementById(`en${cap}_flat`).addEventListener("input", e => {
+      state.profile.enchant[k].flat = parseFloat(e.target.value) || 0;
+      state.profile.enchantScale = "custom";
+      syncProfileUI();
+      updateKPIsAndCharts();
+    });
+  });
+
+  document.getElementById("profCovId").addEventListener("change", e => {
+    state.profile.covId = Number(e.target.value) || 0;
+    recalcProfileCov();
+    syncProfileUI();
+    renderAll();
+  });
+  document.getElementById("profDawnScale").addEventListener("change", e => {
+    state.profile.dawnScale = Number(e.target.value) || 0;
+    recalcProfileDawn();
+    syncProfileUI();
+    renderAll();
+  });
+  document.getElementById("btnDawn90").addEventListener("click", () => {
+    state.profile.dawnScale = 90;
+    recalcProfileCov();
+    recalcProfileDawn();
+    syncProfileUI();
+    renderAll();
+  });
+  document.getElementById("btnCovMax").addEventListener("click", () => {
+    state.profile.dawnScale = 100;
+    recalcProfileCov();
+    recalcProfileDawn();
+    syncProfileUI();
+    renderAll();
+  });
+  document.getElementById("btnDawnBuffDefault").addEventListener("click", () => {
+    initDefaultDawnBuffs(true);
+    syncProfileUI();
+    renderAll();
+  });
+  document.getElementById("btnDawnBuffClear").addEventListener("click", () => {
+    initDefaultDawnBuffs(false);
+    syncProfileUI();
+    renderAll();
+  });
+  ["profCovAtk:covAtk", "profCovMag:covMag", "profDawnAtk:dawnAtk", "profDawnMag:dawnMag",
+   "profCastAtk:castAtk", "profCastMag:castMag",
+   "profMirrorAtk:mirrorAtk", "profMirrorMag:mirrorMag", "profMasteryAtk:masteryAtk", "profMasteryMag:masteryMag",
+   "profArenaAtk:arenaAtk", "profArenaMag:arenaMag"].forEach(pair => {
+    const [id, key] = pair.split(":");
+    document.getElementById(id).addEventListener("input", e => {
+      state.profile[key] = parseFloat(e.target.value) || 0;
+      syncProfileUI();
+      updateKPIsAndCharts();
+    });
+  });
+  document.getElementById("profCastAutoMax").addEventListener("change", e => {
+    state.profile.castAutoMax = e.target.checked;
+    syncProfileUI();
+    renderAll();
+  });
+  document.getElementById("btnCastMax").addEventListener("click", () => {
+    state.profile.castAutoMax = true;
+    state.profile.castAtk = 150;
+    state.profile.castMag = 150;
+    syncProfileUI();
+    renderAll();
+  });
+  document.getElementById("btnMirrorMax").addEventListener("click", () => {
+    state.profile.mirrorAtk = 50;
+    state.profile.mirrorMag = 50;
+    state.profile.masteryAtk = 80;
+    state.profile.masteryMag = 80;
+    state.profile.arenaAtk = 60;
+    state.profile.arenaMag = 60;
+    syncProfileUI();
+    renderAll();
+  });
+  document.getElementById("btnProfileAllMax").addEventListener("click", () => {
+    applyEnchantScale(100);
+    state.profile.dawnScale = 90;
+    recalcProfileCov();
+    recalcProfileDawn();
+    state.profile.castAutoMax = true;
+    state.profile.castAtk = 150;
+    state.profile.castMag = 150;
+    state.profile.mirrorAtk = 50;
+    state.profile.mirrorMag = 50;
+    state.profile.masteryAtk = 80;
+    state.profile.masteryMag = 80;
+    state.profile.arenaAtk = 60;
+    state.profile.arenaMag = 60;
+    syncProfileUI();
+    renderAll();
+  });
+  document.getElementById("btnApplyProfileAll").addEventListener("click", () => {
+    for (const b of state.builds) {
+      b.overrideBase = false;
+      b.useProfile = true;
+      b.greenStat = computeProfileGreenForBuild(b);
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    alert("已將養成數值套用到所有配裝方案並儲存！");
+    renderAll();
+  });
+
+  // ---------------- Boot ----------------
+  indexGameData(GAME);
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved) {
+    try {
+      const parsed = JSON.parse(saved);
+      if (parsed && Array.isArray(parsed.builds) && parsed.builds.length) {
+        if (parsed.profile) state.profile = Object.assign(defaultProfile(), parsed.profile);
+        state.dmgMode = parsed.dmgMode || "normal";
+        syncDmgModeUI();
+        if (parsed.defender) Object.assign(state.defender, parsed.defender);
+        state.builds = parsed.builds.map(b => makeBuild(b));
+        // Migrate v1 -> v2 -> v3 saved state
+        if (!parsed.schemaVersion || parsed.schemaVersion < 2) {
+          if (state.profile.castMag === 120) state.profile.castMag = 150;
+          for (const b of state.builds) {
+            if (b.heroId) b.dmgSkill = 0;
+          }
+        }
+        if (!parsed.schemaVersion || parsed.schemaVersion < 3) {
+          for (const b of state.builds) {
+            b.commonBuffs = { fb: true };
+            if (Number(b.buffPct) >= 20) b.buffPct = Number(b.buffPct) - 20;
+          }
+        }
+        state.schemaVersion = 3;
+        for (const b of state.builds) {
+          if (b.heroId && !(Number(b.critRate) > 0)) b.critRate = computeDexBaseCrit(b);
+        }
+        syncDefenderInputs();
+        syncProfileUI();
+        renderAll();
+      } else {
+        syncProfileUI();
+        loadBlankBuilds();
+      }
+    } catch {
+      syncProfileUI();
+      loadBlankBuilds();
+    }
+  } else {
+    syncProfileUI();
+    loadBlankBuilds();
+  }
+})();
+</script>
+</body>
+</html>

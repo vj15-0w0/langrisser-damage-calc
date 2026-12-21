@@ -1,0 +1,1557 @@
+#!/usr/bin/env python3
+"""
+Extract compact Langrisser PC game config data for the HTML Damage Efficiency Calculator.
+Reads global-metadata.dat (protobuf FileDescriptorProto) and configdata_configdata_abs.b (UnityFS).
+Zero external dependencies beyond Python stdlib (optional google.protobuf not even required).
+"""
+import base64
+import json
+import os
+import re
+import struct
+import sys
+from pathlib import Path
+
+DEFAULT_GAME_DIR = str(Path.home() / "Desktop" / "LangrisserPc")
+
+
+# ---------------- Pure-Python LZ4 Block Decompressor ----------------
+def lz4_decompress(src: bytes, dst_size: int) -> bytes:
+    out = bytearray(dst_size)
+    s = 0
+    d = 0
+    n = len(src)
+    while s < n:
+        token = src[s]
+        s += 1
+        lit_len = token >> 4
+        if lit_len == 15:
+            while s < n:
+                b = src[s]
+                s += 1
+                lit_len += b
+                if b != 255:
+                    break
+        if lit_len:
+            out[d : d + lit_len] = src[s : s + lit_len]
+            s += lit_len
+            d += lit_len
+        if s >= n:
+            break
+        offset = src[s] | (src[s + 1] << 8)
+        s += 2
+        if offset == 0:
+            raise ValueError("Invalid LZ4 offset 0")
+        match_len = (token & 0x0F) + 4
+        if (token & 0x0F) == 15:
+            while s < n:
+                b = src[s]
+                s += 1
+                match_len += b
+                if b != 255:
+                    break
+        m = d - offset
+        if offset >= match_len:
+            out[d : d + match_len] = out[m : m + match_len]
+            d += match_len
+        else:
+            for _ in range(match_len):
+                out[d] = out[m]
+                d += 1
+                m += 1
+    return bytes(out[:d])
+
+
+# ---------------- Binary Reader ----------------
+class Reader:
+    def __init__(self, data: bytes, big_endian: bool = True):
+        self.data = data
+        self.p = 0
+        self.be = big_endian
+
+    def align(self, n: int):
+        r = self.p % n
+        if r:
+            self.p += n - r
+
+    def byte(self) -> int:
+        v = self.data[self.p]
+        self.p += 1
+        return v
+
+    def i16(self) -> int:
+        fmt = ">h" if self.be else "<h"
+        v = struct.unpack_from(fmt, self.data, self.p)[0]
+        self.p += 2
+        return v
+
+    def i32(self) -> int:
+        fmt = ">i" if self.be else "<i"
+        v = struct.unpack_from(fmt, self.data, self.p)[0]
+        self.p += 4
+        return v
+
+    def u32(self) -> int:
+        fmt = ">I" if self.be else "<I"
+        v = struct.unpack_from(fmt, self.data, self.p)[0]
+        self.p += 4
+        return v
+
+    def i64(self) -> int:
+        fmt = ">q" if self.be else "<q"
+        v = struct.unpack_from(fmt, self.data, self.p)[0]
+        self.p += 8
+        return v
+
+    def cstr(self) -> str:
+        end = self.data.index(0, self.p)
+        s = self.data[self.p : end].decode("utf-8", errors="replace")
+        self.p = end + 1
+        return s
+
+
+# ---------------- UnityFS & SerializedFile ----------------
+def read_bundle(buf: bytes):
+    r = Reader(buf, big_endian=True)
+    sig = r.cstr()
+    if sig != "UnityFS":
+        raise ValueError(f"Not UnityFS: {sig}")
+    version = r.u32()
+    _unity_ver = r.cstr()
+    _unity_rev = r.cstr()
+    _size = r.i64()
+    cbi = r.u32()
+    ubi = r.u32()
+    flags = r.u32()
+    if version >= 7:
+        r.align(16)
+
+    at_end = (flags & 0x80) != 0
+    if at_end:
+        bi = buf[len(buf) - cbi :]
+    else:
+        bi = buf[r.p : r.p + cbi]
+    bi_comp = flags & 0x3F
+    if bi_comp in (2, 3):
+        bi = lz4_decompress(bi, ubi)
+    elif bi_comp != 0:
+        raise ValueError(f"Unsupported blocksInfo compression: {bi_comp}")
+
+    b = Reader(bi, big_endian=True)
+    b.p += 16  # hash
+    block_count = b.i32()
+    blocks = []
+    for _ in range(block_count):
+        blocks.append((b.u32(), b.u32(), b.i16()))
+    node_count = b.i32()
+    nodes = []
+    for _ in range(node_count):
+        off = b.i64()
+        sz = b.i64()
+        _nf = b.u32()
+        name = b.cstr()
+        nodes.append((off, sz, name))
+
+    p = r.p if at_end else r.p + cbi
+    if flags & 0x200:
+        p = (p + 15) & ~15
+
+    chunks = []
+    for u_sz, c_sz, b_flags in blocks:
+        chunk = buf[p : p + c_sz]
+        p += c_sz
+        comp = b_flags & 0x3F
+        if comp == 0:
+            chunks.append(chunk)
+        elif comp in (2, 3):
+            chunks.append(lz4_decompress(chunk, u_sz))
+        else:
+            raise ValueError(f"Unsupported block compression: {comp}")
+    data = b"".join(chunks)
+
+    out = []
+    for off, sz, name in nodes:
+        out.append((name, data[off : off + sz]))
+    return out
+
+
+def read_serialized_file_objects(sf: bytes):
+    if len(sf) < 20:
+        return []
+    r = Reader(sf, big_endian=True)
+    _meta_size = r.u32()
+    _file_size = r.u32()
+    version = r.u32()
+    data_offset = r.u32()
+    if version < 6 or version > 40:
+        return []
+    if version >= 9:
+        big_endian = r.byte() != 0
+        r.p += 3
+    else:
+        big_endian = True
+    if version >= 22:
+        _meta_size = r.u32()
+        _file_size = r.i64()
+        data_offset = r.i64()
+        r.i64()  # unknown
+
+    s = Reader(sf, big_endian=big_endian)
+    s.p = r.p
+    if version >= 7:
+        _unity_ver = s.cstr()
+    if version >= 8:
+        _target = s.i32()
+    has_type_tree = (s.byte() != 0) if version >= 13 else True
+
+    def skip_type_tree():
+        node_count = s.i32()
+        str_buf_size = s.i32()
+        node_size = 32 if version >= 19 else 24
+        s.p += node_count * node_size + str_buf_size
+
+    def read_type(is_ref: bool):
+        class_id = s.i32()
+        if version >= 16:
+            s.byte()
+        script_idx = s.i16() if version >= 17 else -1
+        if version >= 13:
+            if is_ref and script_idx >= 0:
+                s.p += 16
+            elif (version < 16 and class_id < 0) or (version >= 16 and class_id == 114):
+                s.p += 16
+            s.p += 16
+        if has_type_tree:
+            skip_type_tree()
+            if version >= 21:
+                if is_ref:
+                    s.cstr()
+                    s.cstr()
+                    s.cstr()
+                else:
+                    dep_count = s.i32()
+                    s.p += 4 * dep_count
+        return class_id
+
+    type_count = s.i32()
+    types = [read_type(False) for _ in range(type_count)]
+
+    obj_count = s.i32()
+    objects = []
+    for _ in range(obj_count):
+        s.align(4)
+        _path_id = s.i64()
+        byte_start = (s.i64() if version >= 22 else s.u32()) + data_offset
+        byte_size = s.u32()
+        type_id = s.i32()
+        cid = types[type_id] if 0 <= type_id < len(types) else -1
+        if cid == 114:  # MonoBehaviour
+            objects.append(sf[byte_start : byte_start + byte_size])
+    return objects
+
+
+def read_table_monobehaviour(data: bytes):
+    p = 28
+    if p + 4 > len(data):
+        return None, []
+    n = struct.unpack_from("<i", data, p)[0]
+    p += 4
+    if n < 0 or p + n > len(data):
+        return None, []
+    name = data[p : p + n].decode("utf-8", errors="replace")
+    p += n
+    p = (p + 3) & ~3
+    if p + 8 > len(data):
+        return name, []
+    p += 4  # size
+    arr_len = struct.unpack_from("<i", data, p)[0]
+    p += 4
+    if arr_len < 0 or p + arr_len > len(data):
+        return name, []
+    body = data[p : p + arr_len]
+    recs = []
+    q = 0
+    blen = len(body)
+    while q + 4 <= blen:
+        L = struct.unpack_from(">I", body, q)[0]
+        q += 4
+        if q + L > blen:
+            break
+        recs.append(body[q : q + L])
+        q += L
+    return name, recs
+
+
+# ---------------- Protobuf Wire & Descriptor Parser ----------------
+def pb_varint(b: bytes, p: int):
+    v = 0
+    sh = 0
+    n = len(b)
+    while p < n:
+        c = b[p]
+        p += 1
+        v |= (c & 0x7F) << sh
+        if (c & 0x80) == 0:
+            return v, p
+        sh += 7
+    return v, p
+
+
+def pb_wire_fields(b: bytes):
+    out = []
+    p = 0
+    n = len(b)
+    while p < n:
+        tag, p = pb_varint(b, p)
+        fn = tag >> 3
+        wt = tag & 7
+        if fn == 0:
+            break
+        if wt == 0:
+            v, p = pb_varint(b, p)
+            out.append((fn, 0, v))
+        elif wt == 1:
+            v = b[p : p + 8]
+            p += 8
+            out.append((fn, 1, v))
+        elif wt == 2:
+            L, p = pb_varint(b, p)
+            v = b[p : p + L]
+            p += L
+            out.append((fn, 2, v))
+        elif wt == 5:
+            v = b[p : p + 4]
+            p += 4
+            out.append((fn, 5, v))
+        else:
+            break
+    return out
+
+
+def pb_signed32(v: int) -> int:
+    v &= 0xFFFFFFFFFFFFFFFF
+    if v >= (1 << 63):
+        v -= 1 << 64
+    return v
+
+
+def pb_zigzag(v: int) -> int:
+    return (v >> 1) ^ -(v & 1)
+
+
+def pb_packed_varints(b: bytes):
+    out = []
+    p = 0
+    n = len(b)
+    while p < n:
+        v, p = pb_varint(b, p)
+        out.append(v)
+    return out
+
+
+def parse_enum_descriptor(b: bytes):
+    name = ""
+    vals = {}
+    for fn, wt, v in pb_wire_fields(b):
+        if fn == 1 and wt == 2:
+            name = v.decode("utf-8", errors="replace")
+        elif fn == 2 and wt == 2:
+            vn, vv = "", 0
+            for f2, w2, v2 in pb_wire_fields(v):
+                if f2 == 1 and w2 == 2:
+                    vn = v2.decode("utf-8", errors="replace")
+                elif f2 == 2 and w2 == 0:
+                    vv = pb_signed32(v2)
+            vals[vv] = vn
+    return name, vals
+
+
+def parse_msg_descriptor(b: bytes):
+    name = ""
+    fields = []
+    nested = []
+    enums = []
+    for fn, wt, v in pb_wire_fields(b):
+        if fn == 1 and wt == 2:
+            name = v.decode("utf-8", errors="replace")
+        elif fn == 2 and wt == 2:
+            f = {"name": "", "num": 0, "label": 1, "type": 0, "type_name": ""}
+            for f2, w2, v2 in pb_wire_fields(v):
+                if f2 == 1 and w2 == 2:
+                    f["name"] = v2.decode("utf-8", errors="replace")
+                elif f2 == 3 and w2 == 0:
+                    f["num"] = v2
+                elif f2 == 4 and w2 == 0:
+                    f["label"] = v2
+                elif f2 == 5 and w2 == 0:
+                    f["type"] = v2
+                elif f2 == 6 and w2 == 2:
+                    f["type_name"] = v2.decode("utf-8", errors="replace").split(".")[-1]
+            fields.append(f)
+        elif fn == 3 and wt == 2:
+            nested.append(parse_msg_descriptor(v))
+        elif fn == 4 and wt == 2:
+            enums.append(parse_enum_descriptor(v))
+    return name, fields, nested, enums
+
+
+def parse_file_descriptor(b: bytes):
+    name = ""
+    msgs = []
+    enums = []
+    for fn, wt, v in pb_wire_fields(b):
+        if fn == 1 and wt == 2:
+            name = v.decode("utf-8", errors="replace")
+        elif fn == 4 and wt == 2:
+            msgs.append(parse_msg_descriptor(v))
+        elif fn == 5 and wt == 2:
+            enums.append(parse_enum_descriptor(v))
+    return name, msgs, enums
+
+
+def pb_b64_decode_stream(raw: bytes) -> bytes:
+    """Decode concatenated base64 chunks (flushing on '=' padding, ignoring whitespace)."""
+    out = bytearray()
+    for part in re.split(rb"=+", raw):
+        clean = re.sub(rb"[\r\n\t ]+", b"", part)
+        if len(clean) < 2:
+            continue
+        rem = len(clean) % 4
+        if rem == 1:
+            clean = clean[:-1]
+        elif rem:
+            clean += b"=" * (4 - rem)
+        try:
+            out.extend(base64.b64decode(clean))
+        except Exception:
+            pass
+    return bytes(out)
+
+
+def pb_split_files(b: bytes):
+    out = []
+    p = 0
+    start = 0
+    seen = False
+    n = len(b)
+    try:
+        while p < n:
+            at = p
+            tag, p = pb_varint(b, p)
+            fn = tag >> 3
+            wt = tag & 7
+            if fn == 0:
+                break
+            if fn == 1 and wt == 2 and seen:
+                out.append(b[start:at])
+                start = at
+            seen = True
+            if wt == 0:
+                _, p = pb_varint(b, p)
+            elif wt == 2:
+                L, p = pb_varint(b, p)
+                p += L
+            elif wt == 1:
+                p += 8
+            elif wt == 5:
+                p += 4
+            else:
+                break
+    except Exception:
+        pass
+    out.append(b[start : min(p, n)])
+    return out
+
+
+def build_descriptor_schema(meta_bytes: bytes):
+    # Find base64-encoded FileDescriptorProto strings starting with 'C' (0x0A tag)
+    pattern = re.compile(rb"(?<![A-Za-z0-9+/=])C[A-Za-z0-9+/=\r\n\t ]{39,}")
+    files = {}
+    for m in pattern.finditer(meta_bytes):
+        raw = pb_b64_decode_stream(m.group(0))
+        for piece in pb_split_files(raw):
+            try:
+                fname, msgs, enums = parse_file_descriptor(piece)
+            except Exception:
+                continue
+            if not fname.endswith(".proto"):
+                continue
+            prev = files.get(fname)
+            if not prev or len(piece) > prev[0]:
+                files[fname] = (len(piece), msgs, enums)
+
+    schema = {}
+    enums = {}
+
+    def add_enum(ename, evals):
+        if ename not in enums or len(evals) > len(enums[ename]):
+            enums[ename] = evals
+
+    def add_msg(msg):
+        mname, fields, nested, menums = msg
+        fmap = {}
+        for f in fields:
+            fmap[f["num"]] = f
+        if mname not in schema or len(fmap) > len(schema[mname]):
+            schema[mname] = fmap
+        for n in nested:
+            add_msg(n)
+        for e in menums:
+            add_enum(*e)
+
+    for _sz, msgs, fenums in files.values():
+        for msg in msgs:
+            add_msg(msg)
+        for e in fenums:
+            add_enum(*e)
+
+    return schema, enums
+
+
+def decode_message(b: bytes, msg_name: str, schema: dict):
+    fmap = schema.get(msg_name)
+    if not fmap:
+        return {}
+    obj = {}
+    for fn, wt, v in pb_wire_fields(b):
+        f = fmap.get(fn)
+        if not f:
+            continue
+        name = f["name"]
+        ftype = f["type"]
+        repeated = f["label"] == 3
+
+        val = None
+        is_packed_list = False
+        if wt == 0:
+            if ftype == 8:  # bool
+                val = v != 0
+            elif ftype in (17, 18):  # sint32/64
+                val = pb_zigzag(v)
+            elif ftype in (3, 5, 14):  # int64, int32, enum
+                val = pb_signed32(v)
+            else:
+                val = v
+        elif wt == 5:
+            val = struct.unpack("<f", v)[0] if ftype == 2 else struct.unpack("<i", v)[0]
+        elif wt == 1:
+            val = struct.unpack("<d", v)[0] if ftype == 1 else struct.unpack("<q", v)[0]
+        elif wt == 2:
+            if ftype == 9:  # string
+                val = v.decode("utf-8", errors="replace")
+            elif ftype == 11:  # message
+                val = decode_message(v, f["type_name"], schema)
+            elif ftype == 12:  # bytes
+                val = v.hex()
+            elif repeated:
+                is_packed_list = True
+                if ftype == 2:  # float
+                    val = list(struct.unpack(f"<{len(v)//4}f", v))
+                elif ftype == 1:  # double
+                    val = list(struct.unpack(f"<{len(v)//8}d", v))
+                elif ftype in (17, 18):
+                    val = [pb_zigzag(x) for x in pb_packed_varints(v)]
+                elif ftype == 8:
+                    val = [x != 0 for x in pb_packed_varints(v)]
+                else:
+                    val = [pb_signed32(x) for x in pb_packed_varints(v)]
+            else:
+                val = v.decode("utf-8", errors="replace")
+
+        if repeated:
+            if is_packed_list:
+                obj.setdefault(name, []).extend(val)
+            else:
+                obj.setdefault(name, []).append(val)
+        else:
+            obj[name] = val
+    return obj
+
+
+# ---------------- Game Data Extraction ----------------
+NEEDED_TABLES = {
+    "ConfigDataHeroInfo",
+    "ConfigDataJobConnectionInfo",
+    "ConfigDataJobInfo",
+    "ConfigDataJobLevelInfo",
+    "ConfigDataArmyInfo",
+    "ConfigDataArmyRelation",
+    "ConfigDataSkillInfo",
+    "ConfigDataBuffInfo",
+    "ConfigDataEquipmentInfo",
+    "ConfigDataPropertyModifyInfo",
+    "ConfigDataAwakenInfo",
+    "ConfigDataSPHeroInfo",
+    "ConfigDataHeroFetterInfo",
+    "ConfigDataHeroHeartFetterInfo",
+    "ConfigDataCastingLawTemplateInfo",
+    "ConfigDataCastingLawLevelUpInfo",
+    "ConfigDataResonanceInfo",
+    "ConfigDataEnchantTemplateInfo",
+    "ConfigDataEnchantStoneInfo",
+    "ConfigDataGodCovenantInfo",
+    "ConfigDataLicenceBoardGridInfo",
+    "ConfigDataGodCovenantDevelopEffectInfo",
+    "ConfigDataGodCovenantSubGridInfo",
+    "ConfigDataGCSubGridPropTmpInfo",
+    "ConfigDataGCSubGridBuffTmpInfo",
+    "ConfigDataSoldierInfo",
+}
+
+
+def as_list(v):
+    if v is None:
+        return []
+    return v if isinstance(v, list) else [v]
+
+
+def strip_tags(s: str) -> str:
+    if not s:
+        return ""
+    return re.sub(r"<[^>]+>", "", s)
+
+
+def parse_skill_multiplier(desc: str, power: int, skill_type: int):
+    """Extract primary damage multiplier from skill description (e.g. 0.36倍, 1.5倍)."""
+    clean = strip_tags(desc)
+    if clean:
+        # Prefer damage multiplier phrases like "造成0.36倍" / "造成1.5倍"
+        m = re.search(r"造成\s*([0-9]+(?:\.[0-9]+)?)\s*倍", clean)
+        if not m:
+            m = re.search(r"([0-9]+(?:\.[0-9]+)?)\s*倍(?:的)?(?:範圍|魔法|物理)?傷害", clean)
+        if not m:
+            m = re.search(r"([0-9]+(?:\.[0-9]+)?)\s*倍", clean)
+        if m:
+            try:
+                return float(m.group(1))
+            except ValueError:
+                pass
+    if power is not None and power > -100:
+        return round((100 + power) / 100.0, 2)
+    return None
+
+
+def is_aoe_skill(s: dict) -> bool:
+    rng = (s.get("RangeText") or "").strip()
+    desc = strip_tags(s.get("Desc") or "")
+    ttext = s.get("TypeText") or ""
+    # RangeText is the most reliable indicator for the primary skill cast!
+    if rng == "單體":
+        return False
+    if rng and rng not in ("自身", "-", "單體"):
+        # e.g. "3格", "4格", "5格", "直線", "全場", "1圈"
+        if any(k in rng for k in ("格", "線", "圈", "全", "範圍")):
+            return True
+    if "攻擊單個敵軍" in desc or "攻擊直線上單個敵軍" in desc:
+        return False
+    if "對範圍內" in desc or "範圍傷害" in desc or "範圍" in ttext:
+        return True
+    return False
+
+
+def parse_skill_segments(s: dict):
+    """
+    Parse one or more damage segments from a skill description.
+    Handles compound skills like 青龍破陣 (1.7x single-target + 0.3x AOE).
+    Filters out heal / fixed-damage multipliers.
+    """
+    desc = strip_tags(s.get("Desc") or "")
+    primary_aoe = is_aoe_skill(s)
+    segments = []
+
+    if desc:
+        # Split into clauses by sentence punctuation to avoid mixing heal/fixed-dmg with skill dmg
+        clauses = re.split(r"[。；;\n]+", desc)
+        for cl in clauses:
+            cl = cl.strip()
+            if not cl:
+                continue
+            # Skip non-combat-damage multipliers (healing, fixed damage, shields)
+            if any(k in cl for k in ("固定傷害", "恢復", "治療", "護盾", "生命值")):
+                # Only skip if this clause doesn't ALSO contain a regular damage phrase
+                if not re.search(r"造成(?:一次)?\s*[0-9.]+\s*倍(?:的)?(?:戰鬥|範圍|物理|魔法)?傷害", cl):
+                    continue
+            for m in re.finditer(r"造成(?:一次)?\s*([0-9]+(?:\.[0-9]+)?)\s*倍(?:的)?(範圍|戰鬥|物理|魔法)?(?:物理|魔法)?傷害", cl):
+                try:
+                    mult = float(m.group(1))
+                except ValueError:
+                    continue
+                kind_word = m.group(2) or ""
+                # Determine if this specific clause is AOE or single-target
+                seg_aoe = (
+                    kind_word == "範圍"
+                    or "範圍傷害" in cl
+                    or "周圍" in cl and "所有敵軍" in cl
+                    or "範圍內" in cl and "所有敵軍" in cl
+                )
+                if ("攻擊單個敵軍" in cl or "攻擊直線上單個敵軍" in cl) and kind_word != "範圍" and not segments:
+                    seg_aoe = False
+                if not segments and not seg_aoe and primary_aoe:
+                    seg_aoe = True
+                label = ("戰後範圍" if segments and seg_aoe else ("範圍傷害" if seg_aoe else ("追擊單體" if segments else "單體傷害")))
+                segments.append({
+                    "label": label,
+                    "mult": mult,
+                    "hits": 10 if seg_aoe else 20,
+                    "is_aoe": seg_aoe,
+                })
+
+    if not segments:
+        fallback = parse_skill_multiplier(desc, s.get("Power"), s.get("SkillType", 0))
+        if fallback:
+            segments.append({
+                "label": "範圍傷害" if primary_aoe else "單體傷害",
+                "mult": fallback,
+                "hits": 10 if primary_aoe else 20,
+                "is_aoe": primary_aoe,
+            })
+
+    return segments
+
+
+def is_magic_skill(s: dict) -> bool:
+    desc = s.get("Desc") or ""
+    ttext = s.get("TypeText") or ""
+    if "魔法傷害" in desc or "魔法" in ttext:
+        return True
+    return False
+
+
+def find_latest_config_bundles(data_dir: Path):
+    """
+    Prefer newer Unity AssetBundle cache in AppData/LocalLow/Unity/BlackJack_夢幻模擬戰
+    (where live in-game patches are downloaded), falling back to StreamingAssets.
+    """
+    base_dir = data_dir / "StreamingAssets" / "ExportAssetBundle"
+    cache_root = Path.home() / "AppData" / "LocalLow" / "Unity" / "BlackJack_夢幻模擬戰"
+    targets = [
+        ("configdata_configdata_abs", base_dir / "configdata_configdata_abs.b"),
+        ("begin_configdata_configdata_abs", base_dir / "begin_configdata_configdata_abs.b"),
+    ]
+    chosen = []
+    for cache_name, fallback_path in targets:
+        best = fallback_path if fallback_path.exists() else None
+        best_mtime = best.stat().st_mtime if best else 0
+        cdir = cache_root / cache_name
+        if cdir.is_dir():
+            for sub in cdir.iterdir():
+                data_file = sub / "__data"
+                if data_file.is_file():
+                    mt = data_file.stat().st_mtime
+                    if mt > best_mtime:
+                        best = data_file
+                        best_mtime = mt
+        if best:
+            chosen.append(best)
+    return chosen
+
+
+def extract_game_data(game_dir: str):
+    data_dir = Path(game_dir) / "client" / "Langrisser_Data"
+    meta_path = data_dir / "il2cpp_data" / "Metadata" / "global-metadata.dat"
+    bundle_paths = find_latest_config_bundles(data_dir)
+    if not meta_path.exists():
+        raise FileNotFoundError(f"Missing metadata: {meta_path}")
+
+    print(f"[1/4] Parsing protobuf descriptors from {meta_path} ...")
+    schema, enums = build_descriptor_schema(meta_path.read_bytes())
+    print(f"      Found {len(schema)} message types, {len(enums)} enums.")
+
+    print("[2/4] Reading UnityFS configdata bundles ...")
+    for bp in bundle_paths:
+        print(f"      Using: {bp} ({bp.stat().st_size / 1024:.1f} KB)")
+    raw_tables = {}
+    for bp in bundle_paths:
+        if not bp.exists():
+            continue
+        nodes = read_bundle(bp.read_bytes())
+        for _nname, ndata in nodes:
+            if len(ndata) < 20:
+                continue
+            for obj_data in read_serialized_file_objects(ndata):
+                tname, recs = read_table_monobehaviour(obj_data)
+                if tname in NEEDED_TABLES and recs:
+                    raw_tables[tname] = recs
+
+    print(f"      Loaded {len(raw_tables)}/{len(NEEDED_TABLES)} needed config tables.")
+
+    print("[3/4] Decoding protobuf records ...")
+    T = {}
+    for tname, recs in raw_tables.items():
+        T[tname] = [decode_message(r, tname, schema) for r in recs]
+
+    # Index helpers
+    def idx(name):
+        return {r["ID"]: r for r in T.get(name, []) if "ID" in r}
+
+    skills_by_id = idx("ConfigDataSkillInfo")
+    buffs_by_id = idx("ConfigDataBuffInfo")
+    jobs_by_id = idx("ConfigDataJobInfo")
+    jobconn_by_id = idx("ConfigDataJobConnectionInfo")
+    joblv_by_id = idx("ConfigDataJobLevelInfo")
+    armies_by_id = idx("ConfigDataArmyInfo")
+    awaken_by_id = idx("ConfigDataAwakenInfo")
+    prop_names = {r["ID"]: r.get("Name", "") for r in T.get("ConfigDataPropertyModifyInfo", []) if "ID" in r}
+    pmt_enum = enums.get("PropertyModifyType", {})
+    equip_type_enum = enums.get("EquipmentType", {})
+
+    def is_mul_prop(pid):
+        return str(pmt_enum.get(pid, "")).endswith("Mul")
+
+    def extract_buff_props(skill_obj):
+        out = []
+        if not skill_obj:
+            return out
+        for bid in as_list(skill_obj.get("PassiveBuffs_ID")):
+            b = buffs_by_id.get(bid)
+            if not b:
+                continue
+            for i in range(1, 6):
+                pid = b.get(f"Property{i}_ID")
+                if not pid:
+                    continue
+                val = b.get(f"Property{i}_Value", 0)
+                out.append({
+                    "prop": prop_names.get(pid, str(pid)),
+                    "prop_code": pmt_enum.get(pid, str(pid)),
+                    "value": val,
+                    "is_mul": is_mul_prop(pid),
+                })
+        return out
+
+    # Keep ONLY the 11 standard playable army tags (exclude PVE/boss/puppet/event tags)
+    army_tag_enum = enums.get("ArmyTag", {})
+    STANDARD_ARMY_TAGS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 17, 28]
+    army_tag_cn = {}
+    for a in armies_by_id.values():
+        atag = a.get("ArmyTag")
+        aname = a.get("Name")
+        if atag in STANDARD_ARMY_TAGS and aname and atag not in army_tag_cn:
+            army_tag_cn[atag] = aname
+    army_tag_cn = {k: army_tag_cn[k] for k in STANDARD_ARMY_TAGS if k in army_tag_cn}
+
+    # Restraint Matrix
+    restraint = []
+    for r in T.get("ConfigDataArmyRelation", []):
+        a = r.get("ArmyTagA")
+        b = r.get("ArmyTagB")
+        atk = r.get("Attack", 0)
+        mag = r.get("Magic", 0)
+        if a and b and (atk or mag):
+            restraint.append({
+                "atk_tag": a,
+                "atk_name": army_tag_cn.get(a, army_tag_enum.get(a, str(a))),
+                "def_tag": b,
+                "def_name": army_tag_cn.get(b, army_tag_enum.get(b, str(b))),
+                "atk_pct": atk,
+                "mag_pct": mag,
+            })
+
+    # Restrain buffs on skills
+    restrain_buffs = {}
+    for bid, b in buffs_by_id.items():
+        bt = b.get("BuffType")
+        if bt == 21:  # Restrain
+            p4 = as_list(b.get("BuffTypeParam4"))
+            restrain_buffs[bid] = {
+                "kind": "army",
+                "tag": b.get("BuffTypeParam1"),
+                "tag_name": army_tag_cn.get(b.get("BuffTypeParam1"), ""),
+                "atk_pct": (p4[0] / 100.0) if len(p4) > 0 else 0,
+                "mag_pct": (p4[2] / 100.0) if len(p4) > 2 else 0,
+                "dmg_pct": (p4[4] / 100.0) if len(p4) > 4 else 0,
+            }
+        elif bt == 47:
+            restrain_buffs[bid] = {"kind": "ignore"}
+        elif bt == 253:
+            restrain_buffs[bid] = {"kind": "reverse"}
+
+    # Heart Fetter milestones (Lv4 / Lv7 battle triggers from UnlockSkills_ID)
+    heart_by_hero = {}
+    for r in T.get("ConfigDataHeroHeartFetterInfo", []):
+        hid = r.get("ID")
+        if not hid:
+            continue
+        milestones = []
+        for u in as_list(r.get("UnlockSkills_ID")):
+            if isinstance(u, dict):
+                sid = u.get("SkillId") or u.get("TypeUrl")
+                lv = u.get("HeartFetterLevel") or u.get("Value")
+            else:
+                sid, lv = u, None
+            s = skills_by_id.get(sid, {})
+            if s.get("Desc"):
+                milestones.append({
+                    "lv": lv,
+                    "name": s.get("Name", ""),
+                    "desc": strip_tags(s.get("Desc", "")),
+                })
+        # Also include Lv10 stat description if available
+        lv_sids = as_list(r.get("HeroHeartFetterSkills"))
+        lv10_desc = ""
+        if lv_sids:
+            s10 = skills_by_id.get(lv_sids[-1], {})
+            lv10_desc = strip_tags(s10.get("Desc", ""))
+        if milestones or lv10_desc:
+            heart_by_hero[hid] = {"milestones": milestones, "lv10_desc": lv10_desc}
+
+    # Casting Law (鑄紋): 5 templates per hero, each Lv10 max flat stats + skill
+    cl_lv = idx("ConfigDataCastingLawLevelUpInfo")
+    cl_tp = idx("ConfigDataCastingLawTemplateInfo")
+
+    def build_casting_for_hero(h_raw):
+        flat = {}
+        for tid in as_list(h_raw.get("CastingLawTemplates_ID")):
+            t = cl_tp.get(tid)
+            if not t:
+                continue
+            lst = as_list(t.get("CastingLawLevelUpInfoList"))
+            top = cl_lv.get(lst[-1]) if lst else None
+            if not top:
+                continue
+            for k in range(1, 7):
+                pid = top.get(f"Property{k}_ID")
+                if not pid:
+                    continue
+                pname = prop_names.get(pid, str(pid))
+                flat[pname] = flat.get(pname, 0) + top.get(f"Property{k}_Value", 0)
+        sk = skills_by_id.get(h_raw.get("CastingLawSkill_ID"), {})
+        if not flat and not sk.get("Desc"):
+            return None
+        return {
+            "flat": flat,
+            "skill_name": sk.get("Name", ""),
+            "skill_desc": strip_tags(sk.get("Desc", "")),
+        }
+
+    # God Covenants (神契): stone board + 晨曦之祝 (SubGridList GridType=1 outer stats + GridType=2 center affixes)
+    lb_grids = idx("ConfigDataLicenceBoardGridInfo")
+    gc_effs = idx("ConfigDataGodCovenantDevelopEffectInfo")
+    gc_subgrids = idx("ConfigDataGodCovenantSubGridInfo")
+    gc_subtmps = idx("ConfigDataGCSubGridPropTmpInfo")
+    gc_bufftmps = idx("ConfigDataGCSubGridBuffTmpInfo")
+    rx_cov_hero = re.compile(r"全體英雄的(生命|攻擊|智力|防禦|魔防|技巧)<color=#DC143C>\+?(-?\d+)(%?)")
+
+    def classify_dawn_center_buff(bid):
+        """Inspect ConfigDataBuffInfo (and nested sub-buffs) to determine exact damage/DR category."""
+        codes = set()
+        btypes = set()
+        bt_enum = enums.get("BuffType", {})
+        visited = set()
+
+        def walk(cur_id):
+            if not cur_id or cur_id in visited:
+                return
+            visited.add(cur_id)
+            b = buffs_by_id.get(cur_id)
+            if not b:
+                return
+            bt = bt_enum.get(b.get("BuffType"), str(b.get("BuffType")))
+            btypes.add(bt)
+            for k in range(1, 6):
+                pid = b.get(f"Property{k}_ID")
+                if pid:
+                    codes.add(pmt_enum.get(pid, str(pid)))
+            p5 = b.get("BuffTypeParam5")
+            if p5 and p5 in pmt_enum:
+                codes.add(pmt_enum[p5])
+            for sub in as_list(b.get("SubBuffs_ID")) + [x for x in as_list(b.get("BuffTypeParam4")) if isinstance(x, int) and x > 1000] + [x for x in as_list(b.get("BuffTypeParam6")) if isinstance(x, int) and x > 1000]:
+                walk(sub)
+
+        walk(bid)
+        if "PropertyModifyType_Hero2_BFSkillDmgMul" in codes:
+            return {"cat": "dmgSkillAoe", "cat_label": "技能增傷區(AOE)", "side": "atk", "dmg_type": "all", "codes": sorted(codes)}
+        if "PropertyModifyType_Hero2_RecvBFSkillDmgMul" in codes:
+            return {"cat": "drSkillAoe", "cat_label": "範圍減傷區(抵消技能增傷)", "side": "def", "dmg_type": "all", "codes": sorted(codes)}
+        if "PropertyModifyType_Hero2_PsyDmgMul" in codes and "PropertyModifyType_Hero2_MagicDmgMul" in codes:
+            return {"cat": "dmgGen", "cat_label": "一般增傷區(通用)", "side": "atk", "dmg_type": "all", "codes": sorted(codes)}
+        if "PropertyModifyType_Hero2_PsyDmgMul" in codes:
+            return {"cat": "dmgGen", "cat_label": "一般增傷區(物理)", "side": "atk", "dmg_type": "phys", "codes": sorted(codes)}
+        if "PropertyModifyType_Hero2_MagicDmgMul" in codes:
+            return {"cat": "dmgGen", "cat_label": "一般增傷區(魔法)", "side": "atk", "dmg_type": "magic", "codes": sorted(codes)}
+        if "BuffType_RelationModify" in btypes:
+            b_sub = None
+            for vid in visited:
+                bb = buffs_by_id.get(vid, {})
+                if bt_enum.get(bb.get("BuffType")) == "BuffType_RelationModify":
+                    b_sub = bb
+                    break
+            p4 = as_list(b_sub.get("BuffTypeParam4")) if b_sub else []
+            is_mag_rel = len(p4) >= 6 and p4[5] > 0
+            return {
+                "cat": "dmgGen",
+                "cat_label": f"剋制增傷({'魔法' if is_mag_rel else '物理'}·RelationModify)",
+                "side": "atk",
+                "dmg_type": "magic" if is_mag_rel else "phys",
+                "codes": ["BuffType_RelationModify"],
+            }
+        if "PropertyModifyType_Hero2_PsyDmgRecvMul" in codes and "PropertyModifyType_Hero2_MagicDmgRecvMul" in codes:
+            return {"cat": "drGen", "cat_label": "一般減傷區(通用)", "side": "def", "dmg_type": "all", "codes": sorted(codes)}
+        if "PropertyModifyType_Hero2_PsyDmgRecvMul" in codes:
+            return {"cat": "drGen", "cat_label": "一般減傷區(物理)", "side": "def", "dmg_type": "phys", "codes": sorted(codes)}
+        if "PropertyModifyType_Hero2_MagicDmgRecvMul" in codes:
+            return {"cat": "drGen", "cat_label": "一般減傷區(魔法)", "side": "def", "dmg_type": "magic", "codes": sorted(codes)}
+        if "PropertyModifyType_Hero2_CriticalRateAdd" in codes:
+            return {"cat": "critRate", "cat_label": "暴擊率", "side": "atk", "dmg_type": "all", "codes": sorted(codes)}
+        if "PropertyModifyType_Hero2_CriticalDamageAdd" in codes:
+            return {"cat": "critDmg", "cat_label": "暴擊傷害", "side": "atk", "dmg_type": "all", "codes": sorted(codes)}
+        if "PropertyModifyType_Hero2_RecvCriticalRateAdd" in codes:
+            return {"cat": "recvCritRate", "cat_label": "遭受暴擊率降低", "side": "def", "dmg_type": "all", "codes": sorted(codes)}
+        if "PropertyModifyType_Hero2_RecvCriticalDmgAdd" in codes:
+            return {"cat": "recvCritDmg", "cat_label": "遭受暴擊傷害降低", "side": "def", "dmg_type": "all", "codes": sorted(codes)}
+        if "PropertyModifyType_Hero2_TrueDmgMul" in codes:
+            return {"cat": "trueDmg", "cat_label": "固傷增傷", "side": "atk", "dmg_type": "all", "codes": sorted(codes)}
+        if "PropertyModifyType_Hero2_RecvTrueDmgMul" in codes:
+            return {"cat": "recvTrueDmg", "cat_label": "固傷減傷", "side": "def", "dmg_type": "all", "codes": sorted(codes)}
+        if "PropertyModifyType_Hero2_DFMul" in codes or "PropertyModifyType_Hero2_MagicDFMul" in codes:
+            return {"cat": "defBuff", "cat_label": "戰中雙防%", "side": "def", "dmg_type": "all", "codes": sorted(codes)}
+        return {"cat": "other", "cat_label": "其他", "side": "other", "dmg_type": "all", "codes": sorted(codes)}
+
+    covenants = []
+    dawn_shared = {}
+    for cov in T.get("ConfigDataGodCovenantInfo", []):
+        cid = cov.get("ID")
+        cname = cov.get("Name")
+        if not cid or not cname:
+            continue
+        flat = {}
+        for gid in as_list(cov.get("LicenceBoardGridIDList")):
+            g = lb_grids.get(gid)
+            if not g:
+                continue
+            e = gc_effs.get(g.get("EffectId"))
+            if not e:
+                continue
+            m = rx_cov_hero.search(e.get("Des") or "")
+            if m and not m.group(3):
+                k = m.group(1)
+                flat[k] = flat.get(k, 0) + int(m.group(2))
+        dawn = {}
+        center_buffs = []
+        for sgid in as_list(cov.get("SubGridList")):
+            sg = gc_subgrids.get(sgid)
+            if not sg:
+                continue
+            if sg.get("GridType") == 1:
+                t = gc_subtmps.get(sg.get("BigRewardPrayTmplID")) or gc_subtmps.get(sg.get("RewardPrayTmplID")) or gc_subtmps.get(sg.get("GeneralPrayID"))
+                if not t:
+                    continue
+                for pk, wk in (("MainPropertyID", "MainPropertyWeightList"), ("SubProperty1ID", "SubProperty1WeightList"), ("SubProperty2ID", "SubProperty2WeightList")):
+                    pid = t.get(pk)
+                    wlist = as_list(t.get(wk))
+                    if pid and wlist:
+                        code = pmt_enum.get(pid, "")
+                        if "Hero" in code:
+                            pn = prop_names.get(pid, code)
+                            mx = max((x.get("Max", 0) for x in wlist if isinstance(x, dict)), default=0)
+                            dawn[pn] = dawn.get(pn, 0) + mx
+            elif sg.get("GridType") == 2:
+                t_gen = gc_bufftmps.get(sg.get("GeneralPrayID")) or {}
+                t_rew = gc_bufftmps.get(sg.get("RewardPrayTmplID")) or {}
+                for bidx in (1, 2, 3):
+                    bname = t_rew.get(f"Buff{bidx}Name") or t_gen.get(f"Buff{bidx}Name")
+                    w_all = as_list(t_gen.get(f"Buff{bidx}SWeightList")) + as_list(t_rew.get(f"Buff{bidx}SWeightList"))
+                    if not bname or not w_all:
+                        continue
+                    vals = sorted(set(int(round(float((x.get("Param") or "0").rstrip("%")))) for x in w_all if isinstance(x, dict)))
+                    max_entry = max(w_all, key=lambda x: float((x.get("Param") or "0").rstrip("%")))
+                    cls = classify_dawn_center_buff(max_entry.get("BuffId"))
+                    center_buffs.append({
+                        "slot": bidx,
+                        "id": f"dc_{cid}_{bidx}",
+                        "name": bname,
+                        "min": vals[0] if vals else 0,
+                        "max": vals[-1] if vals else 0,
+                        **cls,
+                    })
+        for k, v in dawn.items():
+            dawn_shared[k] = dawn_shared.get(k, 0) + v
+        total = dict(flat)
+        for k, v in dawn.items():
+            total[k] = total.get(k, 0) + v
+        covenants.append({
+            "id": cid,
+            "name": cname,
+            "flat": flat,
+            "dawn": dawn,
+            "total": total,
+            "center_buffs": center_buffs,
+        })
+
+    # Build Equipment list
+    slot_cn = {
+        0: "武器", 1: "防具", 2: "頭飾", 3: "飾品",
+    }
+    equips = []
+    equip_by_hero = {}
+    for r in T.get("ConfigDataEquipmentInfo", []):
+        eid = r.get("ID")
+        name = r.get("Name")
+        rank = r.get("Rank", 0)
+        # Protobuf omits default enum value 0 (EquipmentType_Weapon)!
+        etype = r.get("EquipmentType", 0)
+        if not eid or not name or etype not in (0, 1, 2, 3) or rank < 3:
+            continue
+        # Max level = 50 -> base + up * 49 / 10
+        stats = {}
+        for k in (1, 2):
+            pid = r.get(f"Property{k}_ID")
+            if not pid:
+                continue
+            base = r.get(f"Property{k}_Value", 0)
+            up = r.get(f"Property{k}_LevelUpValue", 0)
+            max_v = round(base + up * 49 / 10.0)
+            pcode = pmt_enum.get(pid, str(pid))
+            stats[pcode] = {"name": prop_names.get(pid, pcode), "max": max_v, "base": base, "up": up}
+
+        skill_ids = as_list(r.get("SkillIds"))
+        max_sk = skills_by_id.get(skill_ids[-1]) if skill_ids else None
+        sk_props = extract_buff_props(max_sk) if max_sk else []
+
+        hero_ids = as_list(r.get("SkillHero"))
+        for hid in hero_ids:
+            equip_by_hero.setdefault(hid, []).append(eid)
+
+        equips.append({
+            "id": eid,
+            "name": name,
+            "rank": rank,  # 4=SSR, 3=SR
+            "slot": etype,
+            "slot_name": slot_cn.get(etype, equip_type_enum.get(etype, str(etype))),
+            "stats": stats,
+            "skill_name": max_sk.get("Name", "") if max_sk else "",
+            "skill_desc": strip_tags(max_sk.get("Desc", "")) if max_sk else "",
+            "skill_props": sk_props,
+            "hero_ids": hero_ids,
+            "army_ids": as_list(r.get("ArmyIds")),
+            "job_ids": as_list(r.get("JobIds")),
+        })
+
+    # Build Heroes & Skills
+    rank_map = {1: "N", 2: "R", 3: "SR", 4: "SSR", 5: "LLR"}
+    active_skills_map = {}
+
+    def register_skill(sid):
+        s = skills_by_id.get(sid)
+        if not s:
+            return None
+        if sid not in active_skills_map:
+            # Find any restrain buffs
+            r_list = []
+            for bk in ("PassiveBuffs_ID", "SelfBuffs_ID", "TargetBuffs_ID"):
+                for bid in as_list(s.get(bk)):
+                    if bid in restrain_buffs:
+                        r_list.append(restrain_buffs[bid])
+            aoe = is_aoe_skill(s)
+            mag = is_magic_skill(s)
+            segments = parse_skill_segments(s)
+            mult = segments[0]["mult"] if segments else parse_skill_multiplier(s.get("Desc", ""), s.get("Power"), s.get("SkillType", 0))
+            active_skills_map[sid] = {
+                "id": sid,
+                "name": s.get("Name", ""),
+                "desc": strip_tags(s.get("Desc", "")),
+                "is_active": bool(s.get("IsActiveSkill")),
+                "type_text": s.get("TypeText", ""),
+                "cd": s.get("CDText", ""),
+                "distance": s.get("DistanceText", ""),
+                "range": s.get("RangeText", ""),
+                "power": s.get("Power"),
+                "mult": mult,
+                "is_aoe": aoe,
+                "is_magic": mag,
+                "segments": segments,
+                "restrain": r_list,
+            }
+        return sid
+
+    # Index SP Heroes & 5 Fetter Tracks (5 per hero in same order as HeartFetterInfo)
+    sp_by_hero = idx("ConfigDataSPHeroInfo")
+    heart_rows_all = T.get("ConfigDataHeroHeartFetterInfo", [])
+    fetter_rows_all = T.get("ConfigDataHeroFetterInfo", [])
+    fetter_mul_by_hero = {}
+    for i, hr in enumerate(heart_rows_all):
+        hid_f = hr.get("ID")
+        if not hid_f:
+            continue
+        muls = {"HP": 0, "AT": 0, "Magic": 0, "DF": 0, "MagicDF": 0, "DEX": 0}
+        code_to_stat = {
+            "PropertyModifyType_Hero3_HPMul": "HP",
+            "PropertyModifyType_Hero3_ATMul": "AT",
+            "PropertyModifyType_Hero3_MagicMul": "Magic",
+            "PropertyModifyType_Hero3_DFMul": "DF",
+            "PropertyModifyType_Hero3_MagicDFMul": "MagicDF",
+            "PropertyModifyType_Hero3_DEXMul": "DEX",
+        }
+        # 5 Fetter tracks Lv10
+        for tr in fetter_rows_all[i * 5 : (i + 1) * 5]:
+            gids = as_list(tr.get("GotSkills_ID"))
+            if not gids:
+                continue
+            for p in extract_buff_props(skills_by_id.get(gids[-1])):
+                sk_k = code_to_stat.get(p["prop_code"])
+                if sk_k:
+                    muls[sk_k] += p["value"]
+        # Heart Fetter Lv10 (+5% all stats)
+        for u in as_list(hr.get("UnlockSkills_ID")):
+            if isinstance(u, dict) and (u.get("HeartFetterLevel") or u.get("Value")) == 10:
+                sid10 = u.get("SkillId") or u.get("TypeUrl")
+                for p in extract_buff_props(skills_by_id.get(sid10)):
+                    sk_k = code_to_stat.get(p["prop_code"])
+                    if sk_k:
+                        muls[sk_k] += p["value"]
+        fetter_mul_by_hero[hid_f] = muls
+
+    heroes = []
+    for h in T.get("ConfigDataHeroInfo", []):
+        if not h.get("Useable"):
+            continue
+        hid = h.get("ID")
+        name = h.get("Name")
+        if not hid or not name:
+            continue
+
+        star_mul = {
+            "HP": as_list(h.get("HPStar")),
+            "AT": as_list(h.get("ATStar")),
+            "Magic": as_list(h.get("MagicStar")),
+            "DF": as_list(h.get("DFStar")),
+            "MagicDF": as_list(h.get("MagicDFStar")),
+            "DEX": as_list(h.get("DEXStar")),
+        }
+
+        conn_ids = []
+        if h.get("JobConnection_ID"):
+            conn_ids.append(h["JobConnection_ID"])
+        for cid in as_list(h.get("UseableJobConnections_ID")):
+            if cid not in conn_ids:
+                conn_ids.append(cid)
+
+        # Sum Job Mastery Add bonuses (Hero3_*Add) across ALL job connections
+        add_code_to_stat = {
+            "PropertyModifyType_Hero3_HPAdd": "HP",
+            "PropertyModifyType_Hero3_ATAdd": "AT",
+            "PropertyModifyType_Hero3_MagicAdd": "Magic",
+            "PropertyModifyType_Hero3_DFAdd": "DF",
+            "PropertyModifyType_Hero3_MagicDFAdd": "MagicDF",
+            "PropertyModifyType_Hero3_DEXAdd": "DEX",
+        }
+        mastery_add = {"HP": 0, "AT": 0, "Magic": 0, "DF": 0, "MagicDF": 0, "DEX": 0}
+        for cid in conn_ids:
+            jc = jobconn_by_id.get(cid)
+            if not jc:
+                continue
+            j = jobs_by_id.get(jc.get("Job_ID"), {})
+            for k in (1, 2, 3):
+                pid = j.get(f"Property{k}_ID")
+                if not pid:
+                    continue
+                sk_k = add_code_to_stat.get(pmt_enum.get(pid, ""))
+                if sk_k:
+                    mastery_add[sk_k] += j.get(f"Property{k}_Value", 0)
+
+        # Check SP form
+        sp = sp_by_hero.get(hid)
+        sp_star_mul = None
+        sp_conn_id = sp.get("JobConnection_ID") if sp else None
+        sp_mastery_extra = {"HP": 0, "AT": 0, "Magic": 0, "DF": 0, "MagicDF": 0, "DEX": 0}
+        if sp and sp_conn_id:
+            sp_star_mul = {
+                "HP": as_list(sp.get("HPStar")) or star_mul["HP"],
+                "AT": as_list(sp.get("ATStar")) or star_mul["AT"],
+                "Magic": as_list(sp.get("MagicStar")) or star_mul["Magic"],
+                "DF": as_list(sp.get("DFStar")) or star_mul["DF"],
+                "MagicDF": as_list(sp.get("MagicDFStar")) or star_mul["MagicDF"],
+                "DEX": as_list(sp.get("DEXStar")) or star_mul["DEX"],
+            }
+            sp_jc = jobconn_by_id.get(sp_conn_id)
+            if sp_jc:
+                sp_j = jobs_by_id.get(sp_jc.get("Job_ID"), {})
+                for k in (1, 2, 3):
+                    pid = sp_j.get(f"Property{k}_ID")
+                    if not pid:
+                        continue
+                    sk_k = add_code_to_stat.get(pmt_enum.get(pid, ""))
+                    if sk_k:
+                        sp_mastery_extra[sk_k] += sp_j.get(f"Property{k}_Value", 0)
+
+        fetter_mul = fetter_mul_by_hero.get(hid, {"HP": 3000, "AT": 3000, "Magic": 3000, "DF": 3000, "MagicDF": 3000, "DEX": 3000})
+
+        hero_jobs = []
+        hero_skill_ids = []
+        talent_desc = ""
+        talent_name = ""
+
+        for sid in as_list(h.get("Skills_ID")):
+            if register_skill(sid) and sid not in hero_skill_ids:
+                hero_skill_ids.append(sid)
+
+        aw = awaken_by_id.get(hid, {})
+        aw_sid = aw.get("Level2SkillID")
+        if aw_sid and register_skill(aw_sid) and aw_sid not in hero_skill_ids:
+            hero_skill_ids.append(aw_sid)
+
+        if sp:
+            for sid in as_list(sp.get("SecondStageRewardSkills")):
+                if register_skill(sid) and sid not in hero_skill_ids:
+                    hero_skill_ids.append(sid)
+
+        def build_job_entry(cid, is_sp=False):
+            nonlocal talent_name, talent_desc
+            jc = jobconn_by_id.get(cid)
+            if not jc:
+                return None
+            j = jobs_by_id.get(jc.get("Job_ID"), {})
+            jrank = j.get("Rank", 0)
+            tids = as_list(jc.get("TalentSkill_IDs"))
+            j_tname, j_tdesc = "", ""
+            if tids:
+                ts = skills_by_id.get(tids[-1], {})
+                j_tname = ts.get("Name", "")
+                j_tdesc = strip_tags(ts.get("Desc", ""))
+                if not is_sp and not talent_desc:
+                    talent_name, talent_desc = j_tname, j_tdesc
+
+            jlv_ids = as_list(jc.get("JobLevels_ID"))
+            for jlid in jlv_ids:
+                jl = joblv_by_id.get(jlid, {})
+                gs = jl.get("GotSkill_ID")
+                if gs and register_skill(gs) and gs not in hero_skill_ids:
+                    hero_skill_ids.append(gs)
+
+            if not jlv_ids or (not is_sp and jrank < 4):
+                return None
+            top_jl = joblv_by_id.get(jlv_ids[-1], {})
+            army = armies_by_id.get(j.get("Army_ID"), {})
+            use_stars = sp_star_mul if is_sp and sp_star_mul else star_mul
+            ini, up, lv70_6star, max_white_6star = {}, {}, {}, {}
+            for stat_k in ("HP", "AT", "Magic", "DF", "MagicDF", "DEX"):
+                iv = top_jl.get(f"{stat_k}_INI", 0)
+                uv = top_jl.get(f"{stat_k}_UP", 0)
+                ini[stat_k] = iv
+                up[stat_k] = uv
+                s_arr = use_stars[stat_k]
+                sm = s_arr[-1] if s_arr else 0
+                bare = (iv + uv * 69 / 10.0) * (1.0 + sm / 10000.0)
+                lv70_6star[stat_k] = round(bare)
+                fm = fetter_mul.get(stat_k, 3000)
+                ma = mastery_add.get(stat_k, 0) + (sp_mastery_extra.get(stat_k, 0) if is_sp else 0)
+                max_white_6star[stat_k] = round(bare * (1.0 + fm / 10000.0) + ma)
+
+            return {
+                "conn_id": cid,
+                "job_id": jc.get("Job_ID"),
+                "name": f"[SP] {j.get('Name', '')}" if is_sp else j.get("Name", ""),
+                "raw_name": j.get("Name", ""),
+                "is_sp": is_sp,
+                "rank": jrank,
+                "army_id": j.get("Army_ID"),
+                "army_name": army.get("Name", ""),
+                "army_tag": army.get("ArmyTag", 0),
+                "is_melee": bool(j.get("IsMelee")),
+                "ini": ini,
+                "up": up,
+                "lv70_6star": lv70_6star,
+                "max_white_6star": max_white_6star,
+                "talent_name": j_tname if is_sp else "",
+                "talent_desc": j_tdesc if is_sp else "",
+            }
+
+        for cid in conn_ids:
+            entry = build_job_entry(cid, is_sp=False)
+            if entry:
+                hero_jobs.append(entry)
+
+        # Put SP job LAST (so hero.jobs[hero.jobs.length - 1] OR explicit default_job_conn_id picks SP first!)
+        default_conn_id = hero_jobs[-1]["conn_id"] if hero_jobs else 0
+        if sp_conn_id:
+            sp_entry = build_job_entry(sp_conn_id, is_sp=True)
+            if sp_entry:
+                hero_jobs.insert(0, sp_entry)
+                default_conn_id = sp_entry["conn_id"]
+
+        if not hero_jobs:
+            continue
+
+        # Collect usable Rank>=3 + SP soldiers for this hero
+        h_sids = set(as_list(h.get("TechCanLearnSoldiers_ID")))
+        if h.get("Soldier_ID"):
+            h_sids.add(h["Soldier_ID"])
+        for jcid in as_list(h.get("UseableJobConnections_ID")):
+            jc_s = jobconn_by_id.get(jcid)
+            if not jc_s:
+                continue
+            for jlvid in as_list(jc_s.get("JobLevels_ID")):
+                jl_s = joblv_by_id.get(jlvid)
+                if jl_s and jl_s.get("GotSoldier_ID"):
+                    h_sids.add(jl_s["GotSoldier_ID"])
+        if sp_conn_id:
+            jc_sp = jobconn_by_id.get(sp_conn_id)
+            if jc_sp:
+                for jlvid in as_list(jc_sp.get("JobLevels_ID")):
+                    jl_s = joblv_by_id.get(jlvid)
+                    if jl_s and jl_s.get("GotSoldier_ID"):
+                        h_sids.add(jl_s["GotSoldier_ID"])
+        soldiers_by_id_map = idx("ConfigDataSoldierInfo")
+        usable_soldiers = set()
+        for sid in h_sids:
+            sobj = soldiers_by_id_map.get(sid)
+            if not sobj or sobj.get("Rank", 0) < 3:
+                continue
+            usable_soldiers.add(sid)
+            if (sid + 5000) in soldiers_by_id_map:
+                usable_soldiers.add(sid + 5000)
+
+        heroes.append({
+            "id": hid,
+            "name": name,
+            "rank": rank_map.get(h.get("Rank", 0), "SSR"),
+            "has_sp": bool(sp_conn_id),
+            "default_job_conn_id": default_conn_id,
+            "star_mul": star_mul,
+            "sp_star_mul": sp_star_mul,
+            "fetter_mul": fetter_mul,
+            "mastery_add": mastery_add,
+            "sp_mastery_extra": sp_mastery_extra if sp_conn_id else None,
+            "talent_name": talent_name,
+            "talent_desc": strip_tags(talent_desc),
+            "jobs": hero_jobs,
+            "skills": hero_skill_ids,
+            "awaken_skill": aw_sid,
+            "heart_fetter": heart_by_hero.get(hid),
+            "casting": build_casting_for_hero(h),
+            "exclusive_equips": equip_by_hero.get(hid, []),
+            "soldier_ids": sorted(usable_soldiers),
+        })
+
+    # Enchants (Resonance sets): Effect1 = 2件, Effect2 = 4件
+    resonances = []
+    for r in T.get("ConfigDataResonanceInfo", []):
+        rid = r.get("ID")
+        name = r.get("Name")
+        if not rid or not name:
+            continue
+        s2 = skills_by_id.get(r.get("Effect1"), {})
+        s4 = skills_by_id.get(r.get("Effect2"), {})
+        resonances.append({
+            "id": rid,
+            "name": name,
+            "desc2": strip_tags(s2.get("Desc", "")),
+            "desc4": strip_tags(s4.get("Desc", "")),
+            "props2": extract_buff_props(s2),
+            "props4": extract_buff_props(s4),
+        })
+
+    # Enchant max ranges by template
+    enchant_templates = []
+    for r in T.get("ConfigDataEnchantTemplateInfo", []):
+        tid = r.get("ID")
+        if not tid:
+            continue
+        props = []
+        for i in range(1, 17):
+            pid = r.get(f"Property{i}_ID")
+            if not pid:
+                continue
+            vals = as_list(r.get(f"ValueRange{i}"))
+            max_v = max((x.get("Max", 0) for x in vals if isinstance(x, dict)), default=0)
+            props.append({
+                "prop": prop_names.get(pid, str(pid)),
+                "code": pmt_enum.get(pid, ""),
+                "max": max_v,
+                "is_mul": is_mul_prop(pid),
+            })
+        if props:
+            enchant_templates.append({"id": tid, "name": r.get("Name", ""), "props": props})
+
+    # Build Playable Soldiers list (Rank >= 3 + SP referenced by playable heroes)
+    all_hero_sids = set()
+    for h_entry in heroes:
+        all_hero_sids.update(h_entry.get("soldier_ids", []))
+    soldiers_by_id = idx("ConfigDataSoldierInfo")
+    soldiers = []
+    for sid in sorted(all_hero_sids):
+        s = soldiers_by_id.get(sid)
+        if not s:
+            continue
+        sk_ids = as_list(s.get("Skills_ID"))
+        sk = skills_by_id.get(sk_ids[-1], {}) if sk_ids else {}
+        is_sp = sid >= 5000
+        army_obj = armies_by_id.get(s.get("Army_ID"), {})
+        soldiers.append({
+            "id": sid,
+            "name": ("[SP] " if is_sp else "") + (s.get("Name") or ""),
+            "is_sp": is_sp,
+            "army": army_obj.get("Name", ""),
+            "skill_desc": strip_tags(sk.get("Desc", "")),
+        })
+
+    payload = {
+        "meta": {
+            "source": "LangrisserPc",
+            "hero_count": len(heroes),
+            "equip_count": len(equips),
+            "skill_count": len(active_skills_map),
+            "soldier_count": len(soldiers),
+        },
+        "heroes": sorted(heroes, key=lambda x: x["id"]),
+        "equips": sorted(equips, key=lambda x: (-x["rank"], x["slot"], x["id"])),
+        "skills": active_skills_map,
+        "soldiers": soldiers,
+        "resonances": resonances,
+        "covenants": covenants,
+        "dawn_shared": dawn_shared,
+        "restraint": restraint,
+        "army_tags": army_tag_cn,
+    }
+    try:
+        import build_mechanics as bm
+        ov_path = Path(__file__).resolve().parent / "mechanics_overrides.json"
+        ov = json.loads(ov_path.read_text(encoding="utf-8")) if ov_path.exists() else {}
+        payload["mechanics"] = bm.build_all_mechanics(payload, ov)
+    except Exception as ex:
+        print(f"      [warn] build_mechanics skipped: {ex}")
+    eq_sol_path = Path(__file__).resolve().parent / "equip_soldier_overrides.json"
+    if eq_sol_path.exists():
+        es_ov = json.loads(eq_sol_path.read_text(encoding="utf-8"))
+        payload.setdefault("mechanics", {})["equips"] = es_ov.get("equips", {})
+        payload["mechanics"]["soldiers"] = es_ov.get("soldiers", {})
+    return payload
+
+
+def main():
+    game_dir = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_GAME_DIR
+    out_dir = Path(__file__).resolve().parent
+    payload = extract_game_data(game_dir)
+
+    json_path = out_dir / "langrisser_calc_data.json"
+    js_path = out_dir / "langrisser_calc_data.js"
+
+    print(f"[4/4] Writing {json_path.name} and {js_path.name} ...")
+    text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    json_path.write_text(text, encoding="utf-8")
+    js_text = f"window.LANGRISSER_CALC_DATA = {text};\n"
+    js_path.write_text(js_text, encoding="utf-8")
+
+    # Also rebuild single-file standalone HTML if base HTML exists
+    base_html = out_dir / "langrisser_damage_calc.html"
+    standalone_html = out_dir / "langrisser_damage_calc_standalone.html"
+    if base_html.exists():
+        html_src = base_html.read_text(encoding="utf-8")
+        tag = '<script src="langrisser_calc_data.js"></script>'
+        if tag in html_src:
+            safe_js = js_text.replace("</script>", "<\\/script>")
+            standalone_html.write_text(
+                html_src.replace(tag, f"<script>\n{safe_js}</script>", 1),
+                encoding="utf-8",
+            )
+            print(f"      Updated {standalone_html.name} ({standalone_html.stat().st_size / 1024:.1f} KB)")
+    print(
+        f"Done! Heroes: {payload['meta']['hero_count']}, "
+        f"Equips: {payload['meta']['equip_count']}, "
+        f"Skills: {payload['meta']['skill_count']}, "
+        f"Size: {len(text.encode('utf-8')) / 1024:.1f} KB"
+    )
+
+
+if __name__ == "__main__":
+    main()

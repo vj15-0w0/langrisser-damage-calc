@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+*.xlsx
+LangrisserDB*/
+.DS_Store
+Thumbs.db

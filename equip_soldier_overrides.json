@@ -1,0 +1,2672 @@
+{
+  "soldiers": {
+    "121": {
+      "name": "姬武神",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "s_121_1",
+          "desc": "主動進入戰鬥時（75%機率）：使敵軍防禦降低20%，持續1回合",
+          "effects": [
+            {
+              "stat": "defDebuff",
+              "val": 20,
+              "label": "敵防禦 -20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "136": {
+      "name": "燼色衛隊",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "s_136_1",
+          "desc": "主動進入戰鬥前（對非玩家英雄/PvE）：使敵軍防禦降低30%，持續1回合",
+          "effects": [
+            {
+              "stat": "defDebuff",
+              "val": 30,
+              "label": "敵防禦 -30%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "314": {
+      "name": "地獄犬",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "s_314_1",
+          "desc": "主動戰鬥後（持續2回合，再動/後續攻擊生效）：周圍2格內敵軍遭受傷害提升20%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20,
+              "label": "敵受傷害 +20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "427": {
+      "name": "黑天馬騎士",
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "name": "移動格數",
+          "unit": "格",
+          "max": 3,
+          "desc": "主動攻擊進入戰鬥前每移動1格，本次戰鬥使敵軍部隊遭受暴擊率、暴擊傷害提升10%（最大30%）",
+          "effects": [
+            {
+              "stat": "critRate",
+              "per": 10,
+              "label": "敵受暴率 +10%/格"
+            },
+            {
+              "stat": "critDmg",
+              "per": 10,
+              "label": "敵受暴傷 +10%/格"
+            }
+          ]
+        }
+      ]
+    },
+    "515": {
+      "name": "群島特使",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "s_515_1",
+          "desc": "主動攻擊處於「水中」的敵軍：此次戰鬥無視敵軍10%防禦",
+          "effects": [
+            {
+              "stat": "defIgnore",
+              "val": 10,
+              "label": "無視防禦 10%"
+            }
+          ]
+        },
+        {
+          "id": "s_515_2",
+          "desc": "自身亦處於「水中」（與上項疊加翻倍）：額外無視敵軍10%防禦（合計20%）",
+          "effects": [
+            {
+              "stat": "defIgnore",
+              "val": 10,
+              "label": "無視防禦 +10%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "616": {
+      "name": "投石車",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "s_616_1",
+          "desc": "主動進入戰鬥時：部隊傷害降低10%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": -10,
+              "label": "部隊傷害 -10%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "631": {
+      "name": "突襲弩騎兵",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "s_631_1",
+          "desc": "主動進入戰鬥前（75%機率）：使敵軍防禦降低20%，持續1回合",
+          "effects": [
+            {
+              "stat": "defDebuff",
+              "val": 20,
+              "label": "敵防禦 -20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "635": {
+      "name": "矮人冒險者",
+      "passives": [
+        {
+          "stat": "dmgGen",
+          "val": 15,
+          "label": "部隊傷害 +15%"
+        }
+      ],
+      "conditions": [],
+      "sliders": []
+    },
+    "639": {
+      "name": "破城巨弩",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "s_639_1",
+          "desc": "進入戰鬥前移動大於3格：戰鬥中部隊造成傷害降低30%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": -30,
+              "label": "部隊傷害 -30%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "642": {
+      "name": "甲板炮手",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "s_642_1",
+          "desc": "主動攻擊且自身或敵軍任意一方處於防禦地形：此次戰鬥無視敵軍15%防禦",
+          "effects": [
+            {
+              "stat": "defIgnore",
+              "val": 15,
+              "label": "無視防禦 15%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "647": {
+      "name": "禁林通靈師",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "s_647_1",
+          "desc": "主動攻擊進入戰鬥前（100%機率）：使敵軍遭受傷害提升10%，持續1回合",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 10,
+              "label": "敵受傷害 +10%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "1031": {
+      "name": "蛛魔精靈",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "s_1031_1",
+          "desc": "主動攻擊前（75%機率）：使敵方部隊魔防降低20%，持續1回合",
+          "effects": [
+            {
+              "stat": "mdefDebuff",
+              "val": 20,
+              "label": "敵魔防 -20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "1038": {
+      "name": "融晶魔靈",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "s_1038_1",
+          "desc": "進入戰鬥前，本部隊生命百分比高於或等於敵軍：使敵方部隊遭受傷害提升20%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20,
+              "label": "敵受傷害 +20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "1113": {
+      "name": "無面者",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "s_1113_1",
+          "desc": "進入戰鬥前：使敵軍部隊遭受暴擊率提升15%",
+          "effects": [
+            {
+              "stat": "critRate",
+              "val": 15,
+              "label": "敵受暴率 +15%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "5121": {
+      "name": "[SP] 姬武神",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "s_5121_1",
+          "desc": "主動攻擊進入戰鬥前：使敵軍防禦、魔防降低30%，持續1回合",
+          "effects": [
+            {
+              "stat": "bothDefDebuff",
+              "val": 30,
+              "label": "敵雙防 -30%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "5231": {
+      "name": "[SP] 狂戰士",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "s_5231_1",
+          "desc": "主動攻擊進入戰鬥前，周圍1格沒有友軍：使敵軍遭受暴擊率提升20%",
+          "effects": [
+            {
+              "stat": "critRate",
+              "val": 20,
+              "label": "敵受暴率 +20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "5248": {
+      "name": "[SP] 華鎧決鬥者",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "s_5248_1",
+          "desc": "士兵生命不低於80%進入戰鬥時：使敵軍部隊遭受暴擊率提升20%",
+          "effects": [
+            {
+              "stat": "critRate",
+              "val": 20,
+              "label": "敵受暴率 +20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "5314": {
+      "name": "[SP] 地獄犬",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "s_5314_1",
+          "desc": "部隊主動造成傷害前（含範圍技）：使周圍2格所有敵方部隊遭受傷害提升20%，持續2回合",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20,
+              "label": "敵受傷害 +20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "5610": {
+      "name": "[SP] 暗精靈射手",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "s_5610_1",
+          "desc": "士兵生命100%時，進入戰鬥前：使敵軍防禦降低25%，持續1回合",
+          "effects": [
+            {
+              "stat": "defDebuff",
+              "val": 25,
+              "label": "敵防禦 -25%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "5631": {
+      "name": "[SP] 突襲弩騎兵",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "s_5631_1",
+          "desc": "主動進入戰鬥前（100%機率）：使敵軍防禦降低20%，持續1回合",
+          "effects": [
+            {
+              "stat": "defDebuff",
+              "val": 20,
+              "label": "敵防禦 -20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "6031": {
+      "name": "[SP] 蛛魔精靈",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "s_6031_1",
+          "desc": "主動攻擊進入戰鬥時（魔法攻擊）：無視敵軍20%魔防",
+          "effects": [
+            {
+              "stat": "defIgnore",
+              "val": 20,
+              "label": "無視魔防 20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "6113": {
+      "name": "[SP] 無面者",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "s_6113_1",
+          "desc": "進入戰鬥前：使敵軍部隊遭受暴擊率提升15%、遭受暴擊傷害提升10%",
+          "effects": [
+            {
+              "stat": "critRate",
+              "val": 15,
+              "label": "敵受暴率 +15%"
+            },
+            {
+              "stat": "critDmg",
+              "val": 10,
+              "label": "敵受暴傷 +10%"
+            }
+          ]
+        },
+        {
+          "id": "s_6113_2",
+          "desc": "目標周圍1格沒有其他敵軍（效果翻倍）：額外使敵軍遭受暴擊率+15%、遭受暴擊傷害+10%",
+          "effects": [
+            {
+              "stat": "critRate",
+              "val": 15,
+              "label": "敵受暴率 +15%"
+            },
+            {
+              "stat": "critDmg",
+              "val": 10,
+              "label": "敵受暴傷 +10%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    }
+  },
+  "equips": {
+    "8": {
+      "name": "風斬",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_8_1",
+          "desc": "主動進戰後50%機率使敵軍防禦降低20%（後續攻擊受益）",
+          "effects": [
+            {
+              "stat": "defDebuff",
+              "val": 20,
+              "label": "敵防禦 -20% (戰後)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "14": {
+      "name": "屠龍劍格拉姆",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_14_1",
+          "desc": "與「龍」戰鬥時，攻擊額外提升10%",
+          "effects": [
+            {
+              "stat": "atkPct",
+              "val": 10,
+              "label": "攻擊 +10% (對龍)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "16": {
+      "name": "強襲魔光劍",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_16_1",
+          "desc": "部隊生命80%以上時，攻擊提升15%",
+          "effects": [
+            {
+              "stat": "atkPct",
+              "val": 15,
+              "label": "攻擊 +15% (血量≥80%)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "21": {
+      "name": "符文斧",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_21_1",
+          "desc": "部隊生命80%以下時，攻擊提升15%",
+          "effects": [
+            {
+              "stat": "atkPct",
+              "val": 15,
+              "label": "攻擊 +15% (血量≤80%)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "40": {
+      "name": "藍色惑星",
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "name": "進戰前移動格數",
+          "unit": "格",
+          "max": 3,
+          "desc": "進入戰鬥前每移動1格，攻擊提升5%（最高15%）",
+          "effects": [
+            {
+              "stat": "atkPct",
+              "per": 5,
+              "label": "攻擊 +5%/格"
+            }
+          ]
+        }
+      ]
+    },
+    "47": {
+      "name": "亞斯塔祿",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_47_1",
+          "desc": "與有弱化效果的敵軍進入戰鬥時，智力提升15%",
+          "effects": [
+            {
+              "stat": "magPct",
+              "val": 15,
+              "label": "智力 +15% (敵有弱化)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "106": {
+      "name": "精靈石之戒",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_106_1",
+          "desc": "主動進入戰鬥時，攻擊提升8%",
+          "effects": [
+            {
+              "stat": "atkPct",
+              "val": 8,
+              "label": "攻擊 +8% (主動進戰)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "114": {
+      "name": "屠龍勳章",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_114_1",
+          "desc": "與「飛兵」戰鬥時，攻擊額外提升12%",
+          "effects": [
+            {
+              "stat": "atkPct",
+              "val": 12,
+              "label": "攻擊 +12% (對飛兵)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "127": {
+      "name": "真十字架",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_127_1",
+          "desc": "與「魔族／法師」戰鬥時，智力提升20%",
+          "effects": [
+            {
+              "stat": "magPct",
+              "val": 20,
+              "label": "智力 +20% (對魔族/法師)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "135": {
+      "name": "五指短劍",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_135_1",
+          "desc": "主動進入戰鬥時，暴擊率提升15%",
+          "effects": [
+            {
+              "stat": "critRate",
+              "val": 15,
+              "label": "暴擊率 +15% (主動進戰)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "136": {
+      "name": "翡翠短劍",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_136_1",
+          "desc": "主動進入戰鬥時，攻擊提升15%",
+          "effects": [
+            {
+              "stat": "atkPct",
+              "val": 15,
+              "label": "攻擊 +15% (主動進戰)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "137": {
+      "name": "妖精之嘆",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_137_1",
+          "desc": "主動攻擊進入戰鬥時，暴擊率提升15%",
+          "effects": [
+            {
+              "stat": "critRate",
+              "val": 15,
+              "label": "暴擊率 +15% (主動進戰)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "146": {
+      "name": "水晶錘",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_146_1",
+          "desc": "部隊生命80%以上時，智力提升15%",
+          "effects": [
+            {
+              "stat": "magPct",
+              "val": 15,
+              "label": "智力 +15% (血量≥80%)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "150": {
+      "name": "世界樹的嫩枝",
+      "passives": [
+        {
+          "stat": "defIgnore",
+          "val": 15,
+          "label": "無視防禦 15% (戰鬥時)"
+        }
+      ],
+      "conditions": [],
+      "sliders": []
+    },
+    "152": {
+      "name": "爆裂之杖",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_152_1",
+          "desc": "與生命80%以上的敵軍戰鬥時，智力提升15%",
+          "effects": [
+            {
+              "stat": "magPct",
+              "val": 15,
+              "label": "智力 +15% (敵血≥80%)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "155": {
+      "name": "機械弩",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_155_1",
+          "desc": "部隊生命100%時，攻擊提升15%",
+          "effects": [
+            {
+              "stat": "atkPct",
+              "val": 15,
+              "label": "攻擊 +15% (滿血)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "156": {
+      "name": "新月弓",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_156_1",
+          "desc": "與生命80%以上的敵軍戰鬥時，暴擊率提升15%",
+          "effects": [
+            {
+              "stat": "critRate",
+              "val": 15,
+              "label": "暴擊率 +15% (敵血≥80%)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "209": {
+      "name": "真理的門扉",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_209_1",
+          "desc": "主動攻擊進入戰鬥時，智力提升15%",
+          "effects": [
+            {
+              "stat": "magPct",
+              "val": 15,
+              "label": "智力 +15% (主動進戰)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "213": {
+      "name": "奧瓦的手杖",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_213_1",
+          "desc": "主動進戰後50%機率使敵軍遭受傷害提升20%（後續攻擊受益）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20,
+              "label": "敵受傷害 +20% (戰後)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "258": {
+      "name": "孤星腕輪",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_258_1",
+          "desc": "周圍2格沒有友軍時，戰鬥中攻擊提升10%",
+          "effects": [
+            {
+              "stat": "atkPct",
+              "val": 10,
+              "label": "攻擊 +10% (2格無友軍)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "261": {
+      "name": "審判魔符",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_261_1",
+          "desc": "與「僧侶」戰鬥時，攻擊額外提升12%",
+          "effects": [
+            {
+              "stat": "atkPct",
+              "val": 12,
+              "label": "攻擊 +12% (對僧侶)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "272": {
+      "name": "風暴卡路里",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_272_1",
+          "desc": "部隊生命80%以上時，智力提升15%",
+          "effects": [
+            {
+              "stat": "magPct",
+              "val": 15,
+              "label": "智力 +15% (血量≥80%)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "277": {
+      "name": "團結",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_277_1",
+          "desc": "周圍2格有我方友軍時，攻擊提升10%",
+          "effects": [
+            {
+              "stat": "atkPct",
+              "val": 10,
+              "label": "攻擊 +10% (2格有友軍)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "408": {
+      "name": "彌米爾的戰錘",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_408_1",
+          "desc": "主動擊殺敵軍或友軍死亡後，英雄傷害提升20%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20,
+              "label": "英雄傷害 +20% (擊殺/友軍死亡)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "422": {
+      "name": "真紅死神",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_422_1",
+          "desc": "主動造成傷害前，若敵軍生命低於100%，此次傷害提升5%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 5,
+              "label": "造成傷害 +5% (敵非滿血)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "433": {
+      "name": "暗謀墜飾",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_433_1",
+          "desc": "進入戰鬥時，暴擊率提升5%",
+          "effects": [
+            {
+              "stat": "critRate",
+              "val": 5,
+              "label": "暴擊率 +5% (進戰)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "444": {
+      "name": "水晶蜂刺",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_444_1",
+          "desc": "進戰前自身技巧高於敵軍時，無視敵軍20%防禦",
+          "effects": [
+            {
+              "stat": "defIgnore",
+              "val": 20,
+              "label": "無視防禦 20% (技巧高於敵)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "456": {
+      "name": "斬風的騎士",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_456_1",
+          "desc": "主動攻擊生命值100%的敵軍進戰時，攻擊額外提升5%",
+          "effects": [
+            {
+              "stat": "atkPct",
+              "val": 5,
+              "label": "攻擊 +5% (主動打滿血)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "459": {
+      "name": "囚徒的齒輪",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_459_1",
+          "desc": "與「騎兵」戰鬥時，攻擊額外提升12%",
+          "effects": [
+            {
+              "stat": "atkPct",
+              "val": 12,
+              "label": "攻擊 +12% (對騎兵)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "483": {
+      "name": "破陣之芒",
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "name": "進戰前移動格數",
+          "unit": "格",
+          "max": 5,
+          "desc": "主動攻擊進戰前每移動1格，造成傷害提升2%（最高10%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 2,
+              "label": "造成傷害 +2%/格"
+            }
+          ]
+        }
+      ]
+    },
+    "485": {
+      "name": "聖義連枷",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_485_1",
+          "desc": "自身沒有「戒律」時，英雄造成傷害提升10%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 10,
+              "label": "英雄傷害 +10% (無戒律)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "486": {
+      "name": "機動爆碎劍",
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "name": "進戰前移動格數",
+          "unit": "格",
+          "max": 10,
+          "desc": "主動攻擊進戰前每移動1格，部隊無視敵軍1%防禦",
+          "effects": [
+            {
+              "stat": "defIgnore",
+              "per": 1,
+              "label": "無視防禦 +1%/格"
+            }
+          ]
+        }
+      ]
+    },
+    "491": {
+      "name": "遣罰碎骨錘",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_491_1",
+          "desc": "主動攻擊非玩家英雄進戰前，使敵軍防禦降低15%",
+          "effects": [
+            {
+              "stat": "defDebuff",
+              "val": 15,
+              "label": "敵防禦 -15% (PVE)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "498": {
+      "name": "輝光裁決士",
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "name": "與目標相隔格數",
+          "unit": "格",
+          "max": 5,
+          "desc": "與目標每相隔多1格，英雄暴擊率提升3%（最高15%）",
+          "effects": [
+            {
+              "stat": "critRate",
+              "per": 3,
+              "label": "暴擊率 +3%/格"
+            }
+          ]
+        }
+      ]
+    },
+    "504": {
+      "name": "創世法則",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_504_1",
+          "desc": "主動攻擊進戰時，使用對敵方英雄有特效的技能，魔法傷害提升10%",
+          "effects": [
+            {
+              "stat": "dmgMag",
+              "val": 10,
+              "label": "魔法傷害 +10% (技能有特效)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "518": {
+      "name": "溟蝕潮音",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_518_1",
+          "desc": "主動造成傷害後70%機率使敵軍魔防降低20%（後續攻擊受益）",
+          "effects": [
+            {
+              "stat": "mdefDebuff",
+              "val": 20,
+              "label": "敵魔防 -20% (戰後)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "553": {
+      "name": "盟誓禮劍",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_553_1",
+          "desc": "擁有「超絕強化」特殊效果時，攻擊額外提升5%",
+          "effects": [
+            {
+              "stat": "atkPct",
+              "val": 5,
+              "label": "攻擊 +5% (有超絕)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "556": {
+      "name": "災厄使徒",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_556_1",
+          "desc": "主動進戰前隨機降屬性命中「防禦」：敵軍防禦降低30%",
+          "effects": [
+            {
+              "stat": "defDebuff",
+              "val": 30,
+              "label": "敵防禦 -30% (隨機命中)"
+            }
+          ]
+        },
+        {
+          "id": "eq_556_2",
+          "desc": "主動進戰前隨機降屬性命中「魔防」：敵軍魔防降低30%",
+          "effects": [
+            {
+              "stat": "mdefDebuff",
+              "val": 30,
+              "label": "敵魔防 -30% (隨機命中)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "558": {
+      "name": "靈翠棘槍",
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "name": "神樹鎧甲層數",
+          "unit": "層",
+          "max": 4,
+          "desc": "每擁有1層[神樹鎧甲]，範圍傷害提升5%（最高20%）",
+          "effects": [
+            {
+              "stat": "dmgSkillAoe",
+              "per": 5,
+              "label": "範圍技傷 +5%/層"
+            }
+          ]
+        }
+      ]
+    },
+    "571": {
+      "name": "永夜之鑰",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_571_1",
+          "desc": "周圍3格內存在友軍施加的[守護之鑰]時，部隊造成傷害提升20%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20,
+              "label": "造成傷害 +20% (3格內有守護之鑰)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "573": {
+      "name": "時序之芒",
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "name": "未冷卻技能數",
+          "unit": "層",
+          "max": 3,
+          "desc": "每有1個技能未處於冷卻，部隊造成傷害提升5%（最高15%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 5,
+              "label": "造成傷害 +5%/招"
+            }
+          ]
+        }
+      ]
+    },
+    "574": {
+      "name": "潮汐星弦",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_574_1",
+          "desc": "主動攻擊生命值>80%的敵軍進戰前，使敵軍防禦降低30%",
+          "effects": [
+            {
+              "stat": "defDebuff",
+              "val": 30,
+              "label": "敵防禦 -30% (敵血>80%)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "586": {
+      "name": "星運時軌",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_586_1",
+          "desc": "主動攻擊非玩家英雄進戰時，敵軍遭受傷害提升10%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 10,
+              "label": "敵受傷害 +10% (PVE)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "591": {
+      "name": "迅銀飛刀",
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "name": "與敵軍相距格數",
+          "unit": "格",
+          "max": 3,
+          "desc": "主動進戰時與敵軍每相距1格，暴擊率與暴擊傷害提升5%（最高15%）",
+          "effects": [
+            {
+              "stat": "critRate",
+              "per": 5,
+              "label": "暴擊率 +5%/格"
+            },
+            {
+              "stat": "critDmg",
+              "per": 5,
+              "label": "暴擊傷害 +5%/格"
+            }
+          ]
+        }
+      ]
+    },
+    "602": {
+      "name": "熔鱗之怒",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_602_1",
+          "desc": "自身觸發「再行動」時，技能傷害提升10%",
+          "effects": [
+            {
+              "stat": "dmgSkill",
+              "val": 10,
+              "label": "技能傷害 +10% (再行動)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "610": {
+      "name": "機魂之錘",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_610_1",
+          "desc": "主動攻擊擁有[抵擋致命傷害]的敵軍進戰前，英雄傷害提升20%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20,
+              "label": "英雄傷害 +20% (敵有抵擋致命)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "615": {
+      "name": "泰坦的怒吼",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_615_1",
+          "desc": "主動攻擊進戰前移動≥3格，使敵軍防禦降低30%",
+          "effects": [
+            {
+              "stat": "defDebuff",
+              "val": 30,
+              "label": "敵防禦 -30% (移動≥3格)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "618": {
+      "name": "世界魔方",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_618_1",
+          "desc": "敵軍位於自身施加的地形特效上時，地形防禦效果降低5%",
+          "effects": [
+            {
+              "stat": "defDebuff",
+              "val": 5,
+              "label": "敵地形防禦 -5%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "623": {
+      "name": "血棘魔誓",
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "name": "技能冷卻回合數",
+          "unit": "層",
+          "max": 3,
+          "desc": "使用技能進戰時，該技能每有1回合冷卻時間，造成傷害提升5%（最高15%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 5,
+              "label": "造成傷害 +5%/CD"
+            }
+          ]
+        }
+      ]
+    },
+    "626": {
+      "name": "永劫之剪",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_626_1",
+          "desc": "使用技能攻擊血量%≤自身且無強化效果的敵軍時，英雄傷害提升8%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 8,
+              "label": "英雄傷害 +8% (敵無強化且血%≤自身)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "630": {
+      "name": "湮滅巨刃",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_630_1",
+          "desc": "主動攻擊擁有弱化效果的目標進戰時，無視目標10%防禦",
+          "effects": [
+            {
+              "stat": "defIgnore",
+              "val": 10,
+              "label": "無視防禦 10% (敵有弱化)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "633": {
+      "name": "癡情香氛",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_633_1",
+          "desc": "非競技模式被敵軍攻擊受傷害或死亡時，使敵軍遭受傷害提高20%（後續攻擊受益）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20,
+              "label": "敵受傷害 +20% (PVE受擊觸發)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "639": {
+      "name": "噬魂骨錐",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_639_1",
+          "desc": "主動進戰造成暴擊後，自身攻擊、智力提升25%（持續2回合）",
+          "effects": [
+            {
+              "stat": "buffPct",
+              "val": 25,
+              "label": "攻智 +25% (暴擊後Buff)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "64": {
+      "name": "迅捷外套",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_64_1",
+          "desc": "遭受攻擊時，攻擊提升15%",
+          "effects": [
+            {
+              "stat": "atkPct",
+              "val": 15,
+              "label": "攻擊 +15%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "161": {
+      "name": "戰熔鎧",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_161_1",
+          "desc": "被攻擊進入戰鬥時，攻擊提升15%",
+          "effects": [
+            {
+              "stat": "atkPct",
+              "val": 15,
+              "label": "攻擊 +15%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "162": {
+      "name": "黑鐵鎧",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_162_1",
+          "desc": "被攻擊進入戰鬥時，暴擊率提升15%",
+          "effects": [
+            {
+              "stat": "critRate",
+              "val": 15,
+              "label": "暴擊率 +15%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "166": {
+      "name": "原質之鎧",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_166_1",
+          "desc": "部隊生命50%以下時，攻擊提升8%",
+          "effects": [
+            {
+              "stat": "atkPct",
+              "val": 8,
+              "label": "攻擊 +8%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "170": {
+      "name": "武士服裝",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_170_1",
+          "desc": "被攻擊進入戰鬥時，暴擊率提升15%",
+          "effects": [
+            {
+              "stat": "critRate",
+              "val": 15,
+              "label": "暴擊率 +15%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "172": {
+      "name": "金剛背心",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_172_1",
+          "desc": "被攻擊進入戰鬥時，攻擊、暴擊率提升15%",
+          "effects": [
+            {
+              "stat": "atkPct",
+              "val": 15,
+              "label": "攻擊 +15%"
+            },
+            {
+              "stat": "critRate",
+              "val": 15,
+              "label": "暴擊率 +15%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "181": {
+      "name": "死神之衣",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_181_1",
+          "desc": "被攻擊進入戰鬥前30%機率使敵軍遭受傷害提升20%（持續2回合）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20,
+              "label": "敵易傷(一般增傷) +20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "184": {
+      "name": "驚悚盔",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_184_1",
+          "desc": "行動結束時50%機率使2格內敵軍防禦降低20%（持續1回合）",
+          "effects": [
+            {
+              "stat": "defDebuff",
+              "val": 20,
+              "label": "敵軍防禦 -20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "188": {
+      "name": "吸血鬼假面",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_188_1",
+          "desc": "行動結束時50%機率使2格內敵軍防禦降低20%（持續1回合）",
+          "effects": [
+            {
+              "stat": "defDebuff",
+              "val": 20,
+              "label": "敵軍防禦 -20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "190": {
+      "name": "原質頭盔",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_190_1",
+          "desc": "部隊生命50%以下時，攻擊提升8%",
+          "effects": [
+            {
+              "stat": "atkPct",
+              "val": 8,
+              "label": "攻擊 +8%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "195": {
+      "name": "王者之冠",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_195_1",
+          "desc": "隊友光環：行動結束時使相鄰1名其他友軍造成傷害提升20%（持續1回合）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20,
+              "label": "友軍一般增傷 +20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "201": {
+      "name": "術士罩帽",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_201_1",
+          "desc": "行動結束時50%機率使3格內敵軍魔防降低30%（持續1回合）",
+          "effects": [
+            {
+              "stat": "mdefDebuff",
+              "val": 30,
+              "label": "敵軍魔防 -30%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "205": {
+      "name": "冥府渡神",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_205_1",
+          "desc": "行動結束時50%機率使3格內敵軍遭受所有傷害提升15%（持續1回合）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 15,
+              "label": "敵易傷(一般增傷) +15%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "407": {
+      "name": "提爾之怒",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_407_1",
+          "desc": "行動結束時未造成過傷害，獲得技能傷害提升10%（持續1回合）",
+          "effects": [
+            {
+              "stat": "dmgSkill",
+              "val": 10,
+              "label": "技能增傷 +10%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "411": {
+      "name": "夢魘的面容",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_411_1",
+          "desc": "與剋制的部隊交戰時，攻擊額外提升20%",
+          "effects": [
+            {
+              "stat": "atkPct",
+              "val": 20,
+              "label": "攻擊 +20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "418": {
+      "name": "卡爾薩斯之冠",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_418_1",
+          "desc": "自身為[混合部隊]時，部隊傷害額外提升20%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20,
+              "label": "一般增傷 +20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "428": {
+      "name": "銳目透鏡",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_428_1",
+          "desc": "行動結束時25%機率使自身獲得攻擊+20%（持續4回合）",
+          "effects": [
+            {
+              "stat": "atkPct",
+              "val": 20,
+              "label": "攻擊 +20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "434": {
+      "name": "失落的穹光",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_434_1",
+          "desc": "隊友光環：對友軍釋放技能時，額外附加攻擊、智力+15%（持續2回合）",
+          "effects": [
+            {
+              "stat": "buffPct",
+              "val": 15,
+              "label": "友軍攻/智 +15%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "439": {
+      "name": "月之回憶",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_439_1",
+          "desc": "觸發[風華典範]額外行動時，造成傷害提高10%（持續1回合）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 10,
+              "label": "一般增傷 +10%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "451": {
+      "name": "逆羽的假面",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_451_1",
+          "desc": "主動攻擊進入戰鬥時，造成傷害提升12%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 12,
+              "label": "一般增傷 +12%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "454": {
+      "name": "飛隱星兜",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_454_1",
+          "desc": "自身擁有隱匿效果時，暴擊傷害提升15%",
+          "effects": [
+            {
+              "stat": "critDmg",
+              "val": 15,
+              "label": "暴擊傷害 +15%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "462": {
+      "name": "風襲羽冠",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_462_1",
+          "desc": "隊友光環：行動結束時使1格範圍內2名其他友軍造成傷害提升15%（持續1回合）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 15,
+              "label": "友軍一般增傷 +15%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "464": {
+      "name": "卡爾薩斯戰盔",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_464_1",
+          "desc": "周圍2格沒有友軍且被近戰攻擊進入戰鬥時，造成傷害提升20%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20,
+              "label": "一般增傷 +20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "475": {
+      "name": "自警團之盔",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_475_1",
+          "desc": "擁有「超絕強化」特殊效果時，英雄普通攻擊傷害提升30%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 30,
+              "label": "普攻增傷(一般增傷) +30%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "476": {
+      "name": "絕翼戰甲",
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "eq_476_sl_1",
+          "name": "移動格數",
+          "unit": "格",
+          "max": 3,
+          "desc": "每移動1格，暴擊率提升5%（最高15%）",
+          "effects": [
+            {
+              "stat": "critRate",
+              "per": 5,
+              "label": "暴擊率 +5%/格"
+            }
+          ]
+        }
+      ]
+    },
+    "488": {
+      "name": "遠古聖王冠冕",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_488_1",
+          "desc": "周圍2格範圍內有友軍時，英雄造成傷害提升10%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 10,
+              "label": "一般增傷 +10%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "496": {
+      "name": "皇權禁鎧",
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "eq_496_sl_1",
+          "name": "全場敵軍[挑撥]數",
+          "unit": "個",
+          "max": 5,
+          "desc": "全場敵軍每有1個[挑撥]，部隊除生命外全屬性+2%（最高10%）",
+          "effects": [
+            {
+              "stat": "buffPct",
+              "per": 2,
+              "label": "全屬性(攻/智) +2%/個"
+            }
+          ]
+        }
+      ]
+    },
+    "500": {
+      "name": "無盡回環",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_500_1",
+          "desc": "英雄主動攻擊進入戰鬥時，造成傷害提升15%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 15,
+              "label": "一般增傷 +15%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "501": {
+      "name": "靈視目鏡",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_501_1",
+          "desc": "擁有「超絕強化」特殊效果且主動攻擊進入戰鬥時，英雄造成傷害提升10%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 10,
+              "label": "一般增傷 +10%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "508": {
+      "name": "構造軀體αEX",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_508_1",
+          "desc": "同時沒有[紫晶之盾]與[紫晶之障]時，英雄造成傷害提升15%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 15,
+              "label": "一般增傷 +15%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "509": {
+      "name": "喚靈禮帽",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_509_1",
+          "desc": "擊殺敵軍召喚的畫中傀儡時，造成傷害提升10%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 10,
+              "label": "一般增傷 +10%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "520": {
+      "name": "悠遠的回音",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_520_1",
+          "desc": "自身有技能處於冷卻時，英雄造成傷害提升10%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 10,
+              "label": "一般增傷 +10%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "521": {
+      "name": "逆載鋒盔",
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "eq_521_sl_1",
+          "name": "移動格數",
+          "unit": "格",
+          "max": 5,
+          "desc": "每移動1格，英雄的暴擊率與造成傷害提升2%（最高10%）",
+          "effects": [
+            {
+              "stat": "critRate",
+              "per": 2,
+              "label": "暴擊率 +2%/格"
+            },
+            {
+              "stat": "dmgGen",
+              "per": 2,
+              "label": "一般增傷 +2%/格"
+            }
+          ]
+        }
+      ]
+    },
+    "522": {
+      "name": "少女的希冀",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_522_1",
+          "desc": "隊友光環：對友軍使用單體技能後，友軍主動攻擊進入戰鬥時造成傷害增加30%（持續1回合）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 30,
+              "label": "友軍一般增傷 +30%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "523": {
+      "name": "浮夢月輝",
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "eq_523_sl_1",
+          "name": "消耗[豬/鹿/蝶]數",
+          "unit": "個",
+          "max": 10,
+          "desc": "本場戰鬥中，每消耗過任意1個[豬]或[鹿]或[蝶]，英雄暴擊率提升1%（最高10%）",
+          "effects": [
+            {
+              "stat": "critRate",
+              "per": 1,
+              "label": "暴擊率 +1%/個"
+            }
+          ]
+        }
+      ]
+    },
+    "529": {
+      "name": "冥瀾之怒",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_529_1",
+          "desc": "被攻擊進入戰鬥時，攻擊提升8%",
+          "effects": [
+            {
+              "stat": "atkPct",
+              "val": 8,
+              "label": "攻擊 +8%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "531": {
+      "name": "真格的英豪",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_531_1",
+          "desc": "與防禦方向的敵軍交戰時，英雄造成傷害提升10%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 10,
+              "label": "一般增傷 +10%"
+            }
+          ]
+        },
+        {
+          "id": "eq_531_2",
+          "desc": "場上存在名為「雪露法妮爾」的友軍時，雙方技能傷害提升5%",
+          "effects": [
+            {
+              "stat": "dmgSkill",
+              "val": 5,
+              "label": "技能增傷 +5%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "532": {
+      "name": "浴火的極星",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_532_1",
+          "desc": "擁有舞伴時，技能傷害提升10%",
+          "effects": [
+            {
+              "stat": "dmgSkill",
+              "val": 10,
+              "label": "技能增傷 +10%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "533": {
+      "name": "琅月清塵",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_533_1",
+          "desc": "[雙元護體]存在期間，技能傷害提升10%",
+          "effects": [
+            {
+              "stat": "dmgSkill",
+              "val": 10,
+              "label": "技能增傷 +10%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "535": {
+      "name": "無瑕的頌贊",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_535_1",
+          "desc": "隊友光環：使用[再行動]時對目標施加攻擊、智力提升20%（持續2回合）",
+          "effects": [
+            {
+              "stat": "buffPct",
+              "val": 20,
+              "label": "友軍攻/智 +20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "539": {
+      "name": "梟魔魁首",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_539_1",
+          "desc": "進入戰鬥時目標擁有[絕望]，英雄造成傷害提升10%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 10,
+              "label": "一般增傷 +10%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "540": {
+      "name": "煌焰永誓",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_540_1",
+          "desc": "隊友光環：任意敵軍擁有[破滅的炎紋]時，周圍2格以內友軍攻擊、智力提升10%",
+          "effects": [
+            {
+              "stat": "buffPct",
+              "val": 10,
+              "label": "攻/智 +10%"
+            }
+          ]
+        },
+        {
+          "id": "eq_540_2",
+          "desc": "對敵軍造成技能傷害後，獲得「下次技能傷害提升25%」",
+          "effects": [
+            {
+              "stat": "dmgSkill",
+              "val": 25,
+              "label": "技能增傷 +25%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "547": {
+      "name": "熱砂熔嵐",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_547_1",
+          "desc": "觸發[盛怒角鬥]被動效果時，獲得暴擊率提升10%（持續1回合）",
+          "effects": [
+            {
+              "stat": "critRate",
+              "val": 10,
+              "label": "暴擊率 +10%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "548": {
+      "name": "源載核芯",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_548_1",
+          "desc": "行動結束時本回合未造成傷害，獲得[強化學習]：智力+5%",
+          "effects": [
+            {
+              "stat": "magPct",
+              "val": 5,
+              "label": "智力 +5%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "555": {
+      "name": "星絳之幕",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_555_1",
+          "desc": "部隊生命≥80%受其他友軍治療後（技能攻擊）：技能傷害提升10%（持續1回合）",
+          "effects": [
+            {
+              "stat": "dmgSkill",
+              "val": 10,
+              "label": "技能增傷 +10%"
+            }
+          ]
+        },
+        {
+          "id": "eq_555_2",
+          "desc": "部隊生命≥80%受其他友軍治療後（普通攻擊）：普攻傷害提升10%（持續1回合）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 10,
+              "label": "普攻增傷(一般增傷) +10%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "557": {
+      "name": "Y型視覺終端",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_557_1",
+          "desc": "和瓊距離3格以內時，康娜暴擊傷害提升15%",
+          "effects": [
+            {
+              "stat": "critDmg",
+              "val": 15,
+              "label": "暴擊傷害 +15%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "559": {
+      "name": "燼火的守望",
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "eq_559_sl_1",
+          "name": "[鏡光]層數",
+          "unit": "層",
+          "max": 5,
+          "desc": "自身每擁有1層[鏡光]，部隊造成傷害提升2%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 2,
+              "label": "一般增傷 +2%/層"
+            }
+          ]
+        }
+      ]
+    },
+    "560": {
+      "name": "浩渺之謎",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_560_1",
+          "desc": "隊友光環：友軍在友方[門扉]上行動結束時，獲得攻擊、智力提升20%（持續2回合）",
+          "effects": [
+            {
+              "stat": "buffPct",
+              "val": 20,
+              "label": "友軍攻/智 +20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "561": {
+      "name": "懲惡俠影",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_561_1",
+          "desc": "與擁有[惡念感知]的敵軍周圍3格範圍內敵軍交戰時，造成傷害提升10%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 10,
+              "label": "一般增傷 +10%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "568": {
+      "name": "交織的夙願",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_568_1",
+          "desc": "與擁有[抵擋致命傷害]的敵軍戰鬥時，部隊攻防提升10%",
+          "effects": [
+            {
+              "stat": "atkPct",
+              "val": 10,
+              "label": "攻擊 +10%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "569": {
+      "name": "先靈的呢喃",
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "eq_569_sl_1",
+          "name": "冷卻中技能數",
+          "unit": "個",
+          "max": 3,
+          "desc": "自身每有1個技能處於冷卻，部隊造成傷害提升10%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 10,
+              "label": "一般增傷 +10%/個"
+            }
+          ]
+        }
+      ]
+    },
+    "572": {
+      "name": "沉默的告白",
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "eq_572_sl_1",
+          "name": "[理性/感性]平衡檔位",
+          "unit": "檔",
+          "max": 2,
+          "desc": "[理性]與[感性]數量相差越少時，英雄造成傷害越高（5%／10%，最高10%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 5,
+              "label": "一般增傷 +5%/檔"
+            }
+          ]
+        }
+      ]
+    },
+    "576": {
+      "name": "夜之梟影",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_576_1",
+          "desc": "行動結束時周圍2格範圍內沒有敵軍，獲得技能傷害+5%、範圍技能傷害+10%（持續1回合）",
+          "effects": [
+            {
+              "stat": "dmgSkill",
+              "val": 5,
+              "label": "技能增傷 +5%"
+            },
+            {
+              "stat": "dmgSkillAoe",
+              "val": 10,
+              "label": "範圍技傷 +10%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "589": {
+      "name": "破曉晨風",
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "eq_589_sl_1",
+          "name": "全場[奧術輝痕]數",
+          "unit": "個",
+          "max": 4,
+          "desc": "全場每有1個友軍施加的[奧術輝痕]，部隊無視敵軍5%魔防（最多無視20%）",
+          "effects": [
+            {
+              "stat": "defIgnore",
+              "per": 5,
+              "label": "無視魔防 +5%/個"
+            }
+          ]
+        }
+      ]
+    },
+    "600": {
+      "name": "亙古的呼喚",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_600_1",
+          "desc": "受到傷害後獲得造成傷害提升15%（持續1回合）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 15,
+              "label": "一般增傷 +15%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "603": {
+      "name": "絕末之視",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_603_1",
+          "desc": "與擁有[咒縛]的敵軍交戰時，部隊攻擊、智力提升15%",
+          "effects": [
+            {
+              "stat": "buffPct",
+              "val": 15,
+              "label": "攻/智 +15%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "612": {
+      "name": "天馬之輝耀",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_612_1",
+          "desc": "隊友光環：統御技[驅馳]使目標造成傷害提升15%（持續1回合）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 15,
+              "label": "友軍一般增傷 +15%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "631": {
+      "name": "黑帆船長袍",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_631_1",
+          "desc": "被移動力低於自身的敵軍攻擊進入戰鬥時，使敵軍遭受傷害提高20%（持續2回合）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20,
+              "label": "敵易傷(一般增傷) +20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "637": {
+      "name": "智翼榮冠",
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "eq_637_sl_1",
+          "name": "[耀芒]持續回合數",
+          "unit": "回合",
+          "max": 5,
+          "desc": "[耀芒]每有1回合持續時間，部隊造成傷害提升4%（最高20%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 4,
+              "label": "一般增傷 +4%/回合"
+            }
+          ]
+        }
+      ]
+    },
+    "2001": {
+      "name": "魂·化龍戰盔",
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "eq_2001_sl_1",
+          "name": "套裝[龍吟]層數",
+          "unit": "層",
+          "max": 5,
+          "desc": "化龍套裝：每層[龍吟]除生命外全屬性+4%（最多5層）",
+          "effects": [
+            {
+              "stat": "buffPct",
+              "per": 4,
+              "label": "全屬性(攻/智) +4%/層"
+            }
+          ]
+        }
+      ]
+    },
+    "2002": {
+      "name": "魂·化龍盔甲",
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "eq_2002_sl_1",
+          "name": "套裝[龍吟]層數",
+          "unit": "層",
+          "max": 5,
+          "desc": "化龍套裝：每層[龍吟]除生命外全屬性+4%（最多5層）",
+          "effects": [
+            {
+              "stat": "buffPct",
+              "per": 4,
+              "label": "全屬性(攻/智) +4%/層"
+            }
+          ]
+        }
+      ]
+    },
+    "2007": {
+      "name": "魂·破碎角盔",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_2007_1",
+          "desc": "破碎套裝：進入戰鬥時敵軍帶有[破碎]效果，傷害提升10%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 10,
+              "label": "一般增傷 +10%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "2008": {
+      "name": "魂·破碎戰甲",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_2008_1",
+          "desc": "破碎套裝：進入戰鬥時敵軍帶有[破碎]效果，傷害提升10%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 10,
+              "label": "一般增傷 +10%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "2009": {
+      "name": "魂·陷陣頭冠",
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "eq_2009_sl_1",
+          "name": "周圍2格敵軍數(套裝)",
+          "unit": "名",
+          "max": 3,
+          "desc": "陷陣套裝：主動攻擊進入戰鬥時，周圍2格每有1名敵軍，造成傷害提升10%（最高30%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 10,
+              "label": "一般增傷 +10%/名"
+            }
+          ]
+        }
+      ]
+    },
+    "2010": {
+      "name": "魂·陷陣戰甲",
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "eq_2010_sl_1",
+          "name": "周圍2格敵軍數(套裝)",
+          "unit": "名",
+          "max": 3,
+          "desc": "陷陣套裝：主動攻擊進入戰鬥時，周圍2格每有1名敵軍，造成傷害提升10%（最高30%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 10,
+              "label": "一般增傷 +10%/名"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
