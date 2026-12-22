@@ -980,6 +980,34 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
   cursor: pointer;
 }
 .clear-manual-btn:hover { background: var(--danger); color: #fff; }
+/* 已儲存配置與召喚物切換樣式 */
+.summon-bar {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 6px 8px; border-radius: 9px;
+  background: rgba(168,85,247,.07); border: 1px solid rgba(168,85,247,.25);
+}
+.summon-bar .sb-lbl { font-size: 11.5px; color: #d8b4fe; font-weight: 700; white-space: nowrap; }
+.summon-bar .sb-note { font-size: 11px; color: var(--ink-3); margin-left: auto; }
+.saved-list { display: flex; flex-direction: column; gap: 10px; }
+.saved-item {
+  display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center;
+  padding: 12px 14px; border-radius: 11px;
+  background: var(--bg-soft); border: 1px solid var(--line);
+  transition: border-color .15s;
+}
+.saved-item:hover { border-color: var(--line-2); }
+.saved-title-input {
+  width: 100%; background: var(--bg-input); border: 1px solid var(--line);
+  border-radius: 7px; color: var(--ink); font-size: 13.5px; font-weight: 700;
+  padding: 5px 9px; outline: none;
+}
+.saved-title-input:focus { border-color: var(--accent-b); }
+.saved-meta { font-size: 11.5px; color: var(--ink-3); margin-top: 4px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.saved-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 720px) {
+  .saved-item { grid-template-columns: 1fr; }
+  .saved-actions { justify-content: flex-start; }
+}
 </style>
 </head>
 <body>
@@ -996,6 +1024,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     <div class="page-nav" id="pageNav">
       <button class="active" data-page="pageCalc">⚔️ 傷害試算</button>
       <button class="ghost" data-page="pageProfile">🛠️ 養成數值設定</button>
+      <button class="ghost" data-page="pageSaved">📦 已儲存配置 <span id="savedBuildsBadge"></span></button>
     </div>
     <span id="dataBadge" class="badge">載入資料中…</span>
     <button class="primary sm" id="btnAddBuild">+ 新增方案</button>
@@ -1494,6 +1523,23 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     </div>
   </section>
 </div>
+
+<!-- 已儲存配置頁 -->
+<div id="pageSaved" class="page-section">
+  <section class="card" style="max-width:980px;margin:0 auto">
+    <div class="card-hd">
+      <h2>📦 已儲存配置庫</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="primary sm" id="btnSaveCurrentFromSaved">+ 儲存目前配置</button>
+        <button class="danger sm" id="btnClearSavedBuilds">全部清空</button>
+      </div>
+    </div>
+    <div style="font-size:12px;color:var(--ink-3);margin-bottom:12px;line-height:1.5">
+      在傷害試算頁點擊「儲存」或方案列的「💾 存配置」會自動將目前角色配置存到這裡，標題預設帶入 <b>附魔 / 武器 / 飾品</b>，可直接點擊標題手動改名，或一鍵匯回目前方案／新增為對比方案。
+    </div>
+    <div id="savedBuildsList" class="saved-list"></div>
+  </section>
+</div>
 </main>
 
 <!-- 預先拆包的輕量遊戲設定檔（從 prototypes/ 返回上層載入） -->
@@ -1503,6 +1549,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
   const COLORS = ["#f59e0b", "#38bdf8", "#34d399", "#f472b6"];
   const GREEK = ["α", "β", "γ", "δ"];
   const STORAGE_KEY = "langrisser_dmg_calc_v2";
+  const SAVED_BUILDS_KEY = "langrisser_dmg_saved_builds_v1";
   const COMMON_BUFFS = [
     { id: "fb", name: "超絕攻智", stat: "buffPct", val: 20, defaultOn: true, tone: "tone-amber", ico: "sword", gameIcon: "Buff_AtkUp", label: "超絕攻智 +20%" },
     { id: "cmd", name: "攻擊指揮", stat: "buffPct", val: 10, defaultOn: false, tone: "tone-amber", ico: "horn", gameIcon: "Passive_AuraAtkUp", label: "攻擊指揮 +10%" },
@@ -1665,6 +1712,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       dmgType: "magic",
       heroId: 0,
       jobConnId: 0,
+      summonId: "",
       star: 6,
       skillId: 0,
       passiveSkillIds: [],
@@ -1922,6 +1970,16 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     if (stat in bonus) add(stat);
   }
 
+  function getHeroSummons(heroId) {
+    if (!GAME || !GAME.summons) return [];
+    return GAME.summons[String(heroId)] || [];
+  }
+
+  function getActiveSummon(b) {
+    if (!b || !b.summonId) return null;
+    return getHeroSummons(b.heroId).find(s => s.id === b.summonId) || null;
+  }
+
   function computeEntryDex(b) {
     if (!GAME) return { entryDex: 0, dexMul: 0 };
     const hero = HERO_MAP.get(Number(b.heroId));
@@ -1943,7 +2001,9 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const dexMastery = b.useProfile ? Math.min(50, Math.max(0, Number(state.profile.masteryDex ?? 50))) : 0;
     const covForDex = b.useProfile ? COV_MAP.get(Number(state.profile.covId)) : null;
     const dexCov = (covForDex && covForDex.flat) ? (covForDex.flat["技巧"] || 0) : 0;
-    return { entryDex: dexWhite + dexEq + dexCast + dexMastery + dexCov, dexMul };
+    const sm = getActiveSummon(b);
+    const scale = sm ? ((sm.inheritPct || 100) / 100) : 1;
+    return { entryDex: (dexWhite + dexEq + dexCast + dexMastery + dexCov) * scale, dexMul };
   }
 
   function computeDexBaseCrit(b) {
@@ -2033,8 +2093,10 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       };
       if (hero && hero.casting && hero.casting.skill_desc) scanExtra("鑄紋技", `c_${hero.id}`, hero.casting.skill_desc);
       const COND_RX = /時|如果|若|無視|主動|進入戰鬥|被攻擊|行動結束|觸發|處於|低於|高於|大於|小於|以上|以下|周圍|附近|格|反擊/;
+      const activeSm = getActiveSummon(b);
+      const inheritEqTraits = !activeSm || activeSm.inheritEquip !== false;
       const eqMechMap = (GAME.mechanics && GAME.mechanics.equips) || {};
-      for (const eid of [b.eqWeapon, b.eqArmor, b.eqHelm, b.eqAcc]) {
+      for (const eid of (inheritEqTraits ? [b.eqWeapon, b.eqArmor, b.eqHelm, b.eqAcc] : [])) {
         const eq = EQUIP_MAP.get(Number(eid));
         if (!eq) continue;
         const eff = parseEquipEffects(eq, b.dmgType, true);
@@ -2279,7 +2341,12 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
   function getEntryWhite(b) {
     if (b.overrideBase) return Number(b.entryWhite || 0);
     const green = b.useProfile ? computeProfileGreenForBuild(b) : Number(b.greenStat || 0);
-    return Number(b.baseWhite || 0) + green;
+    const base = Number(b.baseWhite || 0) + green;
+    const sm = getActiveSummon(b);
+    if (sm && sm.inheritPct && sm.inheritPct !== 100) {
+      return Math.round(base * (sm.inheritPct / 100) * 10) / 10;
+    }
+    return base;
   }
 
   function getFinalStat(b, bonus = null) {
@@ -2534,7 +2601,9 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     if (!hero) return 0;
     const job = hero.jobs.find(j => j.conn_id === Number(b.jobConnId)) || hero.jobs[0];
     if (!job) return 0;
-    let base = RESTRAINT_MAP.get(`${job.army_tag}_${Number(defArmyTag)}`) || 0;
+    const sm = getActiveSummon(b);
+    const atkArmyTag = (sm && sm.armyTag) ? sm.armyTag : job.army_tag;
+    let base = RESTRAINT_MAP.get(`${atkArmyTag}_${Number(defArmyTag)}`) || 0;
     const rs = collectBuildRestraints(b);
     if (rs.some(r => r.kind === "reverse")) base = -base;
     if (rs.some(r => r.kind === "ignore") && base < 0) base = 0;
@@ -3090,14 +3159,18 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       const heroOpts = [`<option value="0">— 選擇英雄 —</option>`]
         .concat(GAME.heroes.map(h => `<option value="${h.id}" ${h.id === Number(b.heroId) ? "selected" : ""}>[${h.rank}] ${h.name}</option>`)).join("");
 
+      const activeSm = getActiveSummon(b);
+      const heroSummons = hero ? getHeroSummons(hero.id) : [];
       const curJob = hero ? hero.jobs.find(j => j.conn_id === Number(b.jobConnId)) || hero.jobs[hero.jobs.length - 1] : null;
       const jobOpts = hero
         ? hero.jobs.map(j => `<option value="${j.conn_id}" ${j.conn_id === Number(b.jobConnId) ? "selected" : ""}>${j.name} (${j.army_name})</option>`).join("")
         : `<option value="0">— 先選英雄 —</option>`;
 
-      const heroSkillIds = hero ? hero.skills : [];
-      const skOpts = [`<option value="0">— 選擇技能 —</option>`]
-        .concat(heroSkillIds.map(sid => {
+      const skillIdList = (activeSm && !activeSm.inheritHeroSkills)
+        ? (activeSm.skillIds || [])
+        : (hero ? hero.skills : []);
+      const skOpts = [`<option value="0">${activeSm && !activeSm.inheritHeroSkills ? "— 普攻 (1.0x) —" : "— 選擇技能 —"}</option>`]
+        .concat(skillIdList.map(sid => {
           const s = SKILL_MAP.get(sid);
           if (!s) return "";
           const segs = s.segments || [];
@@ -3106,6 +3179,8 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
           if (segs.length >= 2) {
             tag = "複合";
             mStr = ` ${segs[0].mult}x+${segs[1].mult}x`;
+          } else if (segs.length === 1 && !segs[0].is_aoe && segs[0].hits && segs[0].hits !== 20) {
+            mStr = ` ${segs[0].mult}x·${segs[0].hits}段`;
           }
           return `<option value="${s.id}" ${s.id === Number(b.skillId) ? "selected" : ""}>[${tag}${mStr}] ${s.name}</option>`;
         })).join("");
@@ -3180,6 +3255,9 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
           infoParts.push(`<div class="info-line">${ei}<div><span class="tag">${eq.slot_name}</span><b>${eq.name}</b>：${eq.skill_desc}</div></div>`);
         }
       }
+      if (activeSm) {
+        infoParts.push(`<div class="info-line"><div><span class="tag" style="background:rgba(168,85,247,.2);color:#d8b4fe">召喚物</span><b>${escapeHtml(activeSm.name)}</b>（${activeSm.armyName} · 繼承${activeSm.inheritPct}%）：${escapeHtml(activeSm.note || "")}</div></div>`);
+      }
       if (hero && hero.casting && hero.casting.skill_desc) {
         infoParts.push(`<div class="info-line"><div><span class="tag">鑄紋技</span><b>${hero.casting.skill_name}</b>：${hero.casting.skill_desc}</div></div>`);
       }
@@ -3243,6 +3321,19 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
               </div>
             </div>
           </div>
+          ${heroSummons.length ? `
+          <div class="summon-bar">
+            <span class="sb-lbl">🔮 出戰單位</span>
+            <button type="button" class="status-pill tone-blue ${!activeSm ? "on" : ""}" data-summon-id="">
+              <span class="sp-check">✓</span><span>本體（${escapeHtml(hero ? hero.name : "")}）</span>
+            </button>
+            ${heroSummons.map(sm => `
+              <button type="button" class="status-pill tone-amber ${activeSm && activeSm.id === sm.id ? "on" : ""}" data-summon-id="${escapeHtml(sm.id)}" title="${escapeHtml(sm.note || "")}">
+                <span class="sp-check">✓</span><span>${escapeHtml(sm.name)} (${sm.inheritPct}%)</span>
+              </button>
+            `).join("")}
+            ${activeSm ? `<span class="sb-note">${escapeHtml(activeSm.note || "")}</span>` : ""}
+          </div>` : ""}
           <div class="picker-row">
             <div class="field">
               <label>技能（自動帶入倍率與段數）</label>
@@ -3419,9 +3510,11 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const gDetail = b.useProfile ? computeProfileGreenDetail(b) : null;
     const totalBoostPct = Number(b.equipPct || 0) + Number(b.buffPct || 0) + (bn.buffPct || 0);
     const arenaAdd = getArenaMasteryAdd(b);
+    const smForBd = getActiveSummon(b);
+    const smInheritTag = (smForBd && smForBd.inheritPct && smForBd.inheritPct !== 100) ? ` × <b style="color:#d8b4fe">${escapeHtml(smForBd.name)}${smForBd.inheritPct}%</b>` : "";
     const breakdownHtml = b.overrideBase
       ? `進場白字 <b>${fmt(entryW)}</b> × (1 + ${totalBoostPct}%)${arenaAdd ? ` + 競技精通 <b>${arenaAdd}</b>` : ""} = <span class="hl">${fmt(res.finalStat, 1)}</span>`
-      : `白字 <b>${fmt(b.baseWhite)}</b> + 綠字 <b>${fmt(effGreen)}</b>${gDetail ? ` <span style="color:var(--ink-3)">(裝${gDetail.eqFlat}+附魔${gDetail.enPctTotal}%:${gDetail.enFromPct}${gDetail.enFlat ? "+" + gDetail.enFlat : ""}+鑄${gDetail.castVal}+精${gDetail.masVal}+契${gDetail.covVal}+鏡${gDetail.mirVal})</span>` : ""} → ×${(1 + totalBoostPct / 100).toFixed(2)}${arenaAdd ? ` + 競技<b>${arenaAdd}</b>` : ""} = <span class="hl">${fmt(res.finalStat, 1)}</span>`;
+      : `白字 <b>${fmt(b.baseWhite)}</b> + 綠字 <b>${fmt(effGreen)}</b>${gDetail ? ` <span style="color:var(--ink-3)">(裝${gDetail.eqFlat}+附魔${gDetail.enPctTotal}%:${gDetail.enFromPct}${gDetail.enFlat ? "+" + gDetail.enFlat : ""}+鑄${gDetail.castVal}+精${gDetail.masVal}+契${gDetail.covVal}+鏡${gDetail.mirVal})</span>` : ""}${smInheritTag} → ×${(1 + totalBoostPct / 100).toFixed(2)}${arenaAdd ? ` + 競技<b>${arenaAdd}</b>` : ""} = <span class="hl">${fmt(res.finalStat, 1)}</span>`;
 
     const activeTrigCount = mech.conditions.filter(c => b.activeTriggers && b.activeTriggers[c.id]).length
       + hearts.filter(m => b.activeHearts && b.activeHearts[m.key]).length;
@@ -3524,6 +3617,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
             <span class="sp-check">✓</span>
             <span>同步名稱</span>
           </button>
+          <button class="sm ghost" data-action="savePreset" title="將目前角色配置存進「已儲存配置」頁">💾 存配置</button>
           <button class="sm ghost" data-action="clone" title="複製此方案來改裝備比較">複製</button>
           ${state.builds.length > 1 ? `<button class="sm danger" data-action="remove" title="移除此方案">刪除</button>` : ""}
         </div>
@@ -3693,6 +3787,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
             b.skillId = 0;
             b.passiveSkillIds = [];
             b.heartSliders = {};
+            b.summonId = "";
             b.soldierId = 0;
             b.subEnabled = false;
             pruneInvalidEquips(b);
@@ -3916,6 +4011,62 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       btnApply.addEventListener("click", () => {
         applyGameDataToBuild(b, { keepManualBuffs: false });
         renderAll();
+      });
+    }
+    card.querySelectorAll("[data-summon-id]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const nextId = btn.dataset.summonId || "";
+        if ((b.summonId || "") === nextId) return;
+        b.summonId = nextId;
+        const sm = getActiveSummon(b);
+        if (sm) {
+          if (sm.dmgType) b.dmgType = sm.dmgType;
+          if (!sm.inheritHeroSkills) {
+            const firstSid = (sm.skillIds && sm.skillIds[0]) || 0;
+            b.skillId = firstSid;
+            const sk = SKILL_MAP.get(firstSid);
+            if (sk) {
+              const segs = sk.segments || [];
+              if (segs.length >= 1) {
+                b.skillMult = segs[0].mult; b.isAoe = !!segs[0].is_aoe; b.hits = segs[0].hits;
+              } else {
+                b.skillMult = sk.mult || 1.0; b.isAoe = !!sk.is_aoe; b.hits = sk.is_aoe ? 10 : 20;
+              }
+              b.subEnabled = false;
+            } else {
+              b.skillMult = 1.0; b.isAoe = false; b.hits = 20; b.subEnabled = false;
+            }
+          }
+        } else {
+          const h = HERO_MAP.get(Number(b.heroId));
+          if (h && !h.skills.includes(Number(b.skillId))) {
+            const defSid = (h.awaken_skill && SKILL_MAP.get(h.awaken_skill) && SKILL_MAP.get(h.awaken_skill).mult)
+              ? h.awaken_skill
+              : (h.skills.find(sid => SKILL_MAP.get(sid) && SKILL_MAP.get(sid).mult) || h.skills[0] || 0);
+            b.skillId = defSid;
+            const sk = SKILL_MAP.get(defSid);
+            if (sk) {
+              const segs = sk.segments || [];
+              if (segs.length >= 1) {
+                b.skillMult = segs[0].mult; b.isAoe = !!segs[0].is_aoe; b.hits = segs[0].hits;
+              } else {
+                b.skillMult = sk.mult || 1.0; b.isAoe = !!sk.is_aoe; b.hits = sk.is_aoe ? 10 : 20;
+              }
+              b.subEnabled = false;
+            }
+          }
+        }
+        applyGameDataToBuild(b, { keepManualBuffs: true });
+        syncCountersForBuild(b);
+        renderAll();
+      });
+    });
+    const btnSavePreset = card.querySelector('[data-action="savePreset"]');
+    if (btnSavePreset) {
+      btnSavePreset.addEventListener("click", () => {
+        saveBuildToLibrary(b);
+        btnSavePreset.textContent = "✓ 已儲存";
+        setTimeout(() => { btnSavePreset.textContent = "💾 存配置"; }, 1200);
       });
     }
     const btnSyncName = card.querySelector('[data-action="toggleAutoName"]');
@@ -4424,6 +4575,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     };
 
     const diffFields = [
+      { key: "summonId", get: b => { const sm = getActiveSummon(b); return sm ? sm.name : "本體"; }, isStr: true },
       { key: "eqWeapon", get: b => eqName(b.eqWeapon) },
       { key: "eqAcc", get: b => eqName(b.eqAcc) },
       { key: "eqArmor", get: b => eqName(b.eqArmor) },
@@ -4442,12 +4594,14 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         b.name = prefix;
         return;
       }
+      const sm = getActiveSummon(b);
+      const heroLabel = sm ? `${hero.name}(${sm.name})` : hero.name;
       const peers = state.builds.filter((o, j) => j !== idx && Number(o.heroId) === Number(b.heroId));
       const parts = [];
       if (peers.length > 0) {
         for (const f of diffFields) {
-          const myVal = Number(b[f.key] || 0);
-          if (peers.some(o => Number(o[f.key] || 0) !== myVal)) {
+          const myVal = f.isStr ? String(b[f.key] || "") : Number(b[f.key] || 0);
+          if (peers.some(o => (f.isStr ? String(o[f.key] || "") : Number(o[f.key] || 0)) !== myVal)) {
             const lbl = f.get(b);
             parts.push(lbl || "無");
             if (parts.length >= 2) break;
@@ -4462,7 +4616,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         if (s) parts.push(s);
         else if (r) parts.push(r);
       }
-      b.name = parts.length ? `${prefix} ${hero.name} · ${parts.join("+")}` : `${prefix} ${hero.name}`;
+      b.name = parts.length ? `${prefix} ${heroLabel} · ${parts.join("+")}` : `${prefix} ${heroLabel}`;
     });
   }
 
@@ -4623,10 +4777,177 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     localStorage.removeItem(STORAGE_KEY);
     loadBlankBuilds();
   });
+  // ---------------- Saved Builds Library ----------------
+  function loadSavedBuilds() {
+    try {
+      const raw = localStorage.getItem(SAVED_BUILDS_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch { return []; }
+  }
+
+  function persistSavedBuilds(list) {
+    try { localStorage.setItem(SAVED_BUILDS_KEY, JSON.stringify(list)); } catch {}
+    updateSavedBuildsBadge(list.length);
+  }
+
+  function updateSavedBuildsBadge(count) {
+    const el = document.getElementById("savedBuildsBadge");
+    if (el) el.textContent = count > 0 ? `(${count})` : "";
+  }
+
+  function formatSavedBuildTitle(b) {
+    const hero = HERO_MAP.get(Number(b.heroId));
+    const sm = getActiveSummon(b);
+    const hLabel = hero ? (sm ? `${hero.name}(${sm.name})` : hero.name) : (b.name || "未命名配置");
+    const r = RES_MAP.get(Number(b.resonanceId));
+    const w = EQUIP_MAP.get(Number(b.eqWeapon));
+    const o = EQUIP_MAP.get(Number(b.eqAcc));
+    const tags = [r ? r.name : "", w ? w.name : "", o ? o.name : ""].filter(Boolean);
+    return tags.length ? `${hLabel} · ${tags.join(" / ")}` : hLabel;
+  }
+
+  function saveBuildToLibrary(b) {
+    if (!b) return;
+    const list = loadSavedBuilds();
+    const snapshot = JSON.parse(JSON.stringify(b));
+    const entry = {
+      savedId: "sv_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
+      title: formatSavedBuildTitle(b),
+      savedAt: new Date().toLocaleString("zh-TW", { hour12: false }),
+      build: snapshot,
+    };
+    list.unshift(entry);
+    persistSavedBuilds(list);
+    renderSavedBuildsPage();
+  }
+
+  function switchToPage(pageId) {
+    document.querySelectorAll("#pageNav button").forEach(x => {
+      const match = x.dataset.page === pageId;
+      x.classList.toggle("active", match);
+      x.classList.toggle("ghost", !match);
+    });
+    document.querySelectorAll(".page-section").forEach(sec => {
+      sec.classList.toggle("active", sec.id === pageId);
+    });
+    if (pageId === "pageProfile") syncProfileUI();
+    else if (pageId === "pageSaved") renderSavedBuildsPage();
+    else renderAll();
+  }
+
+  function renderSavedBuildsPage() {
+    const list = loadSavedBuilds();
+    updateSavedBuildsBadge(list.length);
+    const wrap = document.getElementById("savedBuildsList");
+    if (!wrap) return;
+    if (!list.length) {
+      wrap.innerHTML = `<div style="padding:28px;text-align:center;color:var(--ink-3);border:1px dashed var(--line);border-radius:10px">目前還沒有已儲存的配置。回到「⚔️ 傷害試算」點擊「儲存」或「💾 存配置」即可加入。</div>`;
+      return;
+    }
+    wrap.innerHTML = list.map((item, i) => {
+      const b = item.build || {};
+      const hero = HERO_MAP.get(Number(b.heroId));
+      const sm = getActiveSummon(b);
+      const sk = SKILL_MAP.get(Number(b.skillId));
+      const res = RES_MAP.get(Number(b.resonanceId));
+      const w = EQUIP_MAP.get(Number(b.eqWeapon));
+      const o = EQUIP_MAP.get(Number(b.eqAcc));
+      const sol = SOLDIER_MAP.get(Number(b.soldierId));
+      const miniIcons = [res && res.icon, w && w.icon, o && o.icon, sk && sk.icon].filter(Boolean)
+        .map(ic => `<img src="${ICON_BASE}${encodeURIComponent(ic)}.webp" style="width:20px;height:20px;border-radius:4px;border:1px solid var(--line)" alt="" loading="lazy" onerror="this.remove()">`).join("");
+      const metaParts = [
+        hero ? `${hero.name}${sm ? `（召喚物：${sm.name}）` : ""}` : "自訂數值",
+        sk ? `技能：${sk.name}` : "",
+        sol ? `士兵：${sol.name}` : "",
+        item.savedAt ? `存於 ${item.savedAt}` : "",
+      ].filter(Boolean).join(" · ");
+      return `<div class="saved-item" data-sv-idx="${i}">
+        <div>${iconSlotHtml(hero && hero.icon, "lg", "hero", hero ? hero.name : "配置")}</div>
+        <div style="min-width:0">
+          <input type="text" class="saved-title-input" data-sv-title="${escapeHtml(item.savedId)}" value="${escapeHtml(item.title || "")}" placeholder="手動編輯配置名稱…">
+          <div class="saved-meta">${miniIcons}<span>${escapeHtml(metaParts)}</span></div>
+        </div>
+        <div class="saved-actions">
+          <button class="primary sm" data-sv-load="${escapeHtml(item.savedId)}">套用到目前方案</button>
+          <button class="sm ghost" data-sv-add="${escapeHtml(item.savedId)}">+ 匯入為新方案</button>
+          <button class="sm danger" data-sv-del="${escapeHtml(item.savedId)}">刪除</button>
+        </div>
+      </div>`;
+    }).join("");
+
+    wrap.querySelectorAll("[data-sv-title]").forEach(inp => {
+      inp.addEventListener("input", () => {
+        const cur = loadSavedBuilds();
+        const hit = cur.find(x => x.savedId === inp.dataset.svTitle);
+        if (hit) {
+          hit.title = inp.value;
+          persistSavedBuilds(cur);
+        }
+      });
+    });
+    wrap.querySelectorAll("[data-sv-load]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const cur = loadSavedBuilds();
+        const hit = cur.find(x => x.savedId === btn.dataset.svLoad);
+        if (!hit || !hit.build) return;
+        const imported = makeBuild(JSON.parse(JSON.stringify(hit.build)));
+        imported.id = Math.random().toString(36).slice(2, 9);
+        if (!state.builds.length) state.builds.push(imported);
+        else state.builds[state.activeBuildIdx] = imported;
+        switchToPage("pageCalc");
+      });
+    });
+    wrap.querySelectorAll("[data-sv-add]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (state.builds.length >= 4) { alert("最多支援同時對比 4 組配裝。"); return; }
+        const cur = loadSavedBuilds();
+        const hit = cur.find(x => x.savedId === btn.dataset.svAdd);
+        if (!hit || !hit.build) return;
+        const imported = makeBuild(JSON.parse(JSON.stringify(hit.build)));
+        imported.id = Math.random().toString(36).slice(2, 9);
+        state.builds.push(imported);
+        state.activeBuildIdx = state.builds.length - 1;
+        switchToPage("pageCalc");
+      });
+    });
+    wrap.querySelectorAll("[data-sv-del]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const cur = loadSavedBuilds().filter(x => x.savedId !== btn.dataset.svDel);
+        persistSavedBuilds(cur);
+        renderSavedBuildsPage();
+      });
+    });
+  }
+
   document.getElementById("btnSaveLocal").addEventListener("click", () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    alert("已將目前配裝與敵方設定儲存到瀏覽器！");
+    const curB = state.builds[state.activeBuildIdx];
+    if (curB && (curB.heroId || curB.entryWhite || curB.baseWhite)) {
+      saveBuildToLibrary(curB);
+    }
+    const btn = document.getElementById("btnSaveLocal");
+    if (btn) {
+      btn.textContent = "✓ 已儲存";
+      setTimeout(() => { btn.textContent = "儲存"; }, 1200);
+    }
   });
+  const btnSaveFromSaved = document.getElementById("btnSaveCurrentFromSaved");
+  if (btnSaveFromSaved) {
+    btnSaveFromSaved.addEventListener("click", () => {
+      const curB = state.builds[state.activeBuildIdx];
+      if (!curB) return;
+      saveBuildToLibrary(curB);
+    });
+  }
+  const btnClearSaved = document.getElementById("btnClearSavedBuilds");
+  if (btnClearSaved) {
+    btnClearSaved.addEventListener("click", () => {
+      if (!confirm("確定要清空所有已儲存配置嗎？")) return;
+      persistSavedBuilds([]);
+      renderSavedBuildsPage();
+    });
+  }
 
   document.getElementById("btnImportJson").addEventListener("click", () => {
     document.getElementById("fileJson").click();
@@ -4740,19 +5061,9 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
   }
 
   document.querySelectorAll("#pageNav button").forEach(btn => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll("#pageNav button").forEach(x => {
-        x.classList.remove("active");
-        x.classList.add("ghost");
-      });
-      btn.classList.add("active");
-      btn.classList.remove("ghost");
-      document.querySelectorAll(".page-section").forEach(s => s.classList.remove("active"));
-      document.getElementById(btn.dataset.page).classList.add("active");
-      if (btn.dataset.page === "pageProfile") syncProfileUI();
-      else renderAll();
-    });
+    btn.addEventListener("click", () => switchToPage(btn.dataset.page));
   });
+  updateSavedBuildsBadge(loadSavedBuilds().length);
 
   function applyEnchantScale(scaleVal) {
     const sc = Number(scaleVal) / 100;

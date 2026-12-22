@@ -705,10 +705,11 @@ def parse_skill_segments(s: dict):
                 if not segments and not seg_aoe and primary_aoe:
                     seg_aoe = True
                 label = ("戰後範圍" if segments and seg_aoe else ("範圍傷害" if seg_aoe else ("追擊單體" if segments else "單體傷害")))
+                st_hits = int(s.get("HitCountMax") or 20) if (s.get("HitCountMax") and int(s.get("HitCountMax") or 0) > 20) else 20
                 segments.append({
                     "label": label,
                     "mult": mult,
-                    "hits": 10 if seg_aoe else 20,
+                    "hits": 10 if seg_aoe else st_hits,
                     "is_aoe": seg_aoe,
                 })
 
@@ -1602,6 +1603,56 @@ def extract_game_data(game_dir: str):
         if atag and aicon and str(atag) not in army_icons:
             army_icons[str(atag)] = aicon
 
+    # Special Hero-Specific Offensive Summons (excludes generic 骷髏/狼/天使/爆彈 etc.)
+    HERO_SUMMONS = {
+        "99287": [
+            {"id": "sum_99287_sword", "name": "魔劍", "inheritPct": 90, "inheritEquip": True, "armyTag": 9, "armyName": "魔物", "dmgType": "magic", "skillIds": [13176], "note": "繼承魔骸劍使裝備特性及90%基礎屬性（汲魂魔刃為0.8x×40段）"},
+        ],
+        "99232": [
+            {"id": "sum_99232_light", "name": "光輝獨角獸", "inheritPct": 90, "inheritEquip": True, "armyTag": 8, "armyName": "僧侶", "dmgType": "magic", "skillIds": [12668], "note": "繼承輝耀聖召使裝備特性及90%基礎屬性"},
+            {"id": "sum_99232_thunder", "name": "聖雷獨角獸", "inheritPct": 90, "inheritEquip": True, "armyTag": 7, "armyName": "法師", "dmgType": "magic", "skillIds": [12666, 10704], "note": "繼承輝耀聖召使裝備特性及90%基礎屬性"},
+        ],
+        "99257": [
+            {"id": "sum_99257_aquarius", "name": "水瓶座·阿葵亞", "inheritPct": 100, "inheritEquip": False, "armyTag": 5, "armyName": "水兵", "dmgType": "magic", "skillIds": [13051], "note": "星靈召喚（繼承召喚時屬性）"},
+            {"id": "sum_99257_leo", "name": "獅子座·洛基", "inheritPct": 100, "inheritEquip": False, "armyTag": 8, "armyName": "僧侶", "dmgType": "magic", "skillIds": [13052], "note": "星靈召喚（繼承召喚時屬性）"},
+            {"id": "sum_99257_aries", "name": "白羊座·阿莉耶絲", "inheritPct": 100, "inheritEquip": False, "armyTag": 7, "armyName": "法師", "dmgType": "magic", "skillIds": [13053], "note": "星靈召喚（繼承召喚時屬性）"},
+        ],
+        "99263": [
+            {"id": "sum_99263_drake", "name": "戰爪亞龍", "inheritPct": 120, "inheritEquip": False, "armyTag": 28, "armyName": "龍", "dmgType": "phys", "skillIds": [10324], "note": "繼承西布莉120%基礎屬性"},
+        ],
+        "99272": [
+            {"id": "sum_99272_shadow", "name": "幻身綽影", "inheritPct": 100, "inheritEquip": True, "armyTag": None, "armyName": "同本體", "dmgType": "phys", "inheritHeroSkills": True, "note": "繼承本體屬性與攻擊技能（不可釋放纏影）"},
+        ],
+        "99193": [
+            {"id": "sum_99193_qiong", "name": "映射之影·瓊", "inheritPct": 110, "inheritEquip": False, "armyTag": 6, "armyName": "弓兵", "dmgType": "phys", "inheritHeroSkills": True, "note": "繼承康娜對應屬性的110%"},
+        ],
+        "72": [
+            {"id": "sum_72_asura", "name": "修羅分身", "inheritPct": 100, "inheritEquip": False, "armyTag": 2, "armyName": "步兵", "dmgType": "phys", "skillIds": [11775, 11771], "note": "繼承萊恩哈特當前屬性100%"},
+        ],
+        "1": [
+            {"id": "sum_1_clone", "name": "劍士分身", "inheritPct": 100, "inheritEquip": False, "armyTag": 2, "armyName": "步兵", "dmgType": "phys", "skillIds": [10202, 10212], "note": "繼承馬修當前屬性100%"},
+        ],
+        "17": [
+            {"id": "sum_17_illusion", "name": "法師幻像", "inheritPct": 100, "inheritEquip": False, "armyTag": 7, "armyName": "法師", "dmgType": "magic", "skillIds": [10707], "note": "除生命外繼承埃格貝爾特當前屬性100%"},
+        ],
+        "119": [
+            {"id": "sum_119_golem", "name": "魔能傀儡", "inheritPct": 100, "inheritEquip": False, "armyTag": 7, "armyName": "法師", "dmgType": "magic", "skillIds": [10701, 10705, 10703], "note": "繼承盧克蕾蒂婭召喚時屬性"},
+        ],
+        "59": [
+            {"id": "sum_59_construct", "name": "構造體／終極構造體", "inheritPct": 100, "inheritEquip": False, "armyTag": 7, "armyName": "法師", "dmgType": "magic", "skillIds": [10701, 10705, 10703], "note": "繼承基扎洛夫召喚時屬性100%"},
+        ],
+        "99197": [
+            {"id": "sum_99197_clone", "name": "分身", "inheritPct": 70, "inheritEquip": False, "armyTag": 7, "armyName": "法師", "dmgType": "magic", "inheritHeroSkills": True, "note": "除生命外全屬性降低30%（70%）"},
+        ],
+        "99217": [
+            {"id": "sum_99217_shield", "name": "王國之盾", "inheritPct": 90, "inheritEquip": False, "armyTag": None, "armyName": "同本體", "dmgType": "phys", "inheritHeroSkills": True, "note": "繼承霍夫曼召喚時的兵種和對應屬性的90%"},
+        ],
+    }
+    for sum_list in HERO_SUMMONS.values():
+        for sm in sum_list:
+            for sid in sm.get("skillIds", []):
+                register_skill(sid)
+
     payload = {
         "meta": {
             "source": "LangrisserPc",
@@ -1613,6 +1664,7 @@ def extract_game_data(game_dir: str):
         "heroes": sorted(heroes, key=lambda x: x["id"]),
         "equips": sorted(equips, key=lambda x: (-x["rank"], x["slot"], x["id"])),
         "skills": active_skills_map,
+        "summons": HERO_SUMMONS,
         "soldiers": soldiers,
         "resonances": resonances,
         "covenants": covenants,
