@@ -4271,8 +4271,8 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     const btnSavePreset = card.querySelector('[data-action="savePreset"]');
     if (btnSavePreset) {
       btnSavePreset.addEventListener("click", () => {
-        saveBuildToLibrary(b);
-        btnSavePreset.textContent = "✓ 已儲存";
+        const added = saveBuildToLibrary(b);
+        btnSavePreset.textContent = added ? "✓ 已儲存" : "已存在相同配置";
         setTimeout(() => { btnSavePreset.textContent = "💾 存配置"; }, 1200);
       });
     }
@@ -5072,9 +5072,71 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     return tags.length ? `${hLabel} · ${tags.join(" / ")}` : hLabel;
   }
 
+  function buildFingerprint(b) {
+    if (!b) return "";
+    const normObj = (o) => {
+      if (!o || typeof o !== "object") return {};
+      const out = {};
+      for (const k of Object.keys(o).sort()) {
+        const v = o[k];
+        if (v !== false && v !== 0 && v !== "" && v != null) out[k] = v;
+      }
+      return out;
+    };
+    return JSON.stringify({
+      dmgType: b.dmgType || "magic",
+      heroId: Number(b.heroId || 0),
+      jobConnId: Number(b.jobConnId || 0),
+      summonId: String(b.summonId || ""),
+      star: Number(b.star || 6),
+      skillId: Number(b.skillId || 0),
+      passiveSkillIds: [...new Set((b.passiveSkillIds || []).map(Number))].sort((a, c) => a - c),
+      eqWeapon: Number(b.eqWeapon || 0),
+      eqArmor: Number(b.eqArmor || 0),
+      eqHelm: Number(b.eqHelm || 0),
+      eqAcc: Number(b.eqAcc || 0),
+      resonanceId: Number(b.resonanceId || 0),
+      resonanceActive: !!b.resonanceActive,
+      soldierId: Number(b.soldierId || 0),
+      useProfile: !!b.useProfile,
+      overrideBase: !!b.overrideBase,
+      entryWhite: b.overrideBase ? Number(b.entryWhite || 0) : 0,
+      baseWhite: Number(b.baseWhite || 0),
+      greenStat: b.useProfile ? 0 : Number(b.greenStat || 0),
+      equipPct: Number(b.equipPct || 0),
+      buffPct: Number(b.buffPct || 0),
+      dmgGen: Number(b.dmgGen || 0),
+      dmgSkill: Number(b.dmgSkill || 0),
+      skillMult: Number(b.skillMult || 0),
+      isAoe: !!b.isAoe,
+      hits: Number(b.hits || 20),
+      critDmg: Number(b.critDmg || 0),
+      critRate: Number(b.critRate || 0),
+      defIgnore: Number(b.defIgnore || 0),
+      classCounter: Number(b.classCounter || 0),
+      skillCounter: Number(b.skillCounter || 0),
+      subEnabled: !!b.subEnabled,
+      subMult: b.subEnabled ? Number(b.subMult || 0) : 0,
+      subHits: b.subEnabled ? Number(b.subHits || 0) : 0,
+      subIsAoe: b.subEnabled ? !!b.subIsAoe : false,
+      subDmgSkill: b.subEnabled ? Number(b.subDmgSkill || 0) : 0,
+      commonBuffs: normObj(b.commonBuffs),
+      activeTriggers: normObj(b.activeTriggers),
+      sliderVals: normObj(b.sliderVals),
+      activeHearts: normObj(b.activeHearts),
+      heartSliders: normObj(b.heartSliders),
+    });
+  }
+
   function saveBuildToLibrary(b) {
-    if (!b) return;
+    if (!b) return false;
     const list = loadSavedBuilds();
+    const fp = buildFingerprint(b);
+    const dup = list.find(item => item && item.build && buildFingerprint(item.build) === fp);
+    if (dup) {
+      renderSavedBuildsPage();
+      return false;
+    }
     const snapshot = JSON.parse(JSON.stringify(b));
     const entry = {
       savedId: "sv_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
@@ -5085,6 +5147,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     list.unshift(entry);
     persistSavedBuilds(list);
     renderSavedBuildsPage();
+    return true;
   }
 
   function switchToPage(pageId) {
@@ -5188,12 +5251,13 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
   document.getElementById("btnSaveLocal").addEventListener("click", () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     const curB = state.builds[state.activeBuildIdx];
+    let added = true;
     if (curB && (curB.heroId || curB.entryWhite || curB.baseWhite)) {
-      saveBuildToLibrary(curB);
+      added = saveBuildToLibrary(curB);
     }
     const btn = document.getElementById("btnSaveLocal");
     if (btn) {
-      btn.textContent = "✓ 已儲存";
+      btn.textContent = added ? "✓ 已儲存" : "✓ 已同步(無重複新增)";
       setTimeout(() => { btn.textContent = "儲存"; }, 1200);
     }
   });
@@ -5202,7 +5266,9 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     btnSaveFromSaved.addEventListener("click", () => {
       const curB = state.builds[state.activeBuildIdx];
       if (!curB) return;
-      saveBuildToLibrary(curB);
+      const added = saveBuildToLibrary(curB);
+      btnSaveFromSaved.textContent = added ? "✓ 已儲存" : "已存在相同配置";
+      setTimeout(() => { btnSaveFromSaved.textContent = "+ 儲存目前配置"; }, 1200);
     });
   }
   const btnClearSaved = document.getElementById("btnClearSavedBuilds");
