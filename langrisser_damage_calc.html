@@ -195,6 +195,24 @@ main { max-width: 1680px; margin: 0 auto; padding: 14px 18px 40px; }
   overflow-y: auto;
   padding-right: 2px;
 }
+body.layout-stack .workbench {
+  grid-template-columns: 1fr;
+  max-width: 1140px;
+  margin: 0 auto;
+  gap: 16px;
+}
+body.layout-stack .wb-right {
+  position: static;
+  max-height: none;
+  overflow-y: visible;
+  padding-right: 0;
+}
+body.layout-stack .kpi-cmp-grid {
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+}
+body.layout-stack .chart-box {
+  height: 360px;
+}
 
 /* Segmented control */
 .seg {
@@ -1046,6 +1064,10 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       <button class="ghost" data-page="pageProfile">🛠️ 養成數值設定</button>
       <button class="ghost" data-page="pageSaved">📦 已儲存配置 <span id="savedBuildsBadge"></span></button>
     </div>
+    <div class="seg" id="layoutModeSeg" title="切換版面配置：左右雙欄 或 上下版面（結果與圖表在下方）">
+      <button type="button" data-layout="split" class="active">◫ 左右雙欄</button>
+      <button type="button" data-layout="stack">⬓ 上下版面</button>
+    </div>
     <span id="dataBadge" class="badge">載入資料中…</span>
     <button class="primary sm" id="btnAddBuild">+ 新增方案</button>
     <button class="ghost sm" id="btnLoadSample" title="載入 妮 雙配裝範例">範例</button>
@@ -1585,6 +1607,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
   const GREEK = ["α", "β", "γ", "δ"];
   const STORAGE_KEY = "langrisser_dmg_calc_v2";
   const SAVED_BUILDS_KEY = "langrisser_dmg_saved_builds_v1";
+  const LAYOUT_MODE_KEY = "langrisser_dmg_layout_mode_v1";
   const COMMON_BUFFS = [
     { id: "fb", name: "超絕攻智", stat: "buffPct", val: 20, defaultOn: true, tone: "tone-amber", ico: "sword", gameIcon: "Buff_AtkUp", label: "超絕攻智 +20%" },
     { id: "cmd", name: "攻擊指揮", stat: "buffPct", val: 10, defaultOn: false, tone: "tone-amber", ico: "horn", gameIcon: "Passive_AuraAtkUp", label: "攻擊指揮 +10%" },
@@ -5201,6 +5224,24 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
   document.querySelectorAll("#pageNav button").forEach(btn => {
     btn.addEventListener("click", () => switchToPage(btn.dataset.page));
   });
+  function applyLayoutMode(mode, persist = true) {
+    const m = mode === "stack" ? "stack" : "split";
+    document.body.classList.toggle("layout-stack", m === "stack");
+    document.querySelectorAll("#layoutModeSeg button").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.layout === m);
+    });
+    if (persist) {
+      try { localStorage.setItem(LAYOUT_MODE_KEY, m); } catch {}
+    }
+    requestAnimationFrame(() => updateKPIsAndCharts());
+  }
+  document.querySelectorAll("#layoutModeSeg button").forEach(btn => {
+    btn.addEventListener("click", () => applyLayoutMode(btn.dataset.layout, true));
+  });
+  try {
+    const savedLayout = localStorage.getItem(LAYOUT_MODE_KEY);
+    if (savedLayout === "stack") applyLayoutMode("stack", false);
+  } catch {}
   updateSavedBuildsBadge(loadSavedBuilds().length);
 
   function applyEnchantScale(scaleVal) {
