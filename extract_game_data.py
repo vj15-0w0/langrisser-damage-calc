@@ -1090,7 +1090,7 @@ def extract_game_data(game_dir: str):
         rank = r.get("Rank", 0)
         # Protobuf omits default enum value 0 (EquipmentType_Weapon)!
         etype = r.get("EquipmentType", 0)
-        if not eid or not name or etype not in (0, 1, 2, 3) or rank < 3:
+        if not eid or not name or etype not in (0, 1, 2, 3) or rank < 4:
             continue
         # Max level = 50 -> base + up * 49 / 10
         stats = {}
