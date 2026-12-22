@@ -76,16 +76,17 @@ def extract_stat_effects(text: str, dmg_type: str = "both", per_mode: bool = Fal
         effs.append({"stat": "dmgGen", "val": val, "label": f"一般增傷 +{val:g}%"})
 
     # 3. 攻/智/全屬性 強化% (ignore "降低X%")
-    clean_stat = re.sub(r"(?:敵軍|敵方|目標)[^，。；]*?(?:降低|減少)[^，。；]*?\d+%", "", text)
+    norm_text = re.sub(r'["“”「」]', "", text)
+    clean_stat = re.sub(r"(?:敵軍|敵方|目標)[^，。；]*?(?:降低|減少)[^，。；]*?\d+%", "", norm_text)
     for m in re.finditer(
-        r"(攻擊、智力|攻擊和智力|攻擊與智力|智力、攻擊|全屬性|攻防屬性|攻擊|智力)(?:額外)?(?:提升|提高|增加|\+)(\d+(?:\.\d+)?)%",
+        r"(攻擊、智力|攻擊和智力|攻擊與智力|智力、攻擊|攻擊、防禦|攻擊和防禦|攻擊與防禦|攻擊、技巧|攻擊和技巧|智力、魔防|智力與魔防|除生命外[，,]?全屬性|全屬性|攻防屬性|攻防|攻擊|智力)(?:額外)?(?:提升|提高|增加|\+)(\d+(?:\.\d+)?)%",
         clean_stat,
     ):
         w, val = m.group(1), float(m.group(2))
-        if w in ("攻擊",):
+        if w in ("攻擊", "攻擊、防禦", "攻擊和防禦", "攻擊與防禦", "攻擊、技巧", "攻擊和技巧"):
             stat = "buffPctPhys"
             lbl = f"攻擊 +{val:g}%"
-        elif w in ("智力",):
+        elif w in ("智力", "智力、魔防", "智力與魔防"):
             stat = "buffPctMag"
             lbl = f"智力 +{val:g}%"
         else:
@@ -93,11 +94,23 @@ def extract_stat_effects(text: str, dmg_type: str = "both", per_mode: bool = Fal
             lbl = f"攻智 +{val:g}%"
         effs.append({"stat": stat, "val": val, "label": lbl})
 
+    # 3b. 敵方降防/降魔防 (for passive skills like 破甲/破魔/霸氣/防禦威嚇/魔防威嚇)
+    if re.search(r"敵軍|敵方|目標", norm_text):
+        for m in re.finditer(r"(?:敵軍|敵方|目標)[^，。；]{0,8}?防禦(?:、魔防)?降低(\d+(?:\.\d+)?)%", norm_text):
+            val = float(m.group(1))
+            if "防禦、魔防" in m.group(0):
+                effs.append({"stat": "bothDefDebuff", "val": val, "label": f"敵雙防 -{val:g}%"})
+            else:
+                effs.append({"stat": "defDebuff", "val": val, "label": f"敵防禦 -{val:g}%"})
+        for m in re.finditer(r"(?:敵軍|敵方|目標)[^，。；]{0,8}?魔防降低(\d+(?:\.\d+)?)%", norm_text):
+            val = float(m.group(1))
+            effs.append({"stat": "mdefDebuff", "val": val, "label": f"敵魔防 -{val:g}%"})
+
     # 4. 暴擊傷害 & 暴擊率
-    for m in re.finditer(r"暴擊傷害(?:額外)?(?:提升|提高|增加|\+)(\d+(?:\.\d+)?)%", text):
+    for m in re.finditer(r"暴擊傷害(?:額外)?(?:提升|提高|增加|\+)(\d+(?:\.\d+)?)%", norm_text):
         val = float(m.group(1))
         effs.append({"stat": "critDmg", "val": val, "label": f"暴傷 +{val:g}%"})
-    for m in re.finditer(r"暴擊率(?:額外)?(?:提升|提高|增加|\+)(\d+(?:\.\d+)?)%", text):
+    for m in re.finditer(r"暴擊率(?:額外)?(?:提升|提高|增加|\+)(\d+(?:\.\d+)?)%", norm_text):
         val = float(m.group(1))
         effs.append({"stat": "critRate", "val": val, "label": f"暴率 +{val:g}%"})
 
@@ -281,6 +294,36 @@ def parse_text_mechanics(text: str, src_tag: str, src_id: str, known_caps: dict)
     return passives, conditions, sliders
 
 
+NON_FB_EFFECT_IDS = {
+    "sk_12263_c_3", "sk_13028_move", "sk_12531_c_2", "sk_12673_c_4",
+    "sk_13013_vuln", "sk_13115_c_6", "sk_13125_shadow", "sk_13174_soul",
+    "psk_13174_soul", "sk_13182_c_2",
+}
+
+
+def tag_faction_buff_effects(sid_str: str, desc: str, entry: dict):
+    """Tag Faction Buff (超絕強化) special-effect conditions & sliders with fbGroup=sid_str
+    so the UI enforces mutual exclusivity with the generic 超絕特效增傷 +15% buff and other FBs."""
+    if not ("無法和其他的超絕強化" in desc or "無法與其他的超絕強化" in desc or "[超絕強化]" in desc):
+        return
+    is_pure_fb = "[超絕強化]" in desc
+    buckets = [entry.get("conditions", []), entry.get("sliders", [])]
+    po = entry.get("passive_only")
+    if po:
+        buckets.extend([po.get("conditions", []), po.get("sliders", [])])
+    for lst in buckets:
+        for item in lst:
+            iid = item.get("id", "")
+            if iid in NON_FB_EFFECT_IDS:
+                continue
+            idesc = item.get("desc", "") or ""
+            if idesc.startswith("[物理傷害]") or idesc.startswith("[魔法傷害]"):
+                continue
+            # All remaining items on pure FB skills or FB-clause items on hybrid 3Cs belong to this FB
+            if is_pure_fb or re.search(r"超絕|攻防能力大幅提升|額外提升|額外\+", idesc) or iid.endswith("_fb"):
+                item["fbGroup"] = sid_str
+
+
 def build_all_mechanics(data: dict, overrides: dict = None):
     overrides = overrides or {}
     hero_mech = {}
@@ -328,19 +371,50 @@ def build_all_mechanics(data: dict, overrides: dict = None):
         for sid in h.get("skills", []):
             skill_owner_caps.setdefault(str(sid), {}).update(caps)
 
+    # Helper: extract ONLY the [被動]/[指揮] portion of a hybrid skill description
+    ACTIVE_TAG_RE = re.compile(r"\[(?:主動|物理傷害|魔法傷害|支援|治療|變身|召喚|超絕強化)\]")
+
+    def extract_passive_clause(desc: str, is_active: bool) -> str:
+        if not desc:
+            return ""
+        if not is_active:
+            return desc
+        if "[被動]" not in desc and "[指揮]" not in desc:
+            return ""
+        # Collect text from [被動]/[指揮] up to the first active tag
+        m_act = ACTIVE_TAG_RE.search(desc)
+        return desc[: m_act.start()].strip() if m_act else desc
+
     # Second pass: parse all skills with owner stack caps!
     for sid, s in skills_map.items():
         sid_str = str(sid)
         caps = dict(skill_owner_caps.get(sid_str, {}))
-        caps.update(find_stack_caps(s.get("desc") or ""))
-        p_sk, c_sk, s_sk = parse_text_mechanics(s.get("desc") or "", "技能", f"sk_{sid_str}", caps)
+        desc = s.get("desc") or ""
+        caps.update(find_stack_caps(desc))
+        p_sk, c_sk, s_sk = parse_text_mechanics(desc, "技能", f"sk_{sid_str}", caps)
         entry = {"passives": p_sk, "conditions": c_sk, "sliders": s_sk}
+
+        # Also parse passive-only clause for passive slot usage (prevents active-only bonus leaks!)
+        p_desc = extract_passive_clause(desc, bool(s.get("is_active")))
+        if p_desc:
+            pp, pc, ps = parse_text_mechanics(p_desc, f"被動:{s.get('name','')}", f"psk_{sid_str}", caps)
+            if pp or pc or ps:
+                entry["passive_only"] = {"passives": pp, "conditions": pc, "sliders": ps}
+
         if sid_str in overrides.get("skills", {}):
             ov = overrides["skills"][sid_str]
-            for k in ("passives", "conditions", "sliders"):
+            for k in ("passives", "conditions", "sliders", "passive_only"):
                 if k in ov:
                     entry[k] = ov[k]
-        if entry["passives"] or entry["conditions"] or entry["sliders"]:
+            # For pure passives with overrides, mirror to passive_only if not explicitly set
+            if not s.get("is_active") and "passive_only" not in ov:
+                entry["passive_only"] = {
+                    "passives": entry["passives"],
+                    "conditions": entry["conditions"],
+                    "sliders": entry["sliders"],
+                }
+        if entry["passives"] or entry["conditions"] or entry["sliders"] or entry.get("passive_only"):
+            tag_faction_buff_effects(sid_str, desc, entry)
             skill_mech[sid_str] = entry
 
     return {"heroes": hero_mech, "skills": skill_mech}

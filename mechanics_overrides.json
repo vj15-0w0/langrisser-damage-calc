@@ -624,7 +624,23 @@
         }
       ],
       "conditions": [],
-      "sliders": []
+      "sliders": [
+        {
+          "id": "ht_99264_light",
+          "src": "天賦",
+          "name": "輝之力",
+          "unit": "層",
+          "max": 3,
+          "desc": "每層[輝之力]使英雄戰鬥內傷害倍率提升0.3（最高3層+0.9x）",
+          "effects": [
+            {
+              "stat": "multAdd",
+              "per": 0.3,
+              "label": "倍率 +0.3x/層"
+            }
+          ]
+        }
+      ]
     },
     "99265": {
       "passives": [
@@ -858,6 +874,18 @@
               "label": "一般增傷 +20%"
             }
           ]
+        },
+        {
+          "id": "ht_99277_berserk",
+          "src": "天賦",
+          "desc": "[暴走]狀態（普通攻擊）：普通攻擊造成1.5倍傷害",
+          "effects": [
+            {
+              "stat": "multAdd",
+              "val": 0.5,
+              "label": "普攻倍率 +0.5x"
+            }
+          ]
         }
       ],
       "sliders": []
@@ -894,8 +922,13 @@
           "name": "磨煉(崩壞強制戰鬥)",
           "unit": "層",
           "max": 5,
-          "desc": "觸發[崩壞]強制戰鬥時每層[磨煉]無視6%防禦",
+          "desc": "觸發[崩壞]強制戰鬥時每層[磨煉]英雄傷害倍率提升0.1、無視6%防禦",
           "effects": [
+            {
+              "stat": "multAdd",
+              "per": 0.1,
+              "label": "倍率 +0.1x/層"
+            },
             {
               "stat": "defIgnorePhys",
               "per": 6,
@@ -3842,20 +3875,7 @@
     },
     "13083": {
       "passives": [],
-      "conditions": [
-        {
-          "id": "sk_13083_demon",
-          "src": "技能",
-          "desc": "與「魔物」交戰時全屬性提升20%",
-          "effects": [
-            {
-              "stat": "buffPct",
-              "val": 20,
-              "label": "攻智 +20%"
-            }
-          ]
-        }
-      ],
+      "conditions": [],
       "sliders": [
         {
           "id": "sk_13083_power",
@@ -3872,7 +3892,28 @@
             }
           ]
         }
-      ]
+      ],
+      "passive_only": {
+        "passives": [],
+        "conditions": [],
+        "sliders": [
+          {
+            "id": "sk_13083_power",
+            "src": "技能",
+            "name": "輝黯之力",
+            "unit": "層",
+            "max": 3,
+            "desc": "每層[輝黯之力]造成傷害提升10%（最大3層+30%）",
+            "effects": [
+              {
+                "stat": "dmgGen",
+                "per": 10,
+                "label": "一般增傷 +10%/層"
+              }
+            ]
+          }
+        ]
+      }
     },
     "13107": {
       "passives": [],
@@ -3895,7 +3936,30 @@
           ]
         }
       ],
-      "sliders": []
+      "sliders": [],
+      "passive_only": {
+        "passives": [],
+        "conditions": [
+          {
+            "id": "psk_13107_lowhp",
+            "src": "被動:無形吐息",
+            "desc": "英雄低生命值：暴率最高+35%、暴傷最高+35%",
+            "effects": [
+              {
+                "stat": "critRate",
+                "val": 35,
+                "label": "暴率 +35%"
+              },
+              {
+                "stat": "critDmg",
+                "val": 35,
+                "label": "暴傷 +35%"
+              }
+            ]
+          }
+        ],
+        "sliders": []
+      }
     },
     "13118": {
       "passives": [],
@@ -3939,7 +4003,30 @@
           ]
         }
       ],
-      "sliders": []
+      "sliders": [],
+      "passive_only": {
+        "passives": [],
+        "conditions": [
+          {
+            "id": "psk_13134_hp90",
+            "src": "被動:最終決意",
+            "desc": "自身英雄生命低於90%：暴率+30%、暴傷+20%",
+            "effects": [
+              {
+                "stat": "critRate",
+                "val": 30,
+                "label": "暴率 +30%"
+              },
+              {
+                "stat": "critDmg",
+                "val": 20,
+                "label": "暴傷 +20%"
+              }
+            ]
+          }
+        ],
+        "sliders": []
+      }
     },
     "13137": {
       "passives": [],
@@ -4065,7 +4152,41 @@
             }
           ]
         }
-      ]
+      ],
+      "passive_only": {
+        "passives": [],
+        "conditions": [
+          {
+            "id": "psk_13174_fb",
+            "src": "被動:寂滅之斬魂",
+            "desc": "夢幻轉生超絕：主動攻擊時造成傷害提升15%",
+            "effects": [
+              {
+                "stat": "dmgGen",
+                "val": 15,
+                "label": "一般增傷 +15%"
+              }
+            ]
+          }
+        ],
+        "sliders": [
+          {
+            "id": "psk_13174_soul",
+            "src": "被動:寂滅之斬魂",
+            "name": "魔骸之力全屬性",
+            "unit": "層",
+            "max": 6,
+            "desc": "每獲得1層[魔骸之力]全屬性提升5%（最大6層+30%）",
+            "effects": [
+              {
+                "stat": "buffPct",
+                "per": 5,
+                "label": "攻智 +5%/層"
+              }
+            ]
+          }
+        ]
+      }
     },
     "13185": {
       "passives": [],
@@ -4166,7 +4287,41 @@
             }
           ]
         }
-      ]
+      ],
+      "passive_only": {
+        "passives": [],
+        "conditions": [
+          {
+            "id": "psk_12398_c_0",
+            "src": "被動:永恆的輝光",
+            "desc": "[被動]光輝軍團超絕強化（戰鬥中造成傷害+15%）",
+            "effects": [
+              {
+                "stat": "dmgGen",
+                "val": 15,
+                "label": "一般增傷 +15%"
+              }
+            ]
+          }
+        ],
+        "sliders": [
+          {
+            "id": "psk_12398_sl_0",
+            "src": "被動:永恆的輝光",
+            "name": "友軍死亡數",
+            "unit": "名",
+            "max": 4,
+            "desc": "[被動]每有1名友軍死亡額外增傷3%（最高12%）",
+            "effects": [
+              {
+                "stat": "dmgGen",
+                "per": 3,
+                "label": "一般增傷 +3%/名"
+              }
+            ]
+          }
+        ]
+      }
     },
     "12350": {
       "passives": [],
@@ -4547,7 +4702,12 @@
     "12351": {
       "passives": [],
       "conditions": [],
-      "sliders": []
+      "sliders": [],
+      "passive_only": {
+        "passives": [],
+        "conditions": [],
+        "sliders": []
+      }
     },
     "12118": {
       "passives": [],
@@ -4635,7 +4795,28 @@
             }
           ]
         }
-      ]
+      ],
+      "passive_only": {
+        "passives": [],
+        "conditions": [],
+        "sliders": [
+          {
+            "id": "psk_12315_kill",
+            "src": "被動:凶星魔刃",
+            "name": "嗜殺",
+            "unit": "層",
+            "max": 4,
+            "desc": "[被動]全場部隊死亡獲得[嗜殺]：攻擊提升5%（最多4層）",
+            "effects": [
+              {
+                "stat": "buffPctPhys",
+                "per": 5,
+                "label": "攻擊 +5%/層"
+              }
+            ]
+          }
+        ]
+      }
     },
     "12284": {
       "passives": [],
@@ -4833,7 +5014,37 @@
           ]
         }
       ],
-      "sliders": []
+      "sliders": [],
+      "passive_only": {
+        "passives": [],
+        "conditions": [
+          {
+            "id": "psk_12296_melt10",
+            "src": "被動:超彈動雙炎斬",
+            "desc": "[被動]戰前施加[熔甲]（一般狀態）：敵軍遭受物理傷害提升10%",
+            "effects": [
+              {
+                "stat": "dmgGen",
+                "val": 10,
+                "label": "一般增傷 +10%"
+              }
+            ]
+          },
+          {
+            "id": "psk_12296_melt15",
+            "src": "被動:超彈動雙炎斬",
+            "desc": "[被動]戰前施加[熔甲]（烈火武裝狀態）：敵軍遭受物理傷害提升15%",
+            "effects": [
+              {
+                "stat": "dmgGen",
+                "val": 15,
+                "label": "一般增傷 +15%"
+              }
+            ]
+          }
+        ],
+        "sliders": []
+      }
     },
     "12367": {
       "passives": [],
@@ -4875,7 +5086,37 @@
           ]
         }
       ],
-      "sliders": []
+      "sliders": [],
+      "passive_only": {
+        "passives": [],
+        "conditions": [
+          {
+            "id": "psk_12367_c_0",
+            "src": "被動:阿魯哈薩特之影",
+            "desc": "[被動]對戰僧侶部隊時（非魔物兵種）",
+            "effects": [
+              {
+                "stat": "buffPctPhys",
+                "val": 15,
+                "label": "攻擊 +15%"
+              }
+            ]
+          },
+          {
+            "id": "psk_12367_c_1",
+            "src": "被動:阿魯哈薩特之影",
+            "desc": "[被動]自身魔物兵種對戰僧侶部隊時",
+            "effects": [
+              {
+                "stat": "buffPctPhys",
+                "val": 60,
+                "label": "攻擊 +60%"
+              }
+            ]
+          }
+        ],
+        "sliders": []
+      }
     },
     "12373": {
       "passives": [
@@ -4887,7 +5128,19 @@
         }
       ],
       "conditions": [],
-      "sliders": []
+      "sliders": [],
+      "passive_only": {
+        "passives": [
+          {
+            "src": "被動:合劍破斬",
+            "stat": "critRate",
+            "val": 20,
+            "label": "被動:合劍破斬常駐：暴率 +20%"
+          }
+        ],
+        "conditions": [],
+        "sliders": []
+      }
     },
     "12404": {
       "passives": [],
@@ -4939,7 +5192,41 @@
             }
           ]
         }
-      ]
+      ],
+      "passive_only": {
+        "passives": [],
+        "conditions": [
+          {
+            "id": "psk_12441_c_0",
+            "src": "被動:龍威一怒",
+            "desc": "[被動]主動攻擊進入戰鬥時敵軍沒有士兵",
+            "effects": [
+              {
+                "stat": "dmgGen",
+                "val": 15,
+                "label": "一般增傷 +15%"
+              }
+            ]
+          }
+        ],
+        "sliders": [
+          {
+            "id": "psk_12441_sl_0",
+            "src": "被動:龍威一怒",
+            "name": "龍威層數（死亡傷害）",
+            "unit": "層",
+            "max": 4,
+            "desc": "[被動]每有1個[龍威]觸發天賦死亡時造成的傷害提升25%（最高4層）",
+            "effects": [
+              {
+                "stat": "dmgGen",
+                "per": 25,
+                "label": "一般增傷 +25%/層"
+              }
+            ]
+          }
+        ]
+      }
     },
     "12446": {
       "passives": [],
@@ -4960,7 +5247,12 @@
             }
           ]
         }
-      ]
+      ],
+      "passive_only": {
+        "passives": [],
+        "conditions": [],
+        "sliders": []
+      }
     },
     "12453": {
       "passives": [
@@ -5002,7 +5294,12 @@
     "12467": {
       "passives": [],
       "conditions": [],
-      "sliders": []
+      "sliders": [],
+      "passive_only": {
+        "passives": [],
+        "conditions": [],
+        "sliders": []
+      }
     },
     "12482": {
       "passives": [],
@@ -5023,7 +5320,12 @@
             }
           ]
         }
-      ]
+      ],
+      "passive_only": {
+        "passives": [],
+        "conditions": [],
+        "sliders": []
+      }
     },
     "12488": {
       "passives": [
@@ -5095,7 +5397,37 @@
           ]
         }
       ],
-      "sliders": []
+      "sliders": [],
+      "passive_only": {
+        "passives": [],
+        "conditions": [
+          {
+            "id": "psk_12531_c_0",
+            "src": "被動:時空隕劫",
+            "desc": "時空樞紐超絕：造成傷害提升8%",
+            "effects": [
+              {
+                "stat": "dmgGen",
+                "val": 8,
+                "label": "一般增傷 +8%"
+              }
+            ]
+          },
+          {
+            "id": "psk_12531_c_1",
+            "src": "被動:時空隕劫",
+            "desc": "與擁有[咒縛]的敵軍交戰時額外提升8%",
+            "effects": [
+              {
+                "stat": "dmgGen",
+                "val": 8,
+                "label": "一般增傷 +8%"
+              }
+            ]
+          }
+        ],
+        "sliders": []
+      }
     },
     "12542": {
       "passives": [],
@@ -5125,7 +5457,25 @@
           ]
         }
       ],
-      "sliders": []
+      "sliders": [],
+      "passive_only": {
+        "passives": [],
+        "conditions": [
+          {
+            "id": "psk_12542_c_0",
+            "src": "被動:聖怒連擊",
+            "desc": "[指揮]自身周圍3格內擁有護盾的友軍（含自身）攻智提升10%",
+            "effects": [
+              {
+                "stat": "buffPct",
+                "val": 10,
+                "label": "攻智 +10%"
+              }
+            ]
+          }
+        ],
+        "sliders": []
+      }
     },
     "12545": {
       "passives": [],
@@ -5155,7 +5505,23 @@
         }
       ],
       "conditions": [],
-      "sliders": []
+      "sliders": [
+        {
+          "id": "sk_12555_copy",
+          "src": "技能",
+          "name": "目標單體技能倍率加成",
+          "unit": "段",
+          "max": 7,
+          "desc": "傷害倍率與目標最高單體技能相同（1.3倍起，每段+0.1x，最高2.0倍）",
+          "effects": [
+            {
+              "stat": "multAdd",
+              "per": 0.1,
+              "label": "倍率 +0.1x/段"
+            }
+          ]
+        }
+      ]
     },
     "12565": {
       "passives": [
@@ -5180,7 +5546,25 @@
           ]
         }
       ],
-      "sliders": []
+      "sliders": [],
+      "passive_only": {
+        "passives": [],
+        "conditions": [
+          {
+            "id": "psk_12565_c_0",
+            "src": "被動:扉耀無前",
+            "desc": "觸發天賦再行動效果時獲得增傷20%",
+            "effects": [
+              {
+                "stat": "dmgGen",
+                "val": 20,
+                "label": "一般增傷 +20%"
+              }
+            ]
+          }
+        ],
+        "sliders": []
+      }
     },
     "12575": {
       "passives": [],
@@ -5210,6 +5594,18 @@
           ]
         },
         {
+          "id": "sk_12575_pve_def",
+          "src": "技能",
+          "desc": "戰前（非玩家英雄）：敵軍防禦、魔防降低25%",
+          "effects": [
+            {
+              "stat": "bothDefDebuff",
+              "val": 25,
+              "label": "敵雙防 -25%"
+            }
+          ]
+        },
+        {
           "id": "sk_12575_angry_cdmg",
           "src": "技能",
           "desc": "[生氣]狀態下：距離越近暴擊傷害越高（最高+60%）",
@@ -5222,7 +5618,37 @@
           ]
         }
       ],
-      "sliders": []
+      "sliders": [],
+      "passive_only": {
+        "passives": [],
+        "conditions": [
+          {
+            "id": "psk_12575_crit10",
+            "src": "被動:神滅斬",
+            "desc": "主動造成傷害前：敵軍遭受暴擊率提升10%",
+            "effects": [
+              {
+                "stat": "critRate",
+                "val": 10,
+                "label": "暴率 +10%"
+              }
+            ]
+          },
+          {
+            "id": "psk_12575_angry_crit",
+            "src": "被動:神滅斬",
+            "desc": "[生氣]狀態下：敵軍遭受暴擊率額外+10%（總計20%）",
+            "effects": [
+              {
+                "stat": "critRate",
+                "val": 10,
+                "label": "暴率 +10%"
+              }
+            ]
+          }
+        ],
+        "sliders": []
+      }
     },
     "12581": {
       "passives": [],
@@ -5256,7 +5682,25 @@
             }
           ]
         }
-      ]
+      ],
+      "passive_only": {
+        "passives": [],
+        "conditions": [
+          {
+            "id": "psk_12581_demon",
+            "src": "被動:光之劍",
+            "desc": "與[魔物]交戰時：造成傷害提升20%",
+            "effects": [
+              {
+                "stat": "dmgGen",
+                "val": 20,
+                "label": "一般增傷 +20%"
+              }
+            ]
+          }
+        ],
+        "sliders": []
+      }
     },
     "12599": {
       "passives": [],
@@ -5298,7 +5742,28 @@
             }
           ]
         }
-      ]
+      ],
+      "passive_only": {
+        "passives": [],
+        "conditions": [],
+        "sliders": [
+          {
+            "id": "psk_12607_traces",
+            "src": "被動:輝光的裁決",
+            "name": "奧術輝痕",
+            "unit": "個",
+            "max": 3,
+            "desc": "全場每有1個友軍施加的[奧術輝痕]，造成傷害提升10%（最高30%）",
+            "effects": [
+              {
+                "stat": "dmgGen",
+                "per": 10,
+                "label": "一般增傷 +10%/個"
+              }
+            ]
+          }
+        ]
+      }
     },
     "12622": {
       "passives": [],
@@ -5337,7 +5802,28 @@
             }
           ]
         }
-      ]
+      ],
+      "passive_only": {
+        "passives": [],
+        "conditions": [],
+        "sliders": [
+          {
+            "id": "psk_12628_energy",
+            "src": "被動:空間壓榨",
+            "name": "能量(每5層)",
+            "unit": "層",
+            "max": 4,
+            "desc": "回合開始時每擁有5層[能量]，本回合造成傷害提升10%（最高40%）",
+            "effects": [
+              {
+                "stat": "dmgGen",
+                "per": 10,
+                "label": "一般增傷 +10%/5層"
+              }
+            ]
+          }
+        ]
+      }
     },
     "12676": {
       "passives": [],
@@ -5406,7 +5892,25 @@
           ]
         }
       ],
-      "sliders": []
+      "sliders": [],
+      "passive_only": {
+        "passives": [],
+        "conditions": [
+          {
+            "id": "psk_12997_stiff",
+            "src": "被動:櫻花亂舞",
+            "desc": "與擁有[硬直]效果的敵軍交戰時：攻擊提升30%",
+            "effects": [
+              {
+                "stat": "buffPctPhys",
+                "val": 30,
+                "label": "攻擊 +30%"
+              }
+            ]
+          }
+        ],
+        "sliders": []
+      }
     },
     "13002": {
       "passives": [],
@@ -5457,7 +5961,25 @@
           ]
         }
       ],
-      "sliders": []
+      "sliders": [],
+      "passive_only": {
+        "passives": [],
+        "conditions": [
+          {
+            "id": "psk_13013_fb",
+            "src": "被動:終焉之夢海",
+            "desc": "黑暗輪迴超絕：主動攻擊造成傷害提升15%",
+            "effects": [
+              {
+                "stat": "dmgGen",
+                "val": 15,
+                "label": "一般增傷 +15%"
+              }
+            ]
+          }
+        ],
+        "sliders": []
+      }
     },
     "13017": {
       "passives": [],
@@ -5499,7 +6021,2504 @@
             }
           ]
         }
+      ],
+      "passive_only": {
+        "passives": [],
+        "conditions": [],
+        "sliders": [
+          {
+            "id": "psk_13034_unity",
+            "src": "被動:瞬光絕刃",
+            "name": "周圍[同心]友軍",
+            "unit": "名",
+            "max": 3,
+            "desc": "周圍3格內每有1名[同心]友軍，造成傷害提升10%（最高30%）",
+            "effects": [
+              {
+                "stat": "dmgGen",
+                "per": 10,
+                "label": "一般增傷 +10%/名"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "5028": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_5028_terrain",
+          "src": "被動:野戰",
+          "name": "地形防禦加成(野戰)",
+          "unit": "檔(5%)",
+          "max": 6,
+          "desc": "[野戰]所在地形防禦提升轉化為同等攻擊提升（5%~30%）",
+          "effects": [
+            {
+              "stat": "buffPctPhys",
+              "per": 5,
+              "label": "攻擊 +5%/檔"
+            }
+          ]
+        }
       ]
+    },
+    "12528": {
+      "passives": [
+        {
+          "src": "被動:青龍的真魂",
+          "stat": "buffPct",
+          "val": 15,
+          "label": "青龍真魂指揮：騎兵攻智 +15%"
+        }
+      ],
+      "conditions": [
+        {
+          "id": "sk_12528_lancer",
+          "src": "被動:青龍的真魂",
+          "desc": "與槍兵士兵交戰時攻擊提升10%",
+          "effects": [
+            {
+              "stat": "buffPctPhys",
+              "val": 10,
+              "label": "攻擊 +10%"
+            }
+          ]
+        }
+      ],
+      "sliders": [
+        {
+          "id": "sk_12528_move",
+          "src": "被動:青龍的真魂",
+          "name": "移動格數(普攻)",
+          "unit": "格",
+          "max": 5,
+          "desc": "每移動1格，英雄普通攻擊傷害提升6%（最高30%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 6,
+              "label": "普攻增傷 +6%/格"
+            }
+          ]
+        }
+      ]
+    },
+    "12150": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_12150_mark",
+          "src": "被動:魔力縫合",
+          "name": "魔痕",
+          "unit": "層",
+          "max": 3,
+          "desc": "敵軍每層[魔痕]受到來自諾埃米的傷害增加5%（最高3層）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 5,
+              "label": "一般增傷 +5%/層"
+            }
+          ]
+        }
+      ]
+    },
+    "12325": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12325_melee",
+          "src": "被動:落英",
+          "desc": "[落英]被近戰攻擊進入戰鬥時造成傷害+10%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 10,
+              "label": "一般增傷 +10%"
+            }
+          ]
+        },
+        {
+          "id": "sk_12325_lowhp",
+          "src": "被動:落英",
+          "desc": "[落英]目標生命低於100%時效果翻倍（額外+10%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 10,
+              "label": "一般增傷 +10%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "13010": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_13010_brand",
+          "src": "被動:罪罰烙印",
+          "desc": "與擁有[罪罰烙印]的敵軍戰鬥：目標除生命外全屬性降低20%",
+          "effects": [
+            {
+              "stat": "bothDefDebuff",
+              "val": 20,
+              "label": "敵雙防 -20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "13163": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_13163_hp",
+          "src": "被動:審判之眼",
+          "name": "敵軍已損血量比例",
+          "unit": "檔(4%)",
+          "max": 5,
+          "desc": "[審判之眼]敵軍血量越低自身攻擊越高，最高+20%",
+          "effects": [
+            {
+              "stat": "buffPctPhys",
+              "per": 4,
+              "label": "攻擊 +4%/檔"
+            }
+          ]
+        }
+      ]
+    },
+    "12640": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_12640_dr",
+          "src": "被動:命定裁決",
+          "name": "天賦減傷轉增傷",
+          "unit": "檔(5%)",
+          "max": 10,
+          "desc": "[命定裁決][被動]造成傷害提升等同於天賦遭受傷害降低效果",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 5,
+              "label": "一般增傷 +5%/檔"
+            }
+          ]
+        }
+      ],
+      "passive_only": {
+        "passives": [],
+        "conditions": [],
+        "sliders": [
+          {
+            "id": "sk_12640_dr",
+            "src": "被動:命定裁決",
+            "name": "天賦減傷轉增傷",
+            "unit": "檔(5%)",
+            "max": 10,
+            "desc": "[命定裁決][被動]造成傷害提升等同於天賦遭受傷害降低效果",
+            "effects": [
+              {
+                "stat": "dmgGen",
+                "per": 5,
+                "label": "一般增傷 +5%/檔"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "12194": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12194_fire",
+          "src": "被動:禁·邪王炎殺劍",
+          "desc": "[被動]黑龍波暴擊施加[邪火]：敵軍遭受傷害+15%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 15,
+              "label": "一般增傷 +15%"
+            }
+          ]
+        }
+      ],
+      "sliders": [],
+      "passive_only": {
+        "passives": [],
+        "conditions": [
+          {
+            "id": "sk_12194_fire",
+            "src": "被動:禁·邪王炎殺劍",
+            "desc": "[被動]黑龍波暴擊施加[邪火]：敵軍遭受傷害+15%",
+            "effects": [
+              {
+                "stat": "dmgGen",
+                "val": 15,
+                "label": "一般增傷 +15%"
+              }
+            ]
+          }
+        ],
+        "sliders": []
+      }
+    },
+    "13025": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_13025_pve",
+          "src": "被動:神魂顛倒",
+          "desc": "[被動]PvE直線最近同兵種敵軍遭受傷害+30%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 30,
+              "label": "一般增傷 +30%"
+            }
+          ]
+        }
+      ],
+      "sliders": [],
+      "passive_only": {
+        "passives": [],
+        "conditions": [
+          {
+            "id": "sk_13025_pve",
+            "src": "被動:神魂顛倒",
+            "desc": "[被動]PvE直線最近同兵種敵軍遭受傷害+30%",
+            "effects": [
+              {
+                "stat": "dmgGen",
+                "val": 30,
+                "label": "一般增傷 +30%"
+              }
+            ]
+          }
+        ],
+        "sliders": []
+      }
+    },
+    "5021": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [],
+      "passive_only": {
+        "passives": [],
+        "conditions": [],
+        "sliders": []
+      }
+    },
+    "5095": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_5095_sl_0",
+          "src": "被動:暴突",
+          "name": "戰鬥前移動格數",
+          "unit": "格",
+          "max": 3,
+          "desc": "[被動]戰鬥前每移動1格，部隊暴擊率+5%、暴擊傷害+5%（最多15%）",
+          "effects": [
+            {
+              "stat": "critRate",
+              "per": 5,
+              "label": "暴率 +5%/格"
+            },
+            {
+              "stat": "critDmg",
+              "per": 5,
+              "label": "暴傷 +5%/格"
+            }
+          ]
+        }
+      ]
+    },
+    "10216": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_10216_c_0",
+          "src": "被動:明鏡",
+          "desc": "被近戰攻擊，進入戰鬥時部隊攻防提升10%",
+          "effects": [
+            {
+              "stat": "buffPctPhys",
+              "val": 10,
+              "label": "攻擊 +10%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "10301": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_10301_sl_0",
+          "src": "技能",
+          "name": "攻擊前移動格數",
+          "unit": "格",
+          "max": 3,
+          "desc": "攻擊前每移動1格，傷害提升20%（最多提升60%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 20,
+              "label": "一般增傷 +20%/格"
+            }
+          ]
+        }
+      ]
+    },
+    "10303": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_10303_sl_0",
+          "src": "被動:衝鋒",
+          "name": "攻擊前移動格數",
+          "unit": "格",
+          "max": 3,
+          "desc": "[被動]在攻擊前，每移動1格，攻擊提升5%（最多提升15%）",
+          "effects": [
+            {
+              "stat": "buffPctPhys",
+              "per": 5,
+              "label": "攻擊 +5%/格"
+            }
+          ]
+        }
+      ]
+    },
+    "10501": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_10501_water",
+          "src": "技能",
+          "desc": "在水中時傷害倍率提升為2倍（基礎1.5倍）",
+          "effects": [
+            {
+              "stat": "multAdd",
+              "val": 0.5,
+              "label": "倍率 +0.5x"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "11705": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_11705_c_0",
+          "src": "技能",
+          "desc": "使用後，自身部隊暴擊率和暴擊傷害提升15%（持續2回合）",
+          "effects": [
+            {
+              "stat": "critRate",
+              "val": 15,
+              "label": "暴率 +15%"
+            },
+            {
+              "stat": "critDmg",
+              "val": 15,
+              "label": "暴傷 +15%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "11706": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_11706_c_0",
+          "src": "被動:隱秘",
+          "desc": "[被動]主動進入戰鬥時，暴擊率提升10%",
+          "effects": [
+            {
+              "stat": "critRate",
+              "val": 10,
+              "label": "暴率 +10%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "11739": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_11739_sl_0",
+          "src": "技能",
+          "name": "攻擊前移動格數",
+          "unit": "格",
+          "max": 3,
+          "desc": "攻擊前每移動1格，傷害提升20%（最多提升60%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 20,
+              "label": "一般增傷 +20%/格"
+            }
+          ]
+        }
+      ]
+    },
+    "11777": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_11777_sl_0",
+          "src": "技能",
+          "name": "相隔距離格數",
+          "unit": "格",
+          "max": 6,
+          "desc": "距離目標越遠傷害越高，每相隔多1格英雄傷害增加15%（最高90%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 15,
+              "label": "一般增傷 +15%/格"
+            }
+          ]
+        }
+      ]
+    },
+    "11820": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_11820_c_0",
+          "src": "技能",
+          "desc": "公主聯盟超絕：使用技能時，傷害提升12%",
+          "effects": [
+            {
+              "stat": "dmgSkill",
+              "val": 12,
+              "label": "技能增傷 +12%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12010": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_12010_sl_0",
+          "src": "被動:乘風",
+          "name": "攻擊前移動格數",
+          "unit": "格",
+          "max": 5,
+          "desc": "[被動]攻擊前每移動1格，物理傷害提升5%（最多提升25%）",
+          "effects": [
+            {
+              "stat": "dmgPhys",
+              "per": 5,
+              "label": "物理增傷 +5%/格"
+            }
+          ]
+        }
+      ]
+    },
+    "12023": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12023_c_0",
+          "src": "技能",
+          "desc": "處於[魔人]狀態下：該技能傷害額外提升30%",
+          "effects": [
+            {
+              "stat": "dmgSkill",
+              "val": 30,
+              "label": "技能增傷 +30%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12025": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12025_c_0",
+          "src": "技能",
+          "desc": "時空樞紐超絕：使用單體技能時，傷害提升15%",
+          "effects": [
+            {
+              "stat": "dmgSkill",
+              "val": 15,
+              "label": "技能增傷 +15%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12034": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12034_c_0",
+          "src": "技能",
+          "desc": "目標擁有[魔界種子]：被魔界植物攻擊時魔防額外降低50%",
+          "effects": [
+            {
+              "stat": "specialMdefDebuff",
+              "val": 50,
+              "label": "特殊降魔防 -50%(可疊)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12038": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12038_c_0",
+          "src": "技能",
+          "desc": "[120%]狀態：除生命以外全屬性提升20%（與超絕不疊加）",
+          "effects": [
+            {
+              "stat": "buffPct",
+              "val": 20,
+              "label": "攻智 +20%"
+            }
+          ]
+        }
+      ],
+      "sliders": [
+        {
+          "id": "sk_12038_sl_0",
+          "src": "技能",
+          "name": "攻擊前移動格數",
+          "unit": "格",
+          "max": 3,
+          "desc": "[120%]攻擊前每移動1格，攻擊提升5%（最多提升15%）",
+          "effects": [
+            {
+              "stat": "buffPctPhys",
+              "per": 5,
+              "label": "攻擊 +5%/格"
+            }
+          ]
+        }
+      ]
+    },
+    "12071": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_12071_sl_0",
+          "src": "技能",
+          "name": "攻擊前移動格數",
+          "unit": "格",
+          "max": 5,
+          "desc": "攻擊前每移動1格，傷害提升10%（最多提升50%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 10,
+              "label": "一般增傷 +10%/格"
+            }
+          ]
+        }
+      ]
+    },
+    "12073": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12073_c_0",
+          "src": "技能",
+          "desc": "野性之力：3格內友軍攻擊、智力提升30%（持續2回合）",
+          "effects": [
+            {
+              "stat": "buffPct",
+              "val": 30,
+              "label": "攻智 +30%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12080": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_12080_sl_0",
+          "src": "技能",
+          "name": "攻擊前移動格數",
+          "unit": "格",
+          "max": 3,
+          "desc": "攻擊前每移動1格，傷害提升20%（最多提升60%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 20,
+              "label": "一般增傷 +20%/格"
+            }
+          ]
+        }
+      ]
+    },
+    "12103": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_12103_sl_0",
+          "src": "技能",
+          "name": "3格內敵軍數",
+          "unit": "名",
+          "max": 4,
+          "desc": "夢幻轉生超絕：周圍3格內每有1名敵軍，造成傷害提升5%（最高20%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 5,
+              "label": "一般增傷 +5%/名"
+            }
+          ]
+        }
+      ]
+    },
+    "12105": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_12105_sl_0",
+          "src": "技能",
+          "name": "2圈內敵軍數",
+          "unit": "名",
+          "max": 4,
+          "desc": "進戰前自身2圈內每有1個敵軍，暴擊傷害提升8%（最高32%）",
+          "effects": [
+            {
+              "stat": "critDmg",
+              "per": 8,
+              "label": "暴傷 +8%/名"
+            }
+          ]
+        }
+      ]
+    },
+    "12124": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_12124_sl_0",
+          "src": "技能",
+          "name": "技能冷卻回合數",
+          "unit": "回合",
+          "max": 6,
+          "desc": "黑暗輪迴超絕：使用技能時每多1回合CD傷害提升3%（最多20%）",
+          "effects": [
+            {
+              "stat": "dmgSkill",
+              "per": 3,
+              "label": "技能增傷 +3%/回合"
+            }
+          ]
+        }
+      ]
+    },
+    "12134": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12134_c_0",
+          "src": "技能",
+          "desc": "使敵軍防禦、魔防降低20%（持續2回合）",
+          "effects": [
+            {
+              "stat": "bothDefDebuff",
+              "val": 20,
+              "label": "敵雙防 -20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12139": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12139_c_0",
+          "src": "技能",
+          "desc": "[鬼人]狀態（裡疾風）：傷害係數提升為0.3倍（+0.1x）",
+          "effects": [
+            {
+              "stat": "multAdd",
+              "val": 0.1,
+              "label": "倍率 +0.1x"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12140": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12140_c_0",
+          "src": "技能",
+          "desc": "[鬼人]狀態（滅·弧影斬）：傷害係數提升為0.3倍（+0.1x）",
+          "effects": [
+            {
+              "stat": "multAdd",
+              "val": 0.1,
+              "label": "倍率 +0.1x"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12141": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12141_c_0",
+          "src": "技能",
+          "desc": "[鬼人]狀態（滅·紅葉切）：傷害係數提升為0.15倍（+0.05x）",
+          "effects": [
+            {
+              "stat": "multAdd",
+              "val": 0.05,
+              "label": "倍率 +0.05x"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12142": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12142_c_0",
+          "src": "技能",
+          "desc": "[鬼人]狀態（終之太刀·曉）：傷害係數提升為0.36倍（+0.06x）",
+          "effects": [
+            {
+              "stat": "multAdd",
+              "val": 0.06,
+              "label": "倍率 +0.06x"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12173": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_12173_sl_0",
+          "src": "被動:得勝之謀",
+          "name": "敵軍死亡層數(士兵)",
+          "unit": "層",
+          "max": 5,
+          "desc": "[被動]敵軍死亡時使友軍士兵全屬性提升2%（最大10%）",
+          "effects": [
+            {
+              "stat": "buffPct",
+              "per": 2,
+              "label": "攻智 +2%/層"
+            }
+          ]
+        }
+      ]
+    },
+    "12185": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_12185_sl_0",
+          "src": "技能",
+          "name": "攻擊前移動格數",
+          "unit": "格",
+          "max": 3,
+          "desc": "攻擊前每移動1格，傷害提升15%（最多提升45%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 15,
+              "label": "一般增傷 +15%/格"
+            }
+          ]
+        }
+      ]
+    },
+    "12189": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_12189_sl_0",
+          "src": "技能",
+          "name": "目標移動力",
+          "unit": "點",
+          "max": 5,
+          "desc": "目標每1點移動力傷害提高5%（最高提高25%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 5,
+              "label": "一般增傷 +5%/點"
+            }
+          ]
+        }
+      ]
+    },
+    "12225": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12225_c_0",
+          "src": "被動:破矢",
+          "desc": "[被動]被遠程物理攻擊進入戰鬥時，攻擊提升15%",
+          "effects": [
+            {
+              "stat": "buffPctPhys",
+              "val": 15,
+              "label": "攻擊 +15%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12226": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12226_c_0",
+          "src": "技能",
+          "desc": "夢幻轉生超絕：單體技能傷害提升12%",
+          "effects": [
+            {
+              "stat": "dmgSkill",
+              "val": 12,
+              "label": "技能增傷 +12%"
+            }
+          ]
+        },
+        {
+          "id": "sk_12226_c_1",
+          "src": "技能",
+          "desc": "夢幻轉生超絕：反擊傷害提升12%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 12,
+              "label": "一般增傷 +12%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12232": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12232_c_0",
+          "src": "技能",
+          "desc": "防禦形態：反擊傷害提升20%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20,
+              "label": "一般增傷 +20%"
+            }
+          ]
+        }
+      ],
+      "sliders": [
+        {
+          "id": "sk_12232_sl_0",
+          "src": "技能",
+          "name": "機動變形層數",
+          "unit": "層",
+          "max": 3,
+          "desc": "永久獲得除生命外全屬性+5%（最高累積3層）",
+          "effects": [
+            {
+              "stat": "buffPct",
+              "per": 5,
+              "label": "攻智 +5%/層"
+            }
+          ]
+        },
+        {
+          "id": "sk_12232_sl_1",
+          "src": "技能",
+          "name": "強襲形態移動格數",
+          "unit": "格",
+          "max": 5,
+          "desc": "強襲形態：攻擊前每移動1格傷害提升3%（最大15%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 3,
+              "label": "一般增傷 +3%/格"
+            }
+          ]
+        }
+      ]
+    },
+    "12245": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_12245_sl_0",
+          "src": "技能",
+          "name": "攻擊前移動格數",
+          "unit": "格",
+          "max": 5,
+          "desc": "攻擊前每移動1格，傷害提升15%（最多提升75%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 15,
+              "label": "一般增傷 +15%/格"
+            }
+          ]
+        }
+      ]
+    },
+    "12254": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12254_water",
+          "src": "技能",
+          "desc": "在水中時傷害倍率提升為2倍（基礎1.5倍）",
+          "effects": [
+            {
+              "stat": "multAdd",
+              "val": 0.5,
+              "label": "倍率 +0.5x"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12258": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12258_c_0",
+          "src": "技能",
+          "desc": "怒雷：使敵軍防禦降低30%（持續2回合）",
+          "effects": [
+            {
+              "stat": "defDebuff",
+              "val": 30,
+              "label": "敵防禦 -30%"
+            }
+          ]
+        },
+        {
+          "id": "sk_12258_c_1",
+          "src": "技能",
+          "desc": "秘法傳送：傳送目標傷害提升10%（持續1回合）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 10,
+              "label": "一般增傷 +10%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12281": {
+      "passives": [],
+      "conditions": [],
+      "sliders": []
+    },
+    "12306": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [],
+      "passive_only": {
+        "passives": [],
+        "conditions": [],
+        "sliders": []
+      }
+    },
+    "12310": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12310_c_0",
+          "src": "技能",
+          "desc": "戰前使敵軍防禦、魔防降低30%",
+          "effects": [
+            {
+              "stat": "bothDefDebuff",
+              "val": 30,
+              "label": "敵雙防 -30%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12312": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_12312_sl_0",
+          "src": "技能",
+          "name": "進戰前移動格數",
+          "unit": "格",
+          "max": 4,
+          "desc": "進入戰鬥前每移動1格，傷害降低5%（最多降低20%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": -5,
+              "label": "一般增傷 -5%/格"
+            }
+          ]
+        }
+      ]
+    },
+    "12314": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12314_c_0",
+          "src": "技能",
+          "desc": "流星直擊超絕：進戰前敵遭受暴擊率、暴擊傷害提升12%",
+          "effects": [
+            {
+              "stat": "critRate",
+              "val": 12,
+              "label": "暴率 +12%"
+            },
+            {
+              "stat": "critDmg",
+              "val": 12,
+              "label": "暴傷 +12%"
+            }
+          ]
+        },
+        {
+          "id": "sk_12314_c_1",
+          "src": "技能",
+          "desc": "流星直擊超絕：擊殺敵軍後反擊傷害提升25%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 25,
+              "label": "一般增傷 +25%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12316": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_12316_sl_0",
+          "src": "技能",
+          "name": "施放遞增次數",
+          "unit": "次",
+          "max": 2,
+          "desc": "對敵軍造成傷害後，下次施放傷害倍率提升0.05（最多+0.1x）",
+          "effects": [
+            {
+              "stat": "multAdd",
+              "per": 0.05,
+              "label": "倍率 +0.05x/次"
+            }
+          ]
+        }
+      ]
+    },
+    "12339": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12339_c_0",
+          "src": "技能",
+          "desc": "晶腕主動：攻擊、智力提升20%（持續2回合）",
+          "effects": [
+            {
+              "stat": "buffPct",
+              "val": 20,
+              "label": "攻智 +20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12355": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_12355_sl_0",
+          "src": "技能",
+          "name": "前方命中敵軍數",
+          "unit": "名",
+          "max": 3,
+          "desc": "從近至遠每命中1名敵軍傷害降低20%（最多降低60%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": -20,
+              "label": "一般增傷 -20%/名"
+            }
+          ]
+        }
+      ]
+    },
+    "12358": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12358_c_0",
+          "src": "技能",
+          "desc": "目標為非玩家英雄（戰前）：防禦屬性降低25%",
+          "effects": [
+            {
+              "stat": "defDebuff",
+              "val": 25,
+              "label": "敵防禦 -25%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12400": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12400_c_0",
+          "src": "技能",
+          "desc": "主角光環超絕：進入戰鬥時造成傷害提升12%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 12,
+              "label": "一般增傷 +12%"
+            }
+          ]
+        },
+        {
+          "id": "sk_12400_c_1",
+          "src": "技能",
+          "desc": "3格內有友方洛維奈爾大帝：傷害額外提升5%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 5,
+              "label": "一般增傷 +5%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12424": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12424_c_0",
+          "src": "技能",
+          "desc": "全力攻擊：攻擊、智力提升20%（持續2回合）",
+          "effects": [
+            {
+              "stat": "buffPct",
+              "val": 20,
+              "label": "攻智 +20%"
+            }
+          ]
+        },
+        {
+          "id": "sk_12424_c_1",
+          "src": "技能",
+          "desc": "全力破壞：暴擊率提升20%（持續2回合）",
+          "effects": [
+            {
+              "stat": "critRate",
+              "val": 20,
+              "label": "暴率 +20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12434": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12434_c_0",
+          "src": "技能",
+          "desc": "戰前使敵軍防禦降低30%",
+          "effects": [
+            {
+              "stat": "defDebuff",
+              "val": 30,
+              "label": "敵防禦 -30%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12438": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12438_c_0",
+          "src": "技能",
+          "desc": "[龍威]累積4個：傷害提升15%且無視護衛",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 15,
+              "label": "一般增傷 +15%"
+            }
+          ]
+        }
+      ],
+      "sliders": [
+        {
+          "id": "sk_12438_sl_0",
+          "src": "技能",
+          "name": "龍威層數",
+          "unit": "層",
+          "max": 4,
+          "desc": "[龍威]每層英雄攻防、魔防提升7%（最多4層）",
+          "effects": [
+            {
+              "stat": "buffPctPhys",
+              "per": 7,
+              "label": "攻擊 +7%/層"
+            }
+          ]
+        }
+      ]
+    },
+    "12454": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12454_c_0",
+          "src": "技能",
+          "desc": "目標擁有[復仇鎖鏈]：受到漂逐鬥客攻擊時遭受傷害增加20%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20,
+              "label": "一般增傷 +20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12457": {
+      "passives": [
+        {
+          "src": "技能",
+          "stat": "critRate",
+          "val": 20,
+          "label": "技能常駐：暴率 +20%"
+        }
+      ],
+      "conditions": [
+        {
+          "id": "sk_12457_c_0",
+          "src": "技能",
+          "desc": "敵軍部隊生命低於100%：額外造成50%傷害",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 50,
+              "label": "一般增傷 +50%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12459": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12459_c_0",
+          "src": "技能",
+          "desc": "目標為[魔物]：戰前使其遭受傷害提升20%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20,
+              "label": "一般增傷 +20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12470": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_12470_sl_0",
+          "src": "技能",
+          "name": "友軍死亡數",
+          "unit": "名",
+          "max": 3,
+          "desc": "全場每有1名友軍死亡，傷害提升15%（最大提升45%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 15,
+              "label": "一般增傷 +15%/名"
+            }
+          ]
+        }
+      ]
+    },
+    "12472": {
+      "passives": [
+        {
+          "src": "被動:偏轉",
+          "stat": "buffPctMag",
+          "val": 5,
+          "label": "被動:偏轉常駐：智力 +5%"
+        }
+      ],
+      "conditions": [],
+      "sliders": []
+    },
+    "12570": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_12570_cd",
+          "src": "技能",
+          "name": "敵軍冷卻中技能",
+          "unit": "個",
+          "max": 3,
+          "desc": "敵軍每有1個技能處於冷卻，本次傷害提升10%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 10,
+              "label": "一般增傷 +10%/個"
+            }
+          ]
+        }
+      ]
+    },
+    "12574": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_12574_dist",
+          "src": "技能",
+          "name": "接近傷害中心",
+          "unit": "檔",
+          "max": 3,
+          "desc": "敵軍相距傷害中心2格時增傷10%，每少1格+10%（最高30%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 10,
+              "label": "一般增傷 +10%/檔"
+            }
+          ]
+        }
+      ]
+    },
+    "12580": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_12580_stats",
+          "src": "技能",
+          "name": "敵軍高於自身屬性",
+          "unit": "項",
+          "max": 5,
+          "desc": "進戰前敵軍除生命外每有1項屬性高於自身，本次傷害提升10%（最多5項）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 10,
+              "label": "一般增傷 +10%/項"
+            }
+          ]
+        }
+      ]
+    },
+    "12584": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12584_vs",
+          "src": "技能",
+          "desc": "對「魔物」「僧侶」額外造成20%傷害",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20,
+              "label": "一般增傷 +20%"
+            }
+          ]
+        },
+        {
+          "id": "sk_12584_def",
+          "src": "技能",
+          "desc": "目標已有本技能弱化（防禦降低20%）",
+          "effects": [
+            {
+              "stat": "defDebuff",
+              "val": 20,
+              "label": "敵防禦 -20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12606": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12606_mdef",
+          "src": "技能",
+          "desc": "敵軍處於[破厄光渦]指揮範圍內：魔防降低10%（特殊降防可疊）",
+          "effects": [
+            {
+              "stat": "specialMdefDebuff",
+              "val": 10,
+              "label": "特殊降魔防 -10%(可疊)"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12616": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_12616_debuff",
+          "src": "技能",
+          "name": "敵軍弱化效果",
+          "unit": "個",
+          "max": 3,
+          "desc": "敵軍每有1個弱化效果，本次戰鬥造成傷害提升10%（最高提升30%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 10,
+              "label": "一般增傷 +10%/個"
+            }
+          ]
+        }
+      ]
+    },
+    "12638": {
+      "passives": [
+        {
+          "src": "技能",
+          "stat": "critRate",
+          "val": 20,
+          "label": "技能常駐：暴率 +20%"
+        },
+        {
+          "src": "技能",
+          "stat": "critDmg",
+          "val": 20,
+          "label": "技能常駐：暴傷 +20%"
+        }
+      ],
+      "conditions": [],
+      "sliders": [],
+      "passive_only": {
+        "passives": [
+          {
+            "src": "被動:謀定",
+            "stat": "critRate",
+            "val": 20,
+            "label": "被動:謀定常駐：暴率 +20%"
+          },
+          {
+            "src": "被動:謀定",
+            "stat": "critDmg",
+            "val": 20,
+            "label": "被動:謀定常駐：暴傷 +20%"
+          }
+        ],
+        "conditions": [],
+        "sliders": []
+      }
+    },
+    "12654": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_12654_prep",
+          "src": "技能",
+          "name": "咒法準備",
+          "unit": "個",
+          "max": 3,
+          "desc": "自身每擁有1個“咒法準備”效果，本次傷害提升15%（最多3個）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 15,
+              "label": "一般增傷 +15%/個"
+            }
+          ]
+        }
+      ]
+    },
+    "12661": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12661_fb",
+          "src": "技能",
+          "desc": "光輝軍團超絕：戰鬥中造成傷害提升8%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 8,
+              "label": "一般增傷 +8%"
+            }
+          ]
+        },
+        {
+          "id": "sk_12661_buff5",
+          "src": "技能",
+          "desc": "具有5個及以上強化效果時額外提升4%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 4,
+              "label": "一般增傷 +4%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12672": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12672_fb",
+          "src": "技能",
+          "desc": "主角光環超絕：使用單體技能時傷害提升12%",
+          "effects": [
+            {
+              "stat": "dmgSkill",
+              "val": 12,
+              "label": "技能增傷 +12%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12679": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12679_vuln",
+          "src": "技能",
+          "desc": "目標已有本技能弱化（遭受傷害提升20%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20,
+              "label": "一般增傷 +20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12685": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_12685_lead",
+          "src": "技能",
+          "name": "先導",
+          "unit": "層",
+          "max": 3,
+          "desc": "自身每擁有1個[先導]，造成傷害提升10%（最多3層）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 10,
+              "label": "一般增傷 +10%/層"
+            }
+          ]
+        }
+      ]
+    },
+    "12699": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12699_ignore",
+          "src": "技能",
+          "desc": "[被動]與處於“水中”的敵軍交戰時無視敵軍20%防禦",
+          "effects": [
+            {
+              "stat": "defIgnorePhys",
+              "val": 20,
+              "label": "無視防禦 20%"
+            }
+          ]
+        },
+        {
+          "id": "sk_12699_aura",
+          "src": "技能",
+          "desc": "戰前[指揮]：周圍3格水中敵軍全屬性降低10%（特殊降防可疊）",
+          "effects": [
+            {
+              "stat": "specialBothDefDebuff",
+              "val": 10,
+              "label": "特殊雙防 -10%(可疊)"
+            }
+          ]
+        },
+        {
+          "id": "sk_12699_pve_def",
+          "src": "技能",
+          "desc": "目標已有本技能弱化（非玩家英雄：防禦降低25%）",
+          "effects": [
+            {
+              "stat": "defDebuff",
+              "val": 25,
+              "label": "敵防禦 -25%"
+            }
+          ]
+        }
+      ],
+      "sliders": [],
+      "passive_only": {
+        "passives": [],
+        "conditions": [
+          {
+            "id": "psk_12699_ignore",
+            "src": "被動:碎浪破斬",
+            "desc": "與處於“水中”的敵軍交戰時無視敵軍20%防禦",
+            "effects": [
+              {
+                "stat": "defIgnorePhys",
+                "val": 20,
+                "label": "無視防禦 20%"
+              }
+            ]
+          },
+          {
+            "id": "psk_12699_pve_def",
+            "src": "被動:碎浪破斬",
+            "desc": "目標已有本技能弱化（非玩家英雄：防禦降低25%）",
+            "effects": [
+              {
+                "stat": "defDebuff",
+                "val": 25,
+                "label": "敵防禦 -25%"
+              }
+            ]
+          }
+        ],
+        "sliders": []
+      }
+    },
+    "12980": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_12980_elem",
+          "src": "技能",
+          "name": "[元素親和]友軍",
+          "unit": "名",
+          "max": 3,
+          "desc": "每有1個擁有[元素親和]的友軍，無視敵軍10%魔防（最大30%）",
+          "effects": [
+            {
+              "stat": "defIgnoreMag",
+              "per": 10,
+              "label": "無視魔防 10%/名"
+            }
+          ]
+        }
+      ]
+    },
+    "12982": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12982_atk",
+          "src": "技能",
+          "desc": "使用後自身攻防能力大幅提升（攻擊+20%，與超絕不疊加）",
+          "effects": [
+            {
+              "stat": "buffPctPhys",
+              "val": 20,
+              "label": "攻擊 +20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12993": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12993_na",
+          "src": "被動:聖光加護",
+          "desc": "[被動]普通攻擊造成1.5倍傷害（基礎1.0倍）",
+          "effects": [
+            {
+              "stat": "multAdd",
+              "val": 0.5,
+              "label": "普攻倍率 +0.5x"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12996": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12996_vuln",
+          "src": "技能",
+          "desc": "目標已有本技能弱化（遭受傷害提升20%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20,
+              "label": "一般增傷 +20%"
+            }
+          ]
+        },
+        {
+          "id": "sk_12996_def",
+          "src": "技能",
+          "desc": "目標已有本技能戰後弱化（[硬直]目標防禦降低30%）",
+          "effects": [
+            {
+              "stat": "defDebuff",
+              "val": 30,
+              "label": "敵防禦 -30%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "13005": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_13005_mult",
+          "src": "技能",
+          "desc": "擁有[飛天之舞]時技能倍率變為1.8倍（+0.3x）",
+          "effects": [
+            {
+              "stat": "multAdd",
+              "val": 0.3,
+              "label": "倍率 +0.3x"
+            }
+          ]
+        },
+        {
+          "id": "sk_13005_vuln",
+          "src": "技能",
+          "desc": "目標已有本技能戰後弱化（遭受傷害提升20%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20,
+              "label": "一般增傷 +20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "13007": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_13007_fb",
+          "src": "技能",
+          "desc": "傳說彼端超絕：造成傷害提升8%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 8,
+              "label": "一般增傷 +8%"
+            }
+          ]
+        },
+        {
+          "id": "sk_13007_noncounter",
+          "src": "技能",
+          "desc": "與不發生剋制關係的部隊交戰時額外提升8%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 8,
+              "label": "一般增傷 +8%"
+            }
+          ]
+        }
+      ],
+      "sliders": [],
+      "passive_only": {
+        "passives": [],
+        "conditions": [
+          {
+            "id": "psk_13007_fb",
+            "src": "被動:榮耀的護衛",
+            "desc": "傳說彼端超絕：造成傷害提升8%",
+            "effects": [
+              {
+                "stat": "dmgGen",
+                "val": 8,
+                "label": "一般增傷 +8%"
+              }
+            ]
+          },
+          {
+            "id": "psk_13007_noncounter",
+            "src": "被動:榮耀的護衛",
+            "desc": "與不發生剋制關係的部隊交戰時額外提升8%",
+            "effects": [
+              {
+                "stat": "dmgGen",
+                "val": 8,
+                "label": "一般增傷 +8%"
+              }
+            ]
+          }
+        ],
+        "sliders": []
+      }
+    },
+    "13012": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_13012_fb",
+          "src": "技能",
+          "desc": "黑暗輪迴超絕：主動攻擊進戰時造成傷害提升8%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 8,
+              "label": "一般增傷 +8%"
+            }
+          ]
+        }
+      ],
+      "sliders": [
+        {
+          "id": "sk_13012_dead",
+          "src": "技能",
+          "name": "死亡部隊數",
+          "unit": "名",
+          "max": 4,
+          "desc": "每有1個部隊死亡額外提升2%（最高+8%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 2,
+              "label": "一般增傷 +2%/名"
+            }
+          ]
+        }
+      ]
+    },
+    "13020": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_13020_crit",
+          "src": "技能",
+          "desc": "使用後獲得暴擊率+20%、暴擊傷害+20%",
+          "effects": [
+            {
+              "stat": "critRate",
+              "val": 20,
+              "label": "暴率 +20%"
+            },
+            {
+              "stat": "critDmg",
+              "val": 20,
+              "label": "暴傷 +20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "13028": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_13028_move",
+          "src": "技能",
+          "name": "移動格數",
+          "unit": "格",
+          "max": 3,
+          "desc": "攻擊前每移動1格，造成傷害提升10%（最高30%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 10,
+              "label": "一般增傷 +10%/格"
+            }
+          ]
+        }
+      ]
+    },
+    "13045": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_13045_domain",
+          "src": "技能",
+          "name": "炎龍王的領域",
+          "unit": "層",
+          "max": 2,
+          "desc": "敵軍帶有[炎龍王的領域]弱化：遭受來自納茲的傷害提升15%/層（最多2層）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 15,
+              "label": "一般增傷 +15%/層"
+            }
+          ]
+        }
+      ]
+    },
+    "13061": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_13061_flag",
+          "src": "技能",
+          "name": "戰地旌旗降防(正義決戰2倍)",
+          "unit": "倍",
+          "max": 2,
+          "desc": "敵軍處於[戰地旌旗]指揮範圍內防禦降低10%（擁有[正義決戰]翻倍至20%，特殊降防可疊）",
+          "effects": [
+            {
+              "stat": "specialDefDebuff",
+              "per": 10,
+              "label": "特殊降防 -10%/倍(可疊)"
+            }
+          ]
+        }
+      ]
+    },
+    "13068": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_13068_butterfly",
+          "src": "技能",
+          "name": "敵周圍[蝶靈]/[蝶息]",
+          "unit": "個",
+          "max": 3,
+          "desc": "敵軍周圍1圈每有1個友方[蝶靈]/[蝶息]，攻智提升10%（最高30%）",
+          "effects": [
+            {
+              "stat": "buffPct",
+              "per": 10,
+              "label": "攻智 +10%/個"
+            }
+          ]
+        }
+      ]
+    },
+    "13069": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_13069_fb",
+          "src": "技能",
+          "desc": "光之起源超絕：主動攻擊時造成傷害提升8%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 8,
+              "label": "一般增傷 +8%"
+            }
+          ]
+        },
+        {
+          "id": "sk_13069_terrain",
+          "src": "技能",
+          "desc": "敵軍位於友方地形特效上時額外提升8%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 8,
+              "label": "一般增傷 +8%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "13097": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_13097_plus",
+          "src": "技能",
+          "desc": "[諧和一箭+]：倍率提升為1.2倍（+0.1x）",
+          "effects": [
+            {
+              "stat": "multAdd",
+              "val": 0.1,
+              "label": "倍率 +0.1x"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "13098": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_13098_plus",
+          "src": "技能",
+          "desc": "[騷亂一箭+]：倍率提升為1.2倍（+0.1x）",
+          "effects": [
+            {
+              "stat": "multAdd",
+              "val": 0.1,
+              "label": "倍率 +0.1x"
+            }
+          ]
+        },
+        {
+          "id": "sk_13098_aura",
+          "src": "技能",
+          "desc": "[騷亂的旋律]/[旋律·改]指揮：攻智提升15%",
+          "effects": [
+            {
+              "stat": "buffPct",
+              "val": 15,
+              "label": "攻智 +15%"
+            }
+          ]
+        },
+        {
+          "id": "sk_13098_crit",
+          "src": "技能",
+          "desc": "[騷亂的旋律·改]行動結束施加：暴擊率+10%、暴擊傷害+10%",
+          "effects": [
+            {
+              "stat": "critRate",
+              "val": 10,
+              "label": "暴率 +10%"
+            },
+            {
+              "stat": "critDmg",
+              "val": 10,
+              "label": "暴傷 +10%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "13099": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_13099_aura",
+          "src": "技能",
+          "desc": "擁有[騷亂的旋律·改]指揮：攻智提升15%",
+          "effects": [
+            {
+              "stat": "buffPct",
+              "val": 15,
+              "label": "攻智 +15%"
+            }
+          ]
+        },
+        {
+          "id": "sk_13099_vuln",
+          "src": "技能",
+          "desc": "目標已有本技能戰後弱化（遭受傷害提升20%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20,
+              "label": "一般增傷 +20%"
+            }
+          ]
+        }
+      ],
+      "sliders": [
+        {
+          "id": "sk_13099_melody",
+          "src": "技能",
+          "name": "[旋律]數",
+          "unit": "個",
+          "max": 2,
+          "desc": "自身每擁有1個[旋律]使技能倍率提升0.1倍",
+          "effects": [
+            {
+              "stat": "multAdd",
+              "per": 0.1,
+              "label": "倍率 +0.1x/個"
+            }
+          ]
+        },
+        {
+          "id": "sk_13099_melody_plus",
+          "src": "技能",
+          "name": "[旋律·改]數",
+          "unit": "個",
+          "max": 2,
+          "desc": "自身每擁有1個[旋律·改]使技能倍率提升0.3倍",
+          "effects": [
+            {
+              "stat": "multAdd",
+              "per": 0.3,
+              "label": "倍率 +0.3x/個"
+            }
+          ]
+        }
+      ]
+    },
+    "13104": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_13104_buff",
+          "src": "技能",
+          "desc": "使用後獲得攻擊、智力提升20%與暴擊率提升25%",
+          "effects": [
+            {
+              "stat": "buffPct",
+              "val": 20,
+              "label": "攻智 +20%"
+            },
+            {
+              "stat": "critRate",
+              "val": 25,
+              "label": "暴率 +25%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "13105": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_13105_pve",
+          "src": "技能",
+          "desc": "戰術等級≥3（非競技模式）：戰前使敵軍遭受傷害提升20%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20,
+              "label": "一般增傷 +20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "13114": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_13114_fb",
+          "src": "技能",
+          "desc": "主角光環超絕：主動進戰時造成傷害提升12%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 12,
+              "label": "一般增傷 +12%"
+            }
+          ]
+        },
+        {
+          "id": "sk_13114_debuff",
+          "src": "技能",
+          "desc": "敵軍有弱化效果時傷害額外提升5%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 5,
+              "label": "一般增傷 +5%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "13124": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_13124_fb",
+          "src": "技能",
+          "desc": "流星直擊超絕：主動進戰時傷害提升8%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 8,
+              "label": "一般增傷 +8%"
+            }
+          ]
+        },
+        {
+          "id": "sk_13124_iso",
+          "src": "技能",
+          "desc": "目標周圍1格沒有其他敵軍時額外提升8%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 8,
+              "label": "一般增傷 +8%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "13125": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_13125_fb",
+          "src": "技能",
+          "desc": "流星直擊超絕：主動攻擊進戰時傷害提升15%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 15,
+              "label": "一般增傷 +15%"
+            }
+          ]
+        }
+      ],
+      "sliders": [
+        {
+          "id": "sk_13125_shadow",
+          "src": "技能",
+          "name": "周圍3格穆寧/幻身綽影",
+          "unit": "名",
+          "max": 2,
+          "desc": "周圍3格每有1個其他友方穆寧/幻身綽影，額外攻擊1次造成0.6倍傷害（最多2次+1.2x）",
+          "effects": [
+            {
+              "stat": "multAdd",
+              "per": 0.6,
+              "label": "倍率 +0.6x/名"
+            }
+          ]
+        }
+      ],
+      "passive_only": {
+        "passives": [],
+        "conditions": [
+          {
+            "id": "psk_13125_fb",
+            "src": "被動:影舞千瘡",
+            "desc": "流星直擊超絕：主動攻擊進戰時傷害提升15%",
+            "effects": [
+              {
+                "stat": "dmgGen",
+                "val": 15,
+                "label": "一般增傷 +15%"
+              }
+            ]
+          }
+        ],
+        "sliders": []
+      }
+    },
+    "13143": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_13143_vuln",
+          "src": "技能",
+          "desc": "戰前使敵軍遭受傷害提升20%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20,
+              "label": "一般增傷 +20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "13164": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_13164_mult",
+          "src": "技能",
+          "name": "未擊殺疊層",
+          "unit": "層",
+          "max": 2,
+          "desc": "此技能未擊殺敵軍時傷害倍率提升0.3，最多疊加2層（最高1.8倍）",
+          "effects": [
+            {
+              "stat": "multAdd",
+              "per": 0.3,
+              "label": "倍率 +0.3x/層"
+            }
+          ]
+        }
+      ]
+    },
+    "13165": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_13165_pve",
+          "src": "技能",
+          "desc": "擁有3層[渡魂]（非競技模式）：戰前使敵軍遭受傷害提升30%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 30,
+              "label": "一般增傷 +30%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "13172": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_13172_liberate",
+          "src": "技能",
+          "name": "魔劍[解放]",
+          "unit": "層",
+          "max": 6,
+          "desc": "[魔劍]獲得[解放]：主動攻擊傷害倍率提升0.1（最大6層+0.6x，僅魔劍生效）",
+          "effects": [
+            {
+              "stat": "multAdd",
+              "per": 0.1,
+              "label": "倍率 +0.1x/層"
+            }
+          ]
+        }
+      ]
+    },
+    "13188": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_13188_cdmg",
+          "src": "技能",
+          "desc": "戰前獲得暴擊傷害提升25%",
+          "effects": [
+            {
+              "stat": "critDmg",
+              "val": 25,
+              "label": "暴傷 +25%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
     }
   }
 }

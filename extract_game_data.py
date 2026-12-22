@@ -596,7 +596,14 @@ NEEDED_TABLES = {
     "ConfigDataGCSubGridPropTmpInfo",
     "ConfigDataGCSubGridBuffTmpInfo",
     "ConfigDataSoldierInfo",
+    "ConfigDataCharImageInfo",
 }
+
+
+def icon_stem(p):
+    if not p or not isinstance(p, str):
+        return ""
+    return Path(p).stem
 
 
 def as_list(v):
@@ -611,22 +618,31 @@ def strip_tags(s: str) -> str:
     return re.sub(r"<[^>]+>", "", s)
 
 
-def parse_skill_multiplier(desc: str, power: int, skill_type: int):
-    """Extract primary damage multiplier from skill description (e.g. 0.36倍, 1.5倍)."""
+def parse_skill_multiplier(desc: str, power: int, skill_type: int, type_text: str = ""):
+    """Extract primary damage multiplier from skill description (e.g. 0.36倍, 1.5倍).
+    Never matches heal / shield / fixed-damage / stat-conversion multipliers."""
     clean = strip_tags(desc)
     if clean:
-        # Prefer damage multiplier phrases like "造成0.36倍" / "造成1.5倍"
-        m = re.search(r"造成\s*([0-9]+(?:\.[0-9]+)?)\s*倍", clean)
-        if not m:
-            m = re.search(r"([0-9]+(?:\.[0-9]+)?)\s*倍(?:的)?(?:範圍|魔法|物理)?傷害", clean)
-        if not m:
-            m = re.search(r"([0-9]+(?:\.[0-9]+)?)\s*倍", clean)
-        if m:
-            try:
-                return float(m.group(1))
-            except ValueError:
-                pass
-    if power is not None and power > -100:
+        # Remove fixed-damage / heal / shield / stat-replacement clauses before matching
+        for cl in re.split(r"[。；;\n]+", clean):
+            cl = cl.strip()
+            if not cl:
+                continue
+            if any(k in cl for k in ("固定傷害", "恢復", "治療", "護盾", "代替")):
+                if not re.search(r"造成(?:一次)?\s*[0-9.]+\s*倍(?:的)?(?:範圍|戰鬥|物理|魔法|攻擊)?(?:物理|魔法|攻擊)?傷害", cl):
+                    continue
+            m = re.search(r"造成(?:一次)?\s*([0-9]+(?:\.[0-9]+)?)\s*倍(?:的)?(?:範圍|戰鬥|物理|魔法|攻擊)?(?:物理|魔法|攻擊)?傷害", cl)
+            if not m:
+                m = re.search(r"([0-9]+(?:\.[0-9]+)?)\s*倍(?:的)?(?:範圍|戰鬥|魔法|物理|攻擊)傷害", cl)
+            if not m:
+                m = re.search(r"最低為\s*([0-9]+(?:\.[0-9]+)?)\s*倍", cl)
+            if m:
+                try:
+                    return float(m.group(1))
+                except ValueError:
+                    pass
+    # Only fall back to Power for actual damage skills (物理傷害 / 魔法傷害)
+    if "傷害" in (type_text or "") and power is not None and power > -100:
         return round((100 + power) / 100.0, 2)
     return None
 
@@ -669,9 +685,9 @@ def parse_skill_segments(s: dict):
             # Skip non-combat-damage multipliers (healing, fixed damage, shields)
             if any(k in cl for k in ("固定傷害", "恢復", "治療", "護盾", "生命值")):
                 # Only skip if this clause doesn't ALSO contain a regular damage phrase
-                if not re.search(r"造成(?:一次)?\s*[0-9.]+\s*倍(?:的)?(?:戰鬥|範圍|物理|魔法)?傷害", cl):
+                if not re.search(r"造成(?:一次)?\s*[0-9.]+\s*倍(?:的)?(?:戰鬥|範圍|物理|魔法|攻擊)?(?:物理|魔法|攻擊)?傷害", cl):
                     continue
-            for m in re.finditer(r"造成(?:一次)?\s*([0-9]+(?:\.[0-9]+)?)\s*倍(?:的)?(範圍|戰鬥|物理|魔法)?(?:物理|魔法)?傷害", cl):
+            for m in re.finditer(r"造成(?:一次)?\s*([0-9]+(?:\.[0-9]+)?)\s*倍(?:的)?(範圍|戰鬥|物理|魔法|攻擊)?(?:物理|魔法|攻擊)?傷害", cl):
                 try:
                     mult = float(m.group(1))
                 except ValueError:
@@ -697,7 +713,7 @@ def parse_skill_segments(s: dict):
                 })
 
     if not segments:
-        fallback = parse_skill_multiplier(desc, s.get("Power"), s.get("SkillType", 0))
+        fallback = parse_skill_multiplier(desc, s.get("Power"), s.get("SkillType", 0), s.get("TypeText") or "")
         if fallback:
             segments.append({
                 "label": "範圍傷害" if primary_aoe else "單體傷害",
@@ -847,24 +863,92 @@ def extract_game_data(game_dir: str):
                 "mag_pct": mag,
             })
 
-    # Restrain buffs on skills
+    # Restrain buffs on skills & talents (with ArmyInfo.ID -> ArmyTag mapping & recursive unpacking)
+    DRAGON_ARMY_IDS = {12, 23, 24, 25, 26, 27, 44}
+
+    def army_id_to_tag(aid):
+        if aid is None:
+            return None
+        if aid in DRAGON_ARMY_IDS:
+            return 28  # 龍
+        aobj = armies_by_id.get(aid)
+        if aobj and aobj.get("ArmyTag"):
+            return aobj["ArmyTag"]
+        return aid
+
     restrain_buffs = {}
     for bid, b in buffs_by_id.items():
         bt = b.get("BuffType")
         if bt == 21:  # Restrain
+            p1 = b.get("BuffTypeParam1")
+            if p1 is None:
+                # Soldier-only bonus (e.g. 念能爆破 / 反物質炮), not army restraint
+                continue
+            tag = army_id_to_tag(p1)
             p4 = as_list(b.get("BuffTypeParam4"))
+            excl = bool(b.get("BuffTypeParam3") == 1)
             restrain_buffs[bid] = {
                 "kind": "army",
-                "tag": b.get("BuffTypeParam1"),
-                "tag_name": army_tag_cn.get(b.get("BuffTypeParam1"), ""),
+                "tag": tag,
+                "tag_name": army_tag_cn.get(tag, ""),
+                "exclude": excl,
                 "atk_pct": (p4[0] / 100.0) if len(p4) > 0 else 0,
                 "mag_pct": (p4[2] / 100.0) if len(p4) > 2 else 0,
                 "dmg_pct": (p4[4] / 100.0) if len(p4) > 4 else 0,
             }
+        elif bt == 36:  # BuffType_RelationModify (counter effectiveness boost)
+            p4 = as_list(b.get("BuffTypeParam4"))
+            atk_p = (p4[0] / 100.0) if len(p4) > 0 else ((b.get("BuffTypeParam1") or 0) / 100.0)
+            mag_p = (p4[2] / 100.0) if len(p4) > 2 else atk_p
+            if atk_p or mag_p:
+                restrain_buffs[bid] = {
+                    "kind": "relation_mod",
+                    "atk_pct": atk_p,
+                    "mag_pct": mag_p,
+                }
         elif bt == 47:
             restrain_buffs[bid] = {"kind": "ignore"}
         elif bt == 253:
             restrain_buffs[bid] = {"kind": "reverse"}
+
+    def collect_restrain_from_buff_ids(bids, is_passive=False, depth=0, visited=None):
+        if visited is None:
+            visited = set()
+        if depth > 4:
+            return []
+        out = []
+        for bid in bids:
+            if not bid or bid in visited:
+                continue
+            visited.add(bid)
+            if bid in restrain_buffs:
+                entry = dict(restrain_buffs[bid])
+                entry["is_passive"] = is_passive
+                out.append(entry)
+            bobj = buffs_by_id.get(bid)
+            if not bobj:
+                continue
+            bt = bobj.get("BuffType")
+            # Recurse into BuffPack(40), HeroAura(34), DieAttachBuff(73), CombatAttachBuff(7)
+            if bt in (40, 34, 73, 7):
+                nested = []
+                for fk in ("BuffTypeParam2", "BuffTypeParam4", "BuffTypeParam5", "BuffTypeParam6"):
+                    for nv in as_list(bobj.get(fk)):
+                        if isinstance(nv, int) and nv in buffs_by_id:
+                            nested.append(nv)
+                if nested:
+                    out.extend(collect_restrain_from_buff_ids(nested, is_passive, depth + 1, visited))
+        return out
+
+    def dedup_restrain_list(r_list):
+        seen = set()
+        out = []
+        for r in r_list:
+            k = (r.get("kind"), r.get("tag"), r.get("exclude", False), r.get("atk_pct", 0), r.get("mag_pct", 0), r.get("dmg_pct", 0), r.get("is_passive", False))
+            if k not in seen:
+                seen.add(k)
+                out.append(r)
+        return out
 
     # Heart Fetter milestones (Lv4 / Lv7 battle triggers from UnlockSkills_ID)
     heart_by_hero = {}
@@ -1118,6 +1202,7 @@ def extract_game_data(game_dir: str):
             "rank": rank,  # 4=SSR, 3=SR
             "slot": etype,
             "slot_name": slot_cn.get(etype, equip_type_enum.get(etype, str(etype))),
+            "icon": icon_stem(r.get("Icon")),
             "stats": stats,
             "skill_name": max_sk.get("Name", "") if max_sk else "",
             "skill_desc": strip_tags(max_sk.get("Desc", "")) if max_sk else "",
@@ -1128,6 +1213,7 @@ def extract_game_data(game_dir: str):
         })
 
     # Build Heroes & Skills
+    char_img_by_id = idx("ConfigDataCharImageInfo")
     rank_map = {1: "N", 2: "R", 3: "SR", 4: "SSR", 5: "LLR"}
     active_skills_map = {}
 
@@ -1136,21 +1222,28 @@ def extract_game_data(game_dir: str):
         if not s:
             return None
         if sid not in active_skills_map:
-            # Find any restrain buffs
+            # Find any restrain buffs (recursing into BuffPack / Aura / AttachBuff)
             r_list = []
-            for bk in ("PassiveBuffs_ID", "SelfBuffs_ID", "TargetBuffs_ID"):
-                for bid in as_list(s.get(bk)):
-                    if bid in restrain_buffs:
-                        r_list.append(restrain_buffs[bid])
+            r_list.extend(collect_restrain_from_buff_ids(as_list(s.get("PassiveBuffs_ID")), is_passive=True))
+            r_list.extend(collect_restrain_from_buff_ids(as_list(s.get("SelfBuffs_ID")) + as_list(s.get("TargetBuffs_ID")), is_passive=False))
+            r_list = dedup_restrain_list(r_list)
             aoe = is_aoe_skill(s)
             mag = is_magic_skill(s)
             segments = parse_skill_segments(s)
-            mult = segments[0]["mult"] if segments else parse_skill_multiplier(s.get("Desc", ""), s.get("Power"), s.get("SkillType", 0))
+            # 13125 影舞千瘡 (穆寧 3C): 0.6x extra attack is conditional 0..2x via multAdd slider, not a fixed 2nd segment
+            if sid == 13125 and len(segments) >= 2:
+                segments = [segments[0]]
+            mult = segments[0]["mult"] if segments else parse_skill_multiplier(s.get("Desc", ""), s.get("Power"), s.get("SkillType", 0), s.get("TypeText") or "")
+            clean_desc = strip_tags(s.get("Desc", ""))
+            is_act = bool(s.get("IsActiveSkill"))
+            is_hyb = is_act and ("[被動]" in clean_desc or "[指揮]" in clean_desc)
             active_skills_map[sid] = {
                 "id": sid,
                 "name": s.get("Name", ""),
-                "desc": strip_tags(s.get("Desc", "")),
-                "is_active": bool(s.get("IsActiveSkill")),
+                "icon": icon_stem(s.get("Icon")),
+                "desc": clean_desc,
+                "is_active": is_act,
+                "is_hybrid": is_hyb,
                 "type_text": s.get("TypeText", ""),
                 "cd": s.get("CDText", ""),
                 "distance": s.get("DistanceText", ""),
@@ -1280,6 +1373,8 @@ def extract_game_data(game_dir: str):
         hero_skill_ids = []
         talent_desc = ""
         talent_name = ""
+        talent_icon = ""
+        talent_restrain = []
 
         for sid in as_list(h.get("Skills_ID")):
             if register_skill(sid) and sid not in hero_skill_ids:
@@ -1296,20 +1391,27 @@ def extract_game_data(game_dir: str):
                     hero_skill_ids.append(sid)
 
         def build_job_entry(cid, is_sp=False):
-            nonlocal talent_name, talent_desc
+            nonlocal talent_name, talent_desc, talent_icon, talent_restrain
             jc = jobconn_by_id.get(cid)
             if not jc:
                 return None
             j = jobs_by_id.get(jc.get("Job_ID"), {})
             jrank = j.get("Rank", 0)
             tids = as_list(jc.get("TalentSkill_IDs"))
-            j_tname, j_tdesc = "", ""
+            j_tname, j_tdesc, j_ticon, j_trestrain = "", "", "", []
             if tids:
                 ts = skills_by_id.get(tids[-1], {})
                 j_tname = ts.get("Name", "")
                 j_tdesc = strip_tags(ts.get("Desc", ""))
+                j_ticon = icon_stem(ts.get("Icon"))
+                j_trestrain = dedup_restrain_list(
+                    collect_restrain_from_buff_ids(
+                        as_list(ts.get("PassiveBuffs_ID")) + as_list(ts.get("SelfBuffs_ID")),
+                        is_passive=True,
+                    )
+                )
                 if not is_sp and not talent_desc:
-                    talent_name, talent_desc = j_tname, j_tdesc
+                    talent_name, talent_desc, talent_icon, talent_restrain = j_tname, j_tdesc, j_ticon, j_trestrain
 
             jlv_ids = as_list(jc.get("JobLevels_ID"))
             for jlid in jlv_ids:
@@ -1354,6 +1456,8 @@ def extract_game_data(game_dir: str):
                 "max_white_6star": max_white_6star,
                 "talent_name": j_tname if is_sp else "",
                 "talent_desc": j_tdesc if is_sp else "",
+                "talent_icon": j_ticon if is_sp else "",
+                "talent_restrain": j_trestrain if is_sp else [],
             }
 
         for cid in conn_ids:
@@ -1401,10 +1505,13 @@ def extract_game_data(game_dir: str):
             if (sid + 5000) in soldiers_by_id_map:
                 usable_soldiers.add(sid + 5000)
 
+        cimg = char_img_by_id.get(h.get("CharImage_ID"), {})
+        hero_icon = icon_stem(cimg.get("RoundHeadImage") or cimg.get("SmallHeadImage") or cimg.get("CardHeadImage"))
         heroes.append({
             "id": hid,
             "name": name,
             "rank": rank_map.get(h.get("Rank", 0), "SSR"),
+            "icon": hero_icon,
             "has_sp": bool(sp_conn_id),
             "default_job_conn_id": default_conn_id,
             "star_mul": star_mul,
@@ -1414,6 +1521,8 @@ def extract_game_data(game_dir: str):
             "sp_mastery_extra": sp_mastery_extra if sp_conn_id else None,
             "talent_name": talent_name,
             "talent_desc": strip_tags(talent_desc),
+            "talent_icon": talent_icon,
+            "talent_restrain": talent_restrain,
             "jobs": hero_jobs,
             "skills": hero_skill_ids,
             "awaken_skill": aw_sid,
@@ -1435,6 +1544,7 @@ def extract_game_data(game_dir: str):
         resonances.append({
             "id": rid,
             "name": name,
+            "icon": icon_stem(r.get("SmallIcon") or r.get("ActiveIcon")),
             "desc2": strip_tags(s2.get("Desc", "")),
             "desc4": strip_tags(s4.get("Desc", "")),
             "props2": extract_buff_props(s2),
@@ -1485,6 +1595,13 @@ def extract_game_data(game_dir: str):
             "skill_desc": strip_tags(sk.get("Desc", "")),
         })
 
+    army_icons = {}
+    for a in T.get("ConfigDataArmyInfo", []):
+        atag = a.get("ArmyTag")
+        aicon = icon_stem(a.get("Icon_NoBack") or a.get("Icon"))
+        if atag and aicon and str(atag) not in army_icons:
+            army_icons[str(atag)] = aicon
+
     payload = {
         "meta": {
             "source": "LangrisserPc",
@@ -1502,6 +1619,7 @@ def extract_game_data(game_dir: str):
         "dawn_shared": dawn_shared,
         "restraint": restraint,
         "army_tags": army_tag_cn,
+        "army_icons": army_icons,
     }
     try:
         import build_mechanics as bm
