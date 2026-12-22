@@ -1507,7 +1507,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     { id: "fb", name: "超絕攻智", stat: "buffPct", val: 20, defaultOn: true, tone: "tone-amber", ico: "sword", gameIcon: "Buff_AtkUp", label: "超絕攻智 +20%" },
     { id: "cmd", name: "攻擊指揮", stat: "buffPct", val: 10, defaultOn: false, tone: "tone-amber", ico: "horn", gameIcon: "Passive_AuraAtkUp", label: "攻擊指揮 +10%" },
     { id: "spLanford", name: "SP蘭芳特光環", effects: [{ stat: "buffPct", val: 20 }, { stat: "dexPct", val: 20 }, { stat: "critDmg", val: 10 }], defaultOn: false, tone: "tone-amber", ico: "horn", gameIcon: "Gift_Ranford_SP_1", label: "SP蘭芳特 全屬+20%/暴傷+10%" },
-    { id: "fbDmg", name: "超絕特效增傷", stat: "dmgGen", val: 15, defaultOn: false, tone: "tone-blue", ico: "sparkle", gameIcon: "SuperBuff_Light1", label: "超絕特效增傷 +15%" },
+    { id: "fbDmg", name: "超絕特效", stat: "dmgGen", val: 15, defaultOn: false, tone: "tone-blue", ico: "sparkle", gameIcon: "SuperBuff_Light1", label: "超絕特效增傷 +15%" },
     { id: "miracle", name: "神跡", stat: "dmgGen", val: 15, defaultOn: false, tone: "tone-green", ico: "star", gameIcon: "Skill_PalCrash", label: "神跡 +15%" },
     { id: "atkBless", name: "進擊加護", stat: "dmgGen", val: 30, defaultOn: false, tone: "tone-red", ico: "flame", gameIcon: "Skill_ValBuff", label: "進擊加護 +30%" },
   ];
@@ -2188,10 +2188,11 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     for (const c of mech.conditions) {
       if (b.activeTriggers && b.activeTriggers[c.id]) {
         const cAllDex = isAllStatOrDex(c.desc);
+        const cSrcLabel = c.fbGroup ? "超絕特效" : shortSrc(c.src || "條件");
         for (const e of c.effects || []) {
-          applyTypedStatEffect(bonus, e.stat, e.val, b.dmgType, shortSrc(c.src || "條件"));
+          applyTypedStatEffect(bonus, e.stat, e.val, b.dmgType, cSrcLabel);
           if (e.stat === "buffPct" && (cAllDex || isAllStatOrDex(e.label))) {
-            applyTypedStatEffect(bonus, "dexPct", e.val, b.dmgType, shortSrc(c.src || "條件"));
+            applyTypedStatEffect(bonus, "dexPct", e.val, b.dmgType, cSrcLabel);
           }
         }
       }
@@ -2200,13 +2201,14 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       const val = Number((b.sliderVals && b.sliderVals[sl.name]) ?? 0);
       if (val > 0) {
         const slAllDex = isAllStatOrDex(`${sl.name || ""} ${(sl.descs || []).join(" ")}`);
+        const slSrcLabel = sl.fbGroup ? "超絕特效" : sl.name;
         for (const e of sl.effects || []) {
           if (e.requiresCond && !(b.activeTriggers && b.activeTriggers[e.requiresCond])) continue;
           const effSteps = e.maxSteps ? Math.min(val, e.maxSteps) : val;
           const delta = e.per * effSteps;
-          applyTypedStatEffect(bonus, e.stat, delta, b.dmgType, sl.name);
+          applyTypedStatEffect(bonus, e.stat, delta, b.dmgType, slSrcLabel);
           if (e.stat === "buffPct" && (slAllDex || isAllStatOrDex(e.label))) {
-            applyTypedStatEffect(bonus, "dexPct", delta, b.dmgType, sl.name);
+            applyTypedStatEffect(bonus, "dexPct", delta, b.dmgType, slSrcLabel);
           }
         }
       }
