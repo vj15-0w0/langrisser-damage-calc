@@ -596,6 +596,7 @@ NEEDED_TABLES = {
     "ConfigDataGCSubGridPropTmpInfo",
     "ConfigDataGCSubGridBuffTmpInfo",
     "ConfigDataSoldierInfo",
+    "ConfigDataSPSoldierInfo",
     "ConfigDataCharImageInfo",
 }
 
@@ -772,6 +773,13 @@ def extract_game_data(game_dir: str):
 
     print(f"[1/4] Parsing protobuf descriptors from {meta_path} ...")
     schema, enums = build_descriptor_schema(meta_path.read_bytes())
+    # Inject hotfix SP Equipment protobuf fields added after PC client metadata build
+    if "ConfigDataEquipmentInfo" in schema:
+        eq_fmap = schema["ConfigDataEquipmentInfo"]
+        eq_fmap.setdefault(39, {"name": "IsSPEquip", "type": 8, "label": 1, "type_name": ""})
+        eq_fmap.setdefault(40, {"name": "SPSkillId", "type": 5, "label": 1, "type_name": ""})
+        eq_fmap.setdefault(42, {"name": "SPExtSkillIds", "type": 5, "label": 3, "type_name": ""})
+        eq_fmap.setdefault(45, {"name": "SPIcon", "type": 9, "label": 1, "type_name": ""})
     print(f"      Found {len(schema)} message types, {len(enums)} enums.")
 
     print("[2/4] Reading UnityFS configdata bundles ...")
@@ -1213,6 +1221,35 @@ def extract_game_data(game_dir: str):
             "job_ids": as_list(r.get("JobIds")),
         })
 
+        # Emit SP Equipment variant when hotfix SP fields (39/40/42/45) are present
+        sp_sk_id = r.get("SPSkillId")
+        if r.get("IsSPEquip") or sp_sk_id:
+            sp_sk = skills_by_id.get(sp_sk_id) if sp_sk_id else max_sk
+            sp_props = extract_buff_props(sp_sk) if sp_sk else list(sk_props)
+            desc_parts = [strip_tags(sp_sk.get("Desc", ""))] if sp_sk else []
+            for ext_sid in as_list(r.get("SPExtSkillIds")):
+                ext_sk = skills_by_id.get(ext_sid)
+                if ext_sk and ext_sk.get("Desc"):
+                    desc_parts.append(f"[{ext_sk.get('Name') or '擴展詞條'}] {strip_tags(ext_sk.get('Desc', ''))}")
+            sp_eid = 10000 + eid
+            for hid in hero_ids:
+                equip_by_hero.setdefault(hid, []).append(sp_eid)
+            equips.append({
+                "id": sp_eid,
+                "name": f"[SP] {name}",
+                "rank": rank,
+                "slot": etype,
+                "slot_name": slot_cn.get(etype, equip_type_enum.get(etype, str(etype))),
+                "icon": icon_stem(r.get("SPIcon") or r.get("Icon")),
+                "stats": stats,
+                "skill_name": sp_sk.get("Name", "") if sp_sk else "",
+                "skill_desc": "\n".join(p for p in desc_parts if p),
+                "skill_props": sp_props,
+                "hero_ids": hero_ids,
+                "army_ids": as_list(r.get("ArmyIds")),
+                "job_ids": as_list(r.get("JobIds")),
+            })
+
     # Build Heroes & Skills
     char_img_by_id = idx("ConfigDataCharImageInfo")
     rank_map = {1: "N", 2: "R", 3: "SR", 4: "SSR", 5: "LLR"}
@@ -1257,6 +1294,15 @@ def extract_game_data(game_dir: str):
                 "restrain": r_list,
             }
         return sid
+
+    # Index SP Soldiers' 2nd-stage expanded usable heroes
+    sp_soldier_expand_by_hero = {}
+    for sps in T.get("ConfigDataSPSoldierInfo", []):
+        sp_sid = sps.get("ID")
+        if not sp_sid or not sps.get("Useable"):
+            continue
+        for ehid in as_list(sps.get("SecondStageExpandHeroList")):
+            sp_soldier_expand_by_hero.setdefault(ehid, set()).add(sp_sid)
 
     # Index SP Heroes & 5 Fetter Tracks (5 per hero in same order as HeartFetterInfo)
     sp_by_hero = idx("ConfigDataSPHeroInfo")
@@ -1505,6 +1551,9 @@ def extract_game_data(game_dir: str):
             usable_soldiers.add(sid)
             if (sid + 5000) in soldiers_by_id_map:
                 usable_soldiers.add(sid + 5000)
+        for sp_sid in sp_soldier_expand_by_hero.get(hid, ()):
+            if sp_sid in soldiers_by_id_map:
+                usable_soldiers.add(sp_sid)
 
         cimg = char_img_by_id.get(h.get("CharImage_ID"), {})
         hero_icon = icon_stem(cimg.get("RoundHeadImage") or cimg.get("SmallHeadImage") or cimg.get("CardHeadImage"))

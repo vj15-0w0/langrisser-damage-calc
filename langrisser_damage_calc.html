@@ -2211,8 +2211,8 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
 
   function getBonusFromChecklists(b) {
     const bonus = {
-      buffPct: 0, dexPct: 0, dmgGen: 0, dmgSkill: 0, dmgSkillAoe: 0, critDmg: 0, critRate: 0, defIgnore: 0, defDebuff: 0, specialDefDebuff: 0, multAdd: 0, critOverflowCap: 0,
-      sources: { buffPct: [], dexPct: [], dmgGen: [], dmgSkill: [], dmgSkillAoe: [], critDmg: [], critRate: [], defIgnore: [], defDebuff: [], specialDefDebuff: [], multAdd: [] },
+      buffPct: 0, dexPct: 0, dmgGen: 0, dmgSkill: 0, dmgSkillAoe: 0, critDmg: 0, critRate: 0, defIgnore: 0, defDebuff: 0, specialDefDebuff: 0, enemyRestrainDef: 0, multAdd: 0, critOverflowCap: 0,
+      sources: { buffPct: [], dexPct: [], dmgGen: [], dmgSkill: [], dmgSkillAoe: [], critDmg: [], critRate: [], defIgnore: [], defDebuff: [], specialDefDebuff: [], enemyRestrainDef: [], multAdd: [] },
     };
     const isAllStatOrDex = (txt) => /全屬性|除生命外|技巧/.test(String(txt || "")) && !/士兵全屬性/.test(String(txt || ""));
     const mech = getMechanicsForBuild(b);
@@ -2397,8 +2397,9 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const finalStat = getFinalStat(b, bn);
     const effAtk = getEffectiveAtk(b, bn);
     const defAfterTerrain = Number(defObj.def || 0) * getDefenderMultiplier(defObj, bn.defDebuff, bn.specialDefDebuff);
+    const enemyRestrMult = Math.max(0, 1 - 0.01 * (bn.enemyRestrainDef || 0));
     const defIgnPct = getTotalDefIgnore(b, bn);
-    const effDef = defAfterTerrain * (1 - 0.01 * defIgnPct);
+    const effDef = defAfterTerrain * enemyRestrMult * (1 - 0.01 * defIgnPct);
 
     const hitC1 = getHitCoeff(b.hits, b.isAoe);
     const vulnAdd = defObj.vuln15 ? 15 : 0;
@@ -2432,8 +2433,8 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const cB = rB.K * getCritFactor(bB, mode, rB.bn);
     const TA = getDefenderMultiplier(defObj, rA.bn.defDebuff, rA.bn.specialDefDebuff);
     const TB = getDefenderMultiplier(defObj, rB.bn.defDebuff, rB.bn.specialDefDebuff);
-    const fA = 1 - 0.01 * rA.defIgnPct;
-    const fB = 1 - 0.01 * rB.defIgnPct;
+    const fA = Math.max(0, 1 - 0.01 * (rA.bn.enemyRestrainDef || 0)) * (1 - 0.01 * rA.defIgnPct);
+    const fB = Math.max(0, 1 - 0.01 * (rB.bn.enemyRestrainDef || 0)) * (1 - 0.01 * rB.defIgnPct);
     if (Math.abs(TA) < 1e-9 && Math.abs(TB) < 1e-9) return { ok: false, reason: "敵方防禦強化/地形總倍率為 0，無法反推原始防禦。" };
     const denom = TA * fA * cA - TB * fB * cB;
     if (Math.abs(denom) < 1e-9) {
@@ -2945,9 +2946,11 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const critManual = b.heroId ? (Number(b.critRate || 0) - dexBase) : (Number(b.critRate || 0));
     const crSrc = joinSrc(srcs.critRate, critManual, dexBase > 0 ? [`技巧+${dexBase}%`] : []);
 
+    const erDef = bn.enemyRestrainDef || 0;
+    const erSrc = joinSrc(srcs.enemyRestrainDef, 0);
     const detailHtml = `
       <div class="f-row"><span class="f-lbl">① 有效${statLabel}</span><span>進場白字 ${fmt(entryW)} × (1 + ${totalBoost}% [<span class="f-src">${escapeHtml(boostSrc)}</span>])${arenaAdd ? ` + 競技精通 ${arenaAdd}` : ""} = <b>${fmt(res.finalStat, 1)}</b>${cntTotal ? ` × (1 + 克制 ${cntTotal}%) = <b>${fmt(res.effAtk, 1)}</b>` : ""}</span></div>
-      <div class="f-row"><span class="f-lbl">② 有效敵${defLabel}</span><span>基礎 ${fmt(defBase)} × (1 + 防Buff ${defBuff}% − 破防 ${defDebuffTotal}%${defDebuffTotal ? ` [<span class="f-neg">${escapeHtml(debuffSrc)}</span>]` : ""}) × 地形(1+${terr}%) × (1 − 無視防 ${res.defIgnPct}%${res.defIgnPct ? ` [<span class="f-src">${escapeHtml(ignSrc)}</span>]` : ""}) = <b>${fmt(res.effDef, 1)}</b> → 攻防差 <b>${fmt(diff, 1)}</b></span></div>
+      <div class="f-row"><span class="f-lbl">② 有效敵${defLabel}</span><span>基礎 ${fmt(defBase)} × (1 + 防Buff ${defBuff}% − 破防 ${defDebuffTotal}%${defDebuffTotal ? ` [<span class="f-neg">${escapeHtml(debuffSrc)}</span>]` : ""}) × 地形(1+${terr}%)${erDef ? ` × 逆克制(1−${erDef}% [<span class="f-neg">${escapeHtml(erSrc)}</span>])` : ""} × (1 − 無視防 ${res.defIgnPct}%${res.defIgnPct ? ` [<span class="f-src">${escapeHtml(ignSrc)}</span>]` : ""}) = <b>${fmt(res.effDef, 1)}</b> → 攻防差 <b>${fmt(diff, 1)}</b></span></div>
       <div class="f-row"><span class="f-lbl">③ 一般增減傷</span><span>1 + (<span class="f-src">${escapeHtml(genSrc)}</span>${Number(defObj.drGen) ? ` − <span class="f-neg">敵一般減傷 ${defObj.drGen}%</span>` : ""}) = <b>×${mGen.toFixed(2)}</b></span></div>
       <div class="f-row"><span class="f-lbl">④ 技能增傷區</span><span>1 + (<span class="f-src">${escapeHtml(skSrc)}</span>) = <b>×${mSk1.toFixed(2)}</b>${!b.isAoe && bn.dmgSkillAoe ? `（AOE限定 +${bn.dmgSkillAoe}% 單體不套用）` : ""}${Number(defObj.drMul) ? `　｜　獨立減傷：1 − <span class="f-neg">${defObj.drMul}%</span> = <b>×${mMulDr.toFixed(2)}</b>` : ""}</span></div>
       <div class="f-row"><span class="f-lbl">⑤ 段數與倍率</span><span>${b.isAoe ? `AOE ${b.hits}段 (×${hitC1})` : `單體 ${b.hits}段 (÷2 = ×${hitC1})`} × 倍率 <b>${mult1}x</b>${b.subEnabled ? ` ＋ 副段 ${b.subIsAoe ? `AOE ${b.subHits}段` : `單體 ${b.subHits}段`} × <b>${b.subMult}x</b>` : ""}</span></div>
