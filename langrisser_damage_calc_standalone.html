@@ -1106,9 +1106,6 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       <button type="button" data-detail="simple" class="active">🌱 精簡</button>
       <button type="button" data-detail="pro">⚙️ 進階</button>
     </div>
-    <span id="dataBadge" class="badge">載入資料中…</span>
-    <button class="primary sm" id="btnAddBuild">+ 新增方案</button>
-    <button class="ghost sm" id="btnLoadSample" title="載入 妮 雙配裝範例">範例</button>
     <button class="ghost sm" id="btnResetBlank" title="清空為空白的 α / β">重設空白</button>
     <button class="ghost sm" id="btnImportJson" title="匯入 langrisser_calc_data.json 更新資料">匯入 JSON</button>
     <input type="file" id="fileJson" accept=".json" style="display:none">
@@ -1754,12 +1751,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     RES_MAP = new Map();
     COV_MAP = new Map();
     RESTRAINT_MAP = new Map();
-    const badge = document.getElementById("dataBadge");
-    if (!data) {
-      badge.textContent = "未載入拆包資料（純手動模式）";
-      badge.className = "badge warn";
-      return;
-    }
+    if (!data) return;
     for (const h of data.heroes || []) HERO_MAP.set(h.id, h);
     for (const e of data.equips || []) EQUIP_MAP.set(e.id, e);
     for (const [k, s] of Object.entries(data.skills || {})) SKILL_MAP.set(Number(k), s);
@@ -1769,8 +1761,6 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     for (const rel of data.restraint || []) {
       RESTRAINT_MAP.set(`${rel.atk_tag}_${rel.def_tag}`, rel.atk_pct);
     }
-    badge.textContent = `已載入：${HERO_MAP.size} 英雄 / ${EQUIP_MAP.size} 裝備 / ${SOLDIER_MAP.size} 士兵`;
-    badge.className = "badge ok";
 
     const defArmy = document.getElementById("defArmy");
     const curVal = defArmy.value;
@@ -5036,8 +5026,6 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     navigator.clipboard.writeText(rows).then(() => alert("已複製對照表 CSV 到剪貼簿！"));
   });
 
-  document.getElementById("btnAddBuild").addEventListener("click", addNewBuild);
-  document.getElementById("btnLoadSample").addEventListener("click", () => loadSampleBuilds());
   document.getElementById("btnResetBlank").addEventListener("click", () => {
     localStorage.removeItem(STORAGE_KEY);
     loadBlankBuilds();
