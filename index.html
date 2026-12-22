@@ -1506,7 +1506,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
   const COMMON_BUFFS = [
     { id: "fb", name: "超絕攻智", stat: "buffPct", val: 20, defaultOn: true, tone: "tone-amber", ico: "sword", gameIcon: "Buff_AtkUp", label: "超絕攻智 +20%" },
     { id: "cmd", name: "攻擊指揮", stat: "buffPct", val: 10, defaultOn: false, tone: "tone-amber", ico: "horn", gameIcon: "Passive_AuraAtkUp", label: "攻擊指揮 +10%" },
-    { id: "spLanford", name: "SP蘭芳特光環", effects: [{ stat: "buffPct", val: 20 }, { stat: "critDmg", val: 10 }], defaultOn: false, tone: "tone-amber", ico: "horn", gameIcon: "Gift_Ranford_SP_1", label: "SP蘭芳特 攻智+20%/暴傷+10%" },
+    { id: "spLanford", name: "SP蘭芳特光環", effects: [{ stat: "buffPct", val: 20 }, { stat: "dexPct", val: 20 }, { stat: "critDmg", val: 10 }], defaultOn: false, tone: "tone-amber", ico: "horn", gameIcon: "Gift_Ranford_SP_1", label: "SP蘭芳特 全屬+20%/暴傷+10%" },
     { id: "fbDmg", name: "超絕特效增傷", stat: "dmgGen", val: 15, defaultOn: false, tone: "tone-blue", ico: "sparkle", gameIcon: "SuperBuff_Light1", label: "超絕特效增傷 +15%" },
     { id: "miracle", name: "神跡", stat: "dmgGen", val: 15, defaultOn: false, tone: "tone-green", ico: "star", gameIcon: "Skill_PalCrash", label: "神跡 +15%" },
     { id: "atkBless", name: "進擊加護", stat: "dmgGen", val: 30, defaultOn: false, tone: "tone-red", ico: "flame", gameIcon: "Skill_ValBuff", label: "進擊加護 +30%" },
@@ -1922,11 +1922,11 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     if (stat in bonus) add(stat);
   }
 
-  function computeDexBaseCrit(b) {
-    if (!GAME) return 0;
+  function computeEntryDex(b) {
+    if (!GAME) return { entryDex: 0, dexMul: 0 };
     const hero = HERO_MAP.get(Number(b.heroId));
     const curJob = hero ? (hero.jobs.find(j => j.conn_id === Number(b.jobConnId)) || hero.jobs[0]) : null;
-    if (!hero || !curJob) return 0;
+    if (!hero || !curJob) return { entryDex: 0, dexMul: 0 };
     const dexWhite = computeHeroMaxWhite(hero, curJob, "DEX", b.star);
     let dexEq = 0, dexMul = 0;
     for (const eid of [b.eqWeapon, b.eqArmor, b.eqHelm, b.eqAcc]) {
@@ -1943,7 +1943,13 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const dexMastery = b.useProfile ? Math.min(50, Math.max(0, Number(state.profile.masteryDex ?? 50))) : 0;
     const covForDex = b.useProfile ? COV_MAP.get(Number(state.profile.covId)) : null;
     const dexCov = (covForDex && covForDex.flat) ? (covForDex.flat["技巧"] || 0) : 0;
-    const totalDex = Math.round((dexWhite + dexEq + dexCast + dexMastery + dexCov) * (1 + dexMul / 100));
+    return { entryDex: dexWhite + dexEq + dexCast + dexMastery + dexCov, dexMul };
+  }
+
+  function computeDexBaseCrit(b) {
+    const { entryDex, dexMul } = computeEntryDex(b);
+    if (entryDex <= 0) return 0;
+    const totalDex = Math.round(entryDex * (1 + dexMul / 100));
     return Math.round(totalDex) / 10;
   }
 
@@ -2107,6 +2113,26 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
             val: v,
             label: `晨曦·${cov.name}：${cb.name} +${v}% [${cb.cat_label}]`,
           });
+        } else if (cb.id === "dc_1_2") {
+          const per = Math.round((v / 5) * 100) / 100;
+          addSlider({
+            name: "晨曦·菲依雅距離",
+            unit: "格",
+            max: 5,
+            src: `晨曦:${cov.name}`,
+            desc: `主動進入戰鬥時，與目標每相距 1 格傷害提升 ${per}%（5格滿 +${v}%）`,
+            effects: [{ stat: cb.cat, per, label: `${cb.cat_label} +${per}%/格` }],
+          });
+        } else if (cb.id === "dc_5_3") {
+          const per = Math.round((v / 5) * 100) / 100;
+          addSlider({
+            name: "晨曦·奧丁移動",
+            unit: "格",
+            max: 5,
+            src: `晨曦:${cov.name}`,
+            desc: `進入戰鬥前每移動 1 格傷害提升 ${per}%（5格滿 +${v}%）`,
+            effects: [{ stat: cb.cat, per, label: `${cb.cat_label} +${per}%/格` }],
+          });
         } else {
           conditions.push({
             id: `dawn_${cb.id}`,
@@ -2123,9 +2149,10 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
 
   function getBonusFromChecklists(b) {
     const bonus = {
-      buffPct: 0, dmgGen: 0, dmgSkill: 0, dmgSkillAoe: 0, critDmg: 0, critRate: 0, defIgnore: 0, defDebuff: 0, specialDefDebuff: 0, multAdd: 0, critOverflowCap: 0,
-      sources: { buffPct: [], dmgGen: [], dmgSkill: [], dmgSkillAoe: [], critDmg: [], critRate: [], defIgnore: [], defDebuff: [], specialDefDebuff: [], multAdd: [] },
+      buffPct: 0, dexPct: 0, dmgGen: 0, dmgSkill: 0, dmgSkillAoe: 0, critDmg: 0, critRate: 0, defIgnore: 0, defDebuff: 0, specialDefDebuff: 0, multAdd: 0, critOverflowCap: 0,
+      sources: { buffPct: [], dexPct: [], dmgGen: [], dmgSkill: [], dmgSkillAoe: [], critDmg: [], critRate: [], defIgnore: [], defDebuff: [], specialDefDebuff: [], multAdd: [] },
     };
+    const isAllStatOrDex = (txt) => /全屬性|除生命外|技巧/.test(String(txt || "")) && !/士兵全屬性/.test(String(txt || ""));
     const mech = getMechanicsForBuild(b);
     const shortSrc = (s) => String(s || "").replace(/^(裝備|士兵|共鳴|晨曦):/, "");
 
@@ -2154,19 +2181,33 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     }
     for (const p of mech.passives) {
       applyTypedStatEffect(bonus, p.stat, p.val, b.dmgType, shortSrc(p.src || "常駐"));
+      if (p.stat === "buffPct" && isAllStatOrDex(`${p.label || ""} ${p.desc || ""}`)) {
+        applyTypedStatEffect(bonus, "dexPct", p.val, b.dmgType, shortSrc(p.src || "常駐"));
+      }
     }
     for (const c of mech.conditions) {
       if (b.activeTriggers && b.activeTriggers[c.id]) {
-        for (const e of c.effects || []) applyTypedStatEffect(bonus, e.stat, e.val, b.dmgType, shortSrc(c.src || "條件"));
+        const cAllDex = isAllStatOrDex(c.desc);
+        for (const e of c.effects || []) {
+          applyTypedStatEffect(bonus, e.stat, e.val, b.dmgType, shortSrc(c.src || "條件"));
+          if (e.stat === "buffPct" && (cAllDex || isAllStatOrDex(e.label))) {
+            applyTypedStatEffect(bonus, "dexPct", e.val, b.dmgType, shortSrc(c.src || "條件"));
+          }
+        }
       }
     }
     for (const sl of mech.sliders) {
       const val = Number((b.sliderVals && b.sliderVals[sl.name]) ?? 0);
       if (val > 0) {
+        const slAllDex = isAllStatOrDex(`${sl.name || ""} ${(sl.descs || []).join(" ")}`);
         for (const e of sl.effects || []) {
           if (e.requiresCond && !(b.activeTriggers && b.activeTriggers[e.requiresCond])) continue;
           const effSteps = e.maxSteps ? Math.min(val, e.maxSteps) : val;
-          applyTypedStatEffect(bonus, e.stat, e.per * effSteps, b.dmgType, sl.name);
+          const delta = e.per * effSteps;
+          applyTypedStatEffect(bonus, e.stat, delta, b.dmgType, sl.name);
+          if (e.stat === "buffPct" && (slAllDex || isAllStatOrDex(e.label))) {
+            applyTypedStatEffect(bonus, "dexPct", delta, b.dmgType, sl.name);
+          }
         }
       }
     }
@@ -2178,6 +2219,20 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         }
       } else if (b.activeHearts && b.activeHearts[m.key]) {
         for (const e of m.effs) applyTypedStatEffect(bonus, e.kind, e.val, b.dmgType, `大心Lv${m.lv || ""}`);
+      }
+    }
+    if (bonus.dexPct !== 0 && b.heroId) {
+      const { entryDex, dexMul } = computeEntryDex(b);
+      if (entryDex > 0) {
+        const baseCrit = Math.round(entryDex * (1 + dexMul / 100)) / 10;
+        const boostedCrit = Math.round(entryDex * (1 + (dexMul + bonus.dexPct) / 100)) / 10;
+        const extraCrit = Math.round((boostedCrit - baseCrit) * 10) / 10;
+        if (extraCrit !== 0) {
+          bonus.critRate = Math.round((bonus.critRate + extraCrit) * 10) / 10;
+          const sign = bonus.dexPct > 0 ? "+" : "";
+          const cSign = extraCrit > 0 ? "+" : "";
+          bonus.sources.critRate.push(`全屬技巧(${sign}${bonus.dexPct}%)${cSign}${extraCrit}%`);
+        }
       }
     }
     if (bonus.critOverflowCap > 0) {
