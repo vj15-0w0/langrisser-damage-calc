@@ -1076,10 +1076,25 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         </div>
 
         <div class="field">
-          <label>敵方基礎防禦 / 魔防 <span class="hint">拖動滑桿右圖即時連動</span></label>
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <span id="defLabelTxt">敵方基礎防禦 / 魔防</span>
+            <span style="display:inline-flex;align-items:center;gap:8px">
+              <button type="button" class="status-pill tone-blue" id="btnSplitDef" title="開啟後可分別設定敵方基礎物防與基礎魔防（對比物理與魔法方案時適用）" style="padding:2px 7px;font-size:11px">
+                <span class="sp-check">✓</span><span>物魔防分開</span>
+              </button>
+              <span class="hint">拖動滑桿右圖即時連動</span>
+            </span>
+          </label>
           <div class="range-row">
             <input type="range" id="defSlider" min="0" max="2000" step="10" value="750">
             <input type="number" id="defVal" value="750" step="10">
+          </div>
+        </div>
+        <div class="field" id="mdefFieldWrap" style="display:none;margin-top:6px">
+          <label>🔮 敵方基礎魔防 <span class="hint">魔法傷害方案套用此數值</span></label>
+          <div class="range-row">
+            <input type="range" id="mdefSlider" min="0" max="2000" step="10" value="750">
+            <input type="number" id="mdefVal" value="750" step="10">
           </div>
         </div>
 
@@ -2415,11 +2430,18 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     return buffMult * terrMult;
   }
 
+  function getTargetBaseDef(b, defObj = state.defender) {
+    if (defObj && defObj.splitDef && b && b.dmgType === "magic") {
+      return Number(defObj.mdef ?? defObj.def ?? 0);
+    }
+    return Number((defObj && defObj.def) || 0);
+  }
+
   function calcDamage(b, defObj = state.defender, mode = state.dmgMode) {
     const bn = getBonusFromChecklists(b);
     const finalStat = getFinalStat(b, bn);
     const effAtk = getEffectiveAtk(b, bn);
-    const defAfterTerrain = Number(defObj.def || 0) * getDefenderMultiplier(defObj, bn.defDebuff, bn.specialDefDebuff);
+    const defAfterTerrain = getTargetBaseDef(b, defObj) * getDefenderMultiplier(defObj, bn.defDebuff, bn.specialDefDebuff);
     const enemyRestrMult = Math.max(0, 1 - 0.01 * (bn.enemyRestrainDef || 0));
     const defIgnPct = getTotalDefIgnore(b, bn);
     const effDef = defAfterTerrain * enemyRestrMult * (1 - 0.01 * defIgnPct);
@@ -2492,7 +2514,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
   function solveDrCrossover(bA, bB, defObj = state.defender, mode = state.dmgMode) {
     const baseOf = (b) => {
       const bn = getBonusFromChecklists(b);
-      const effDef = Number(defObj.def || 0) * getDefenderMultiplier(defObj, bn.defDebuff, bn.specialDefDebuff) * (1 - 0.01 * getTotalDefIgnore(b, bn));
+      const effDef = getTargetBaseDef(b, defObj) * getDefenderMultiplier(defObj, bn.defDebuff, bn.specialDefDebuff) * Math.max(0, 1 - 0.01 * (bn.enemyRestrainDef || 0)) * (1 - 0.01 * getTotalDefIgnore(b, bn));
       const diff = Math.max(0, getEffectiveAtk(b, bn) - effDef);
       const skB1 = bn.dmgSkill + (b.isAoe ? bn.dmgSkillAoe : 0);
       const skB2 = bn.dmgSkill + (b.subIsAoe ? bn.dmgSkillAoe : 0);
@@ -2724,7 +2746,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
 
   // ---------------- Default Sample & Blank Builds ----------------
   function loadBlankBuilds() {
-    state.defender = { def: 700, defBuff: 0, defDebuff: 0, vuln15: false, armyTag: 0, terrain: 0, drGen: 0, drMul: 0 };
+    state.defender = { def: 700, mdef: 700, splitDef: false, defBuff: 0, defDebuff: 0, specialDefDebuff: 0, vuln15: false, vulnCrit25: false, armyTag: 0, terrain: 0, drGen: 0, drMul: 0 };
     state.builds = [
       makeBuild({ name: "α", baseWhite: 0, greenStat: 0, equipPct: 0, buffPct: 0, dmgGen: 0, dmgSkill: 0, skillMult: 1.0, isAoe: false, hits: 20, critDmg: 0, critRate: 0, useProfile: true, commonBuffs: { fb: true }, pickerOpen: true, paramsOpen: false }),
       makeBuild({ name: "β", baseWhite: 0, greenStat: 0, equipPct: 0, buffPct: 0, dmgGen: 0, dmgSkill: 0, skillMult: 1.0, isAoe: false, hits: 20, critDmg: 0, critRate: 0, useProfile: true, commonBuffs: { fb: true }, pickerOpen: true, paramsOpen: false }),
@@ -2832,8 +2854,20 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
 
   // ---------------- UI Rendering ----------------
   function syncDefenderInputs() {
+    const split = !!state.defender.splitDef;
+    if (state.defender.mdef == null) state.defender.mdef = state.defender.def;
     document.getElementById("defVal").value = state.defender.def;
     document.getElementById("defSlider").value = Math.min(2000, Math.max(0, state.defender.def));
+    const mdefValEl = document.getElementById("mdefVal");
+    const mdefSliderEl = document.getElementById("mdefSlider");
+    const mdefWrapEl = document.getElementById("mdefFieldWrap");
+    const defLblEl = document.getElementById("defLabelTxt");
+    const splitBtn = document.getElementById("btnSplitDef");
+    if (mdefValEl) mdefValEl.value = state.defender.mdef;
+    if (mdefSliderEl) mdefSliderEl.value = Math.min(2000, Math.max(0, state.defender.mdef));
+    if (mdefWrapEl) mdefWrapEl.style.display = split ? "" : "none";
+    if (defLblEl) defLblEl.textContent = split ? "🛡️ 敵方基礎物防" : "敵方基礎防禦 / 魔防";
+    if (splitBtn) splitBtn.classList.toggle("on", split);
     document.getElementById("defArmy").value = String(state.defender.armyTag || 0);
     document.getElementById("defBuffPct").value = state.defender.defBuff || 0;
     document.getElementById("defDebuffPct").value = state.defender.defDebuff || 0;
@@ -2872,8 +2906,14 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
   }
 
   function updateEffDefHint() {
-    const eff = state.defender.def * getDefenderMultiplier(state.defender);
-    document.getElementById("effDefHint").textContent = `有效敵防：${fmt(eff, 1)}`;
+    const mult = getDefenderMultiplier(state.defender);
+    const effP = state.defender.def * mult;
+    if (state.defender.splitDef) {
+      const effM = Number(state.defender.mdef ?? state.defender.def ?? 0) * mult;
+      document.getElementById("effDefHint").textContent = `有效物防：${fmt(effP, 1)} ｜ 有效魔防：${fmt(effM, 1)}`;
+    } else {
+      document.getElementById("effDefHint").textContent = `有效敵防：${fmt(effP, 1)}`;
+    }
     const advParts = [];
     if (state.defender.armyTag && GAME && GAME.army_tags && GAME.army_tags[state.defender.armyTag]) {
       advParts.push(GAME.army_tags[state.defender.armyTag]);
@@ -2938,7 +2978,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     const arenaAdd = getArenaMasteryAdd(b);
     const cntTotal = (Number(b.classCounter) || 0) + (Number(b.skillCounter) || 0);
 
-    const defBase = Number(defObj.def || 0);
+    const defBase = getTargetBaseDef(b, defObj);
     const defBuff = Number(defObj.defBuff || 0);
     const defDebuffManual = Number(defObj.defDebuff || 0);
     const defSpecialManual = Number(defObj.specialDefDebuff || 0);
@@ -4400,9 +4440,12 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     const steps = 120;
     const baseB = state.builds[0];
 
+    const mdefDelta = state.defender.splitDef ? (Number(state.defender.mdef ?? state.defender.def) - Number(state.defender.def || 0)) : 0;
     const series = state.builds.map((b, idx) => {
       const evalAt = (x) => {
-        const dObj = Object.assign({}, state.defender, { def: x });
+        const dObj = state.defender.splitDef
+          ? Object.assign({}, state.defender, { def: x, mdef: Math.max(0, x + mdefDelta) })
+          : Object.assign({}, state.defender, { def: x });
         const v = calcDamage(b, dObj).shown;
         if (!isDiff) return v;
         return v - calcDamage(baseB, dObj).shown;
@@ -4605,9 +4648,12 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     if (state.builds.length >= 2) head += `<th>差值 (α − β)</th><th>領先 %</th>`;
     head += `</tr></thead>`;
 
+    const mdefGap = state.defender.splitDef ? (Number(state.defender.mdef ?? state.defender.def) - Number(state.defender.def || 0)) : 0;
     let body = "<tbody>";
     for (let d = start; d <= end; d += step) {
-      const dObj = Object.assign({}, state.defender, { def: d });
+      const dObj = state.defender.splitDef
+        ? Object.assign({}, state.defender, { def: d, mdef: Math.max(0, d + mdefGap) })
+        : Object.assign({}, state.defender, { def: d });
       const vals = state.builds.map(b => calcDamage(b, dObj).shown);
       const isCur = Math.abs(d - state.defender.def) < step / 2;
       body += `<tr class="${isCur ? "cur-row" : ""}"><td>${fmt(d)}</td><td>${fmt(d * (1 + 0.01 * state.defender.terrain), 0)}</td>`;
@@ -4726,6 +4772,24 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
   document.getElementById("defVal").addEventListener("input", e => {
     state.defender.def = Number(e.target.value) || 0;
     document.getElementById("defSlider").value = Math.min(2000, Math.max(0, state.defender.def));
+    updateKPIsAndCharts();
+  });
+  document.getElementById("mdefSlider").addEventListener("input", e => {
+    state.defender.mdef = Number(e.target.value) || 0;
+    document.getElementById("mdefVal").value = state.defender.mdef;
+    updateKPIsAndCharts();
+  });
+  document.getElementById("mdefVal").addEventListener("input", e => {
+    state.defender.mdef = Number(e.target.value) || 0;
+    document.getElementById("mdefSlider").value = Math.min(2000, Math.max(0, state.defender.mdef));
+    updateKPIsAndCharts();
+  });
+  document.getElementById("btnSplitDef").addEventListener("click", () => {
+    state.defender.splitDef = !state.defender.splitDef;
+    if (state.defender.splitDef && (state.defender.mdef == null || state.defender.mdef === 0)) {
+      state.defender.mdef = state.defender.def;
+    }
+    syncDefenderInputs();
     updateKPIsAndCharts();
   });
   document.getElementById("defBuffPct").addEventListener("input", e => {
