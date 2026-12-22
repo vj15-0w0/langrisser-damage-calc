@@ -570,8 +570,8 @@ table.data-tbl tr.cur-row td { background: var(--accent-dim); }
         <input type="number" id="defBuffPct" value="0" step="5">
       </div>
       <div class="field">
-        <label>目標破防 Debuff (%) <span class="hint">破甲/降防</span></label>
-        <input type="number" id="defDebuffPct" value="0" step="5">
+        <label>目標破防 Debuff (%) <span class="hint">通用取最大·上限30%</span></label>
+        <input type="number" id="defDebuffPct" value="0" min="0" max="30" step="5">
       </div>
       <div class="field">
         <label>地形增防 (%)</label>
@@ -1305,15 +1305,23 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
         bonus.sources[key].push(`${srcLabel}${vStr}`);
       }
     };
+    const addMaxCap = (key, cap) => {
+      bonus[key] = Math.min(cap, Math.max(bonus[key] || 0, val));
+      if (bonus.sources && bonus.sources[key] && srcLabel) {
+        const vStr = `-${Math.round(val * 10) / 10}%`;
+        bonus.sources[key].push(`${srcLabel}${vStr}`);
+      }
+    };
     if (stat === "buffPctPhys" || stat === "atkPct") { if (dmgType === "phys") add("buffPct"); return; }
     if (stat === "buffPctMag" || stat === "magPct") { if (dmgType === "magic") add("buffPct"); return; }
     if (stat === "dmgPhys") { if (dmgType === "phys") add("dmgGen"); return; }
     if (stat === "dmgMag") { if (dmgType === "magic") add("dmgGen"); return; }
     if (stat === "defIgnorePhys") { if (dmgType === "phys") add("defIgnore"); return; }
     if (stat === "defIgnoreMag") { if (dmgType === "magic") add("defIgnore"); return; }
-    if (stat === "defDebuff") { if (dmgType === "phys") add("defDebuff"); return; }
-    if (stat === "mdefDebuff") { if (dmgType === "magic") add("defDebuff"); return; }
-    if (stat === "bothDefDebuff") { add("defDebuff"); return; }
+    // 通用減防不疊加：取最大且上限 30%
+    if (stat === "defDebuff") { if (dmgType === "phys") addMaxCap("defDebuff", 30); return; }
+    if (stat === "mdefDebuff") { if (dmgType === "magic") addMaxCap("defDebuff", 30); return; }
+    if (stat === "bothDefDebuff") { addMaxCap("defDebuff", 30); return; }
     if (stat === "critOverflowToDmgGenCap") { bonus.critOverflowCap = Math.max(bonus.critOverflowCap, val); return; }
     if (stat in bonus) add(stat);
   }
@@ -1602,8 +1610,9 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
   }
 
   function getDefenderMultiplier(defObj = state.defender, extraDebuff = 0) {
-    // 敵方防禦強化/破防（含裝備/士兵降防）× 地形增防 (無視防禦在此之後乘算)
-    const buffMult = Math.max(0, 1 + 0.01 * (Number(defObj.defBuff || 0) - Number(defObj.defDebuff || 0) - Number(extraDebuff || 0)));
+    // 敵方防禦強化/通用破防（目標破防與裝備/士兵破防不疊加，取最大值且上限 30%）× 地形增防
+    const effDebuff = Math.min(30, Math.max(Number(defObj.defDebuff || 0), Number(extraDebuff || 0)));
+    const buffMult = Math.max(0, 1 + 0.01 * (Number(defObj.defBuff || 0) - effDebuff));
     const terrMult = Math.max(0, 1 + 0.01 * Number(defObj.terrain || 0));
     return buffMult * terrMult;
   }
@@ -1956,8 +1965,11 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     const defBuff = Number(defObj.defBuff || 0);
     const defDebuffManual = Number(defObj.defDebuff || 0);
     const defDebuffAuto = bn.defDebuff || 0;
-    const defDebuffTotal = Math.round((defDebuffManual + defDebuffAuto) * 10) / 10;
-    const debuffSrc = joinSrc(srcs.defDebuff, 0, defDebuffManual ? [`目標破防-${defDebuffManual}%`] : []);
+    const defDebuffTotal = Math.round(Math.min(30, Math.max(defDebuffManual, defDebuffAuto)) * 10) / 10;
+    const debuffSrcList = [...(defDebuffManual ? [`目標破防-${defDebuffManual}%`] : []), ...(srcs.defDebuff || [])];
+    const debuffSrc = debuffSrcList.length > 1
+      ? `${debuffSrcList.join(" / ")} → 取最大(上限30%)`
+      : (debuffSrcList[0] || "無");
     const terr = Number(defObj.terrain || 0);
     const ignSrc = joinSrc(srcs.defIgnore, Number(b.defIgnore) || 0);
 
