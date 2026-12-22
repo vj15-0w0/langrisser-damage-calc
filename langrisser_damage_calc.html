@@ -1004,6 +1004,26 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
 .saved-title-input:focus { border-color: var(--accent-b); }
 .saved-meta { font-size: 11.5px; color: var(--ink-3); margin-top: 4px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .saved-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+/* 拖曳調整順序 / 基準方案 */
+.build-tab[draggable="true"], .kpi-cmp-card[draggable="true"] { cursor: grab; }
+.build-tab.dragging, .kpi-cmp-card.dragging { opacity: .45; cursor: grabbing; }
+.build-tab.drag-over {
+  box-shadow: inset 3px 0 0 var(--accent);
+  background: rgba(245,158,11,.14) !important;
+}
+.kpi-cmp-card.drag-over {
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+  background: rgba(245,158,11,.08);
+}
+.drag-grip {
+  font-size: 11px; color: var(--ink-3); opacity: .65; user-select: none; letter-spacing: -1px;
+}
+.base-pill {
+  font-size: 9.5px; font-weight: 700; padding: 1px 5px; border-radius: 4px;
+  background: rgba(245,158,11,.16); color: var(--accent); border: 1px solid rgba(245,158,11,.35);
+  flex-shrink: 0;
+}
 @media (max-width: 720px) {
   .saved-item { grid-template-columns: 1fr; }
   .saved-actions { justify-content: flex-start; }
@@ -2959,6 +2979,48 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     return { shortHtml, detailHtml };
   }
 
+  let _dragBuildIdx = null;
+  function moveBuildOrder(fromIdx, toIdx) {
+    if (fromIdx === toIdx || fromIdx == null || toIdx == null) return;
+    if (fromIdx < 0 || toIdx < 0 || fromIdx >= state.builds.length || toIdx >= state.builds.length) return;
+    const activeObj = state.builds[state.activeBuildIdx];
+    const [moved] = state.builds.splice(fromIdx, 1);
+    state.builds.splice(toIdx, 0, moved);
+    const newActive = state.builds.indexOf(activeObj);
+    if (newActive >= 0) state.activeBuildIdx = newActive;
+    renderAll();
+  }
+
+  function wireBuildDrag(el, idx) {
+    el.setAttribute("draggable", "true");
+    el.addEventListener("dragstart", (ev) => {
+      _dragBuildIdx = idx;
+      el.classList.add("dragging");
+      if (ev.dataTransfer) {
+        ev.dataTransfer.effectAllowed = "move";
+        ev.dataTransfer.setData("text/plain", String(idx));
+      }
+    });
+    el.addEventListener("dragover", (ev) => {
+      if (_dragBuildIdx === null || _dragBuildIdx === idx) return;
+      ev.preventDefault();
+      if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move";
+      el.classList.add("drag-over");
+    });
+    el.addEventListener("dragleave", () => el.classList.remove("drag-over"));
+    el.addEventListener("drop", (ev) => {
+      ev.preventDefault();
+      el.classList.remove("drag-over");
+      const from = _dragBuildIdx;
+      _dragBuildIdx = null;
+      if (from !== null && from !== idx) moveBuildOrder(from, idx);
+    });
+    el.addEventListener("dragend", () => {
+      _dragBuildIdx = null;
+      el.classList.remove("dragging", "drag-over");
+    });
+  }
+
   function renderBuildTabs() {
     const bar = document.getElementById("buildTabsBar");
     if (!bar) return;
@@ -2970,19 +3032,25 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       const avaHtml = (h && h.icon)
         ? `<img class="tab-ava" src="${ICON_BASE}${encodeURIComponent(h.icon)}.webp" alt="" loading="lazy" onerror="this.remove()">`
         : `<span class="dot"></span>`;
-      return `<button class="build-tab ${active ? "active" : ""}" style="--bcolor:${color}" data-select-build="${idx}" title="${escapeHtml(b.name)}">
+      const grip = state.builds.length > 1 ? `<span class="drag-grip" title="拖曳調整順序（最左側為基準方案）">⋮⋮</span>` : "";
+      const baseTag = (state.builds.length > 1 && idx === 0) ? `<span class="base-pill">基準</span>` : "";
+      return `<button class="build-tab ${active ? "active" : ""}" style="--bcolor:${color}" data-select-build="${idx}" title="${escapeHtml(b.name)}${state.builds.length > 1 ? "（可拖曳排序，拖到第一位即設為基準方案）" : ""}">
+        ${grip}
         ${avaHtml}
         <span class="tab-label">${escapeHtml(b.name)}</span>
+        ${baseTag}
       </button>`;
     }).join("") + (state.builds.length < 4 ? `<button class="build-tab-add" id="btnTabAddBuild">+ 新增方案</button>` : "");
 
     bar.querySelectorAll("[data-select-build]").forEach(btn => {
+      const idx = Number(btn.dataset.selectBuild) || 0;
       btn.addEventListener("click", () => {
-        state.activeBuildIdx = Number(btn.dataset.selectBuild) || 0;
+        state.activeBuildIdx = idx;
         renderBuildTabs();
         renderActiveBuildEditor();
         renderRightSummary();
       });
+      if (state.builds.length > 1) wireBuildDrag(btn, idx);
     });
     const addBtn = document.getElementById("btnTabAddBuild");
     if (addBtn) {
@@ -3052,9 +3120,10 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
           miniIcons.push(`<img class="mini-ico rune" src="${ICON_BASE}${encodeURIComponent(rs.icon)}.webp" alt="" title="附魔：${escapeHtml(rs.name)}" loading="lazy" onerror="this.remove()">`);
         }
 
-        return `<div class="kpi-cmp-card ${isActive ? "is-active" : ""}" style="--bcolor:${color}" data-kpi-idx="${idx}" title="點擊切換左欄編輯此方案">
+        return `<div class="kpi-cmp-card ${isActive ? "is-active" : ""}" style="--bcolor:${color}" data-kpi-idx="${idx}" title="點擊切換左欄編輯；可拖曳排序（拖到第一位即設為基準方案）">
           <div class="kpi-cmp-top">
             <div class="kpi-cmp-name">
+              ${state.builds.length > 1 ? `<span class="drag-grip">⋮⋮</span>` : ""}
               ${avaHtml}
               <span class="nm">${escapeHtml(b.name)}</span>
               ${isActive ? `<span class="edit-pill">編輯中</span>` : ""}
@@ -3074,12 +3143,14 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       }).join("");
 
       grid.querySelectorAll("[data-kpi-idx]").forEach(el => {
+        const idx = Number(el.dataset.kpiIdx) || 0;
         el.addEventListener("click", () => {
-          state.activeBuildIdx = Number(el.dataset.kpiIdx) || 0;
+          state.activeBuildIdx = idx;
           renderBuildTabs();
           renderActiveBuildEditor();
           renderRightSummary();
         });
+        if (state.builds.length > 1) wireBuildDrag(el, idx);
       });
     }
 
