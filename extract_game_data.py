@@ -730,7 +730,11 @@ def parse_skill_segments(s: dict):
 def is_magic_skill(s: dict) -> bool:
     desc = s.get("Desc") or ""
     ttext = s.get("TypeText") or ""
-    if "魔法傷害" in desc or "魔法" in ttext:
+    if "物理" in ttext:
+        return False
+    if "魔法" in ttext:
+        return True
+    if "[魔法傷害]" in desc:
         return True
     return False
 
