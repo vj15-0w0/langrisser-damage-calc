@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>夢幻模擬戰 — 配裝與傷害效益計算工具</title>
+<title>夢幻模擬戰 — 配裝與傷害效益計算工具（方案 A：即時工作台）</title>
 <style>
 :root {
   --bg: #0d1117;
@@ -2783,11 +2783,6 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       b.critDmg = 0;
       b.defIgnore = 0;
     }
-
-    if (job && state.defender.armyTag > 0) {
-      const pct = RESTRAINT_MAP.get(`${job.army_tag}_${state.defender.armyTag}`) || 0;
-      b.classCounter = pct;
-    }
   }
 
   // ---------------- Formatting ----------------
@@ -3952,6 +3947,9 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
           }
           if (field === "resonanceActive") {
             applyGameDataToBuild(b, { keepManualBuffs: true });
+            if ((RES_MAP.get(Number(b.resonanceId)) || {}).name === "閃電") {
+              syncCountersForBuild(b);
+            }
           }
           renderAll();
           return;
@@ -3973,6 +3971,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
           updateKPIsAndCharts();
           return;
         }
+        const prevVal = b[field];
         b[field] = el.tagName === "SELECT" && field !== "dmgType" ? Number(el.value) : el.value;
         if (field === "heroId") {
           const h = HERO_MAP.get(b.heroId);
@@ -4016,7 +4015,13 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
         } else if (["jobConnId", "star", "dmgType", "eqWeapon", "eqArmor", "eqHelm", "eqAcc", "resonanceId", "soldierId"].includes(field)) {
           if (field === "jobConnId") pruneInvalidEquips(b);
           if (field !== "soldierId") applyGameDataToBuild(b, { keepManualBuffs: true });
-          syncCountersForBuild(b);
+          const isLightningChange = field === "resonanceId" && (
+            (RES_MAP.get(Number(prevVal)) || {}).name === "閃電" ||
+            (RES_MAP.get(Number(b.resonanceId)) || {}).name === "閃電"
+          );
+          if (field === "jobConnId" || field === "dmgType" || isLightningChange) {
+            syncCountersForBuild(b);
+          }
           renderAll();
         }
       });
@@ -4207,6 +4212,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     if (btnApply) {
       btnApply.addEventListener("click", () => {
         applyGameDataToBuild(b, { keepManualBuffs: false });
+        syncCountersForBuild(b);
         renderAll();
       });
     }
