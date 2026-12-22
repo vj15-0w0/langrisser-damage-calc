@@ -1074,7 +1074,23 @@
         }
       ],
       "conditions": [],
-      "sliders": []
+      "sliders": [
+        {
+          "id": "h_99287_liberate",
+          "src": "骸力解放",
+          "name": "魔劍[解放]",
+          "unit": "層",
+          "max": 6,
+          "desc": "[骸力解放]使[魔劍]獲得[解放]：主動攻擊傷害倍率提升0.1（最大6層+0.6x）",
+          "effects": [
+            {
+              "stat": "multAdd",
+              "per": 0.1,
+              "label": "倍率 +0.1x/層"
+            }
+          ]
+        }
+      ]
     },
     "99288": {
       "passives": [
