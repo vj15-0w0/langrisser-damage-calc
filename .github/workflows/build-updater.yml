@@ -1,0 +1,62 @@
+name: Build Windows Updater EXE
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'extract_game_data.py'
+      - 'build_mechanics.py'
+      - 'extract_icons.py'
+      - 'updater_app.py'
+      - 'updater.spec'
+      - 'mechanics_overrides.json'
+      - 'equip_soldier_overrides.json'
+      - '.github/workflows/build-updater.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install build dependencies
+        run: python -m pip install --upgrade pip pillow pyinstaller
+
+      - name: Build LangrisserUpdater.exe
+        run: python -m PyInstaller --clean --noconfirm updater.spec
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LangrisserUpdater-win64
+          path: dist/LangrisserUpdater.exe
+
+      - name: Publish to updater-latest Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "updater-latest"
+          $notes = @(
+            '夢幻模擬戰配裝與傷害效益計算工具 — 免安裝 Python 資料庫更新工具 (Windows 64-bit)'
+            ''
+            '### 使用方式'
+            '1. 下載 `LangrisserUpdater.exe` 並放到計算器資料夾中（與 `langrisser_damage_calc.html` 同層）'
+            '2. 雙擊執行，確認自動偵測的 `LangrisserPc` 遊戲路徑後，點擊「開始更新資料庫」即可'
+            '3. 更新完成後直接點擊「開啟計算器」即可使用最新英雄、裝備、技能與縮圖資料'
+            ''
+            '（由 GitHub Actions 自動自 commit `${{ github.sha }}` 建置）'
+          ) -join "`n"
+          gh release delete $tag --yes --cleanup-tag 2>$null
+          $LASTEXITCODE = 0
+          gh release create $tag dist/LangrisserUpdater.exe --title "資料庫一鍵更新工具 (免裝 Python)" --notes $notes --latest

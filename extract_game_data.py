@@ -768,7 +768,28 @@ def find_latest_config_bundles(data_dir: Path):
     return chosen
 
 
-def extract_game_data(game_dir: str):
+def _default_app_dir() -> Path:
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent
+
+
+def _resolve_resource(filename: str, out_dir: Path | None = None) -> Path:
+    candidates = []
+    if out_dir is not None:
+        candidates.append(Path(out_dir) / filename)
+    app_dir = _default_app_dir()
+    candidates.append(app_dir / filename)
+    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+        candidates.append(Path(sys._MEIPASS) / filename)
+    candidates.append(Path(__file__).resolve().parent / filename)
+    for p in candidates:
+        if p.exists():
+            return p
+    return candidates[0]
+
+
+def extract_game_data(game_dir: str, out_dir: Path | None = None):
     data_dir = Path(game_dir) / "client" / "Langrisser_Data"
     meta_path = data_dir / "il2cpp_data" / "Metadata" / "global-metadata.dat"
     bundle_paths = find_latest_config_bundles(data_dir)
@@ -1728,12 +1749,12 @@ def extract_game_data(game_dir: str):
     }
     try:
         import build_mechanics as bm
-        ov_path = Path(__file__).resolve().parent / "mechanics_overrides.json"
+        ov_path = _resolve_resource("mechanics_overrides.json", out_dir)
         ov = json.loads(ov_path.read_text(encoding="utf-8")) if ov_path.exists() else {}
         payload["mechanics"] = bm.build_all_mechanics(payload, ov)
     except Exception as ex:
         print(f"      [warn] build_mechanics skipped: {ex}")
-    eq_sol_path = Path(__file__).resolve().parent / "equip_soldier_overrides.json"
+    eq_sol_path = _resolve_resource("equip_soldier_overrides.json", out_dir)
     if eq_sol_path.exists():
         es_ov = json.loads(eq_sol_path.read_text(encoding="utf-8"))
         payload.setdefault("mechanics", {})["equips"] = es_ov.get("equips", {})
@@ -1741,13 +1762,14 @@ def extract_game_data(game_dir: str):
     return payload
 
 
-def main():
-    game_dir = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_GAME_DIR
-    out_dir = Path(__file__).resolve().parent
-    payload = extract_game_data(game_dir)
+def run_extract(game_dir: str | Path | None = None, out_dir: str | Path | None = None) -> dict:
+    game_dir_str = str(game_dir) if game_dir else DEFAULT_GAME_DIR
+    out_path = Path(out_dir).resolve() if out_dir else _default_app_dir()
+    out_path.mkdir(parents=True, exist_ok=True)
+    payload = extract_game_data(game_dir_str, out_dir=out_path)
 
-    json_path = out_dir / "langrisser_calc_data.json"
-    js_path = out_dir / "langrisser_calc_data.js"
+    json_path = out_path / "langrisser_calc_data.json"
+    js_path = out_path / "langrisser_calc_data.js"
 
     print(f"[4/4] Writing {json_path.name} and {js_path.name} ...")
     text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
@@ -1756,8 +1778,10 @@ def main():
     js_path.write_text(js_text, encoding="utf-8")
 
     # Also rebuild single-file standalone HTML if base HTML exists
-    base_html = out_dir / "langrisser_damage_calc.html"
-    standalone_html = out_dir / "langrisser_damage_calc_standalone.html"
+    base_html = out_path / "langrisser_damage_calc.html"
+    if not base_html.exists():
+        base_html = out_path / "index.html"
+    standalone_html = out_path / "langrisser_damage_calc_standalone.html"
     if base_html.exists():
         html_src = base_html.read_text(encoding="utf-8")
         tag = '<script src="langrisser_calc_data.js"></script>'
@@ -1774,6 +1798,13 @@ def main():
         f"Skills: {payload['meta']['skill_count']}, "
         f"Size: {len(text.encode('utf-8')) / 1024:.1f} KB"
     )
+    return payload
+
+
+def main():
+    game_dir = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_GAME_DIR
+    out_dir = sys.argv[2] if len(sys.argv) > 2 else None
+    run_extract(game_dir, out_dir)
 
 
 if __name__ == "__main__":

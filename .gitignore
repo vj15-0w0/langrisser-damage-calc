@@ -3,5 +3,7 @@ __pycache__/
 *.xlsx
 LangrisserDB*/
 prototypes/
+build/
+dist/
 .DS_Store
 Thumbs.db

@@ -267,10 +267,19 @@ def parse_and_decode_texture2d(raw: bytes, res_map: dict):
         return name, None
 
 
-def main():
-    if not DATA_JSON.exists():
-        raise SystemExit(f"Missing {DATA_JSON}; run extract_game_data.py first.")
-    data = json.loads(DATA_JSON.read_text(encoding="utf-8"))
+def run_extract_icons(
+    game_dir: str | Path | None = None,
+    out_dir: str | Path | None = None,
+    only_missing: bool = False,
+) -> tuple[int, int]:
+    base_dir = Path(out_dir).resolve() if out_dir else e._default_app_dir()
+    icons_dir = base_dir / "icons"
+    data_json = base_dir / "langrisser_calc_data.json"
+    game_path = Path(game_dir) if game_dir else Path(e.DEFAULT_GAME_DIR)
+
+    if not data_json.exists():
+        raise FileNotFoundError(f"Missing {data_json}; run extract_game_data first.")
+    data = json.loads(data_json.read_text(encoding="utf-8"))
 
     needed = set()
     for h in data.get("heroes", []):
@@ -297,14 +306,22 @@ def main():
         needed.add(x)
 
     print(f"Total unique icon stems needed: {len(needed)}")
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    icons_dir.mkdir(parents=True, exist_ok=True)
 
     # Case-insensitive lookup -> canonical stem
     needed_lower = {s.lower(): s for s in needed}
     extracted = set()
+    if only_missing:
+        for stem in needed:
+            if (icons_dir / f"{stem}.webp").exists():
+                extracted.add(stem)
+        if len(extracted) == len(needed):
+            print(f"All {len(needed)} icons already exist in {icons_dir.name}/, skipped.")
+            return len(extracted), len(needed)
+        print(f"Existing icons: {len(extracted)}/{len(needed)}, extracting {len(needed) - len(extracted)} missing ...")
     total_bytes = 0
 
-    bundles = find_bundle_files(Path(e.DEFAULT_GAME_DIR), ICON_BUNDLES)
+    bundles = find_bundle_files(game_path, ICON_BUNDLES)
     # Prefer newest / largest live bundles first so stale placeholder stubs never shadow real icons
     bundles.sort(key=lambda item: (item[1].stat().st_mtime, item[1].stat().st_size), reverse=True)
     print(f"Scanning {len(bundles)} icon AssetBundles (newest first) ...")
@@ -350,7 +367,7 @@ def main():
                     continue
                 if img.width != ICON_SIZE or img.height != ICON_SIZE:
                     img = img.resize((ICON_SIZE, ICON_SIZE), Image.Resampling.LANCZOS)
-                out_path = OUT_DIR / f"{canon}.webp"
+                out_path = icons_dir / f"{canon}.webp"
                 img.save(out_path, "WEBP", quality=WEBP_QUALITY, method=4)
                 total_bytes += out_path.stat().st_size
                 extracted.add(canon)
@@ -394,7 +411,7 @@ def main():
                     sq.paste(crop, ((side - crop.width) // 2, (side - crop.height) // 2))
                     if side != ICON_SIZE:
                         sq = sq.resize((ICON_SIZE, ICON_SIZE), Image.Resampling.LANCZOS)
-                    out_path = OUT_DIR / f"{canon}.webp"
+                    out_path = icons_dir / f"{canon}.webp"
                     sq.save(out_path, "WEBP", quality=WEBP_QUALITY, method=4)
                     total_bytes += out_path.stat().st_size
                     extracted.add(canon)
@@ -403,9 +420,17 @@ def main():
             print(f"  {bname}: +{hit} icons (total {len(extracted)}/{len(needed)})")
 
     missing = sorted(needed - extracted)
-    print(f"Done! Extracted {len(extracted)}/{len(needed)} icons ({total_bytes/1024:.1f} KB total).")
+    print(f"Done! Extracted {len(extracted)}/{len(needed)} icons ({total_bytes/1024:.1f} KB new).")
     if missing:
         print(f"Missing {len(missing)} icons (first 20): {missing[:20]}")
+    return len(extracted), len(needed)
+
+
+def main():
+    import sys
+    game_dir = sys.argv[1] if len(sys.argv) > 1 else None
+    out_dir = sys.argv[2] if len(sys.argv) > 2 else None
+    run_extract_icons(game_dir=game_dir, out_dir=out_dir, only_missing=False)
 
 
 if __name__ == "__main__":
