@@ -221,6 +221,45 @@ main { max-width: 1560px; margin: 0 auto; padding: 16px 20px 48px; display: flex
 .stat-breakdown b { color: var(--ink); }
 .stat-breakdown .hl { color: var(--accent); font-weight: 700; }
 
+.formula-box {
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--ink-2);
+}
+.formula-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.formula-short {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.5;
+  word-break: break-word;
+}
+.formula-short b { color: var(--accent); }
+.formula-detail {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line-2);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+.formula-detail .f-row { display: flex; flex-wrap: wrap; gap: 4px; }
+.formula-detail .f-lbl { color: var(--accent); font-weight: 700; min-width: 82px; }
+.formula-detail .f-src { color: var(--good); }
+.formula-detail .f-neg { color: #fb7185; }
+
 .field.is-locked { opacity: .42; }
 .field.is-locked input, .field.is-locked label { cursor: not-allowed !important; }
 .field.is-locked input { background: #141922; color: var(--ink-3); border-color: #222a38; }
@@ -551,6 +590,7 @@ table.data-tbl tr.cur-row td { background: var(--accent-dim); }
       <button class="sm ghost" data-def-quick="buff20">防禦強化 +20%</button>
       <button class="sm ghost" data-def-quick="debuff20">破防 -20%</button>
       <button class="sm ghost" data-def-quick="debuff30">破防 -30%</button>
+      <label class="qbuff-pill" id="lblDefVuln15" title="使敵軍遭受傷害增加 15%（計入一般增減傷區）"><input type="checkbox" id="defVuln15"> <span>遭受傷害 +15%</span></label>
       <button class="sm ghost" data-terrain="0">平地 0%</button>
       <button class="sm ghost" data-terrain="20">樹林/城牆 +20%</button>
       <button class="sm ghost" data-def-quick="clear">清除目標 Buff/Debuff</button>
@@ -953,7 +993,7 @@ table.data-tbl tr.cur-row td { background: var(--accent-dim); }
     schemaVersion: 3,
     dmgMode: "normal", // normal | crit | expected
     arenaMode: false,  // false = 一般 PVE；true = 競技 PVP (乘完強化比率後 + 競技精通)
-    defender: { def: 700, defBuff: 0, defDebuff: 0, armyTag: 0, terrain: 0, drGen: 0, drMul: 0 },
+    defender: { def: 700, defBuff: 0, defDebuff: 0, vuln15: false, armyTag: 0, terrain: 0, drGen: 0, drMul: 0 },
     profile: defaultProfile(),
     builds: [],
   };
@@ -1039,6 +1079,7 @@ table.data-tbl tr.cur-row td { background: var(--accent-dim); }
       pickerOpen: false,
       triggersOpen: false,
       paramsOpen: true,
+      formulaOpen: false,
       // Core numeric inputs (Excel compatible)
       baseWhite: 558,
       greenStat: 496,
@@ -1574,7 +1615,8 @@ table.data-tbl tr.cur-row td { background: var(--accent-dim); }
     const effDef = defAfterTerrain * (1 - 0.01 * defIgnPct);
 
     const hitC1 = getHitCoeff(b.hits, b.isAoe);
-    const mGen = Math.max(0, 1 + 0.01 * (Number(b.dmgGen || 0) + bn.dmgGen - Number(defObj.drGen || 0)));
+    const vulnAdd = defObj.vuln15 ? 15 : 0;
+    const mGen = Math.max(0, 1 + 0.01 * (Number(b.dmgGen || 0) + bn.dmgGen + vulnAdd - Number(defObj.drGen || 0)));
     const skBonus1 = bn.dmgSkill + (b.isAoe ? bn.dmgSkillAoe : 0);
     const mSk = Math.max(0, 1 + 0.01 * (Number(b.dmgSkill || 0) + skBonus1));
     const mMulDr = Math.max(0, 1 - 0.01 * Number(defObj.drMul || 0));
@@ -1656,7 +1698,8 @@ table.data-tbl tr.cur-row td { background: var(--accent-dim); }
       const mult = Math.max(0, Number(b.skillMult || 0));
       const p1 = getHitCoeff(b.hits, b.isAoe) * mSk1 * mult;
       const p2 = b.subEnabled ? getHitCoeff(b.subHits, b.subIsAoe) * Math.max(0, 1 + 0.01 * (Number(b.subDmgSkill || 0) + skB2)) * Math.max(0, Number(b.subMult || 0)) : 0;
-      return { p: diff * (p1 + p2) * mMulDr * getCritFactor(b, mode, bn), g: 100 + Number(b.dmgGen || 0) + bn.dmgGen };
+      const vulnAdd = defObj.vuln15 ? 15 : 0;
+      return { p: diff * (p1 + p2) * mMulDr * getCritFactor(b, mode, bn), g: 100 + Number(b.dmgGen || 0) + bn.dmgGen + vulnAdd };
     };
     const A = baseOf(bA), B = baseOf(bB);
     if (Math.abs(B.p - A.p) < 1e-9) return null;
@@ -1810,7 +1853,7 @@ table.data-tbl tr.cur-row td { background: var(--accent-dim); }
 
   // ---------------- Default Blank Builds (α / β) ----------------
   function loadBlankBuilds() {
-    state.defender = { def: 700, defBuff: 0, defDebuff: 0, armyTag: 0, terrain: 0, drGen: 0, drMul: 0 };
+    state.defender = { def: 700, defBuff: 0, defDebuff: 0, vuln15: false, armyTag: 0, terrain: 0, drGen: 0, drMul: 0 };
     state.builds = [
       makeBuild({ name: "α", baseWhite: 0, greenStat: 0, equipPct: 0, buffPct: 0, dmgGen: 0, dmgSkill: 0, skillMult: 1.0, isAoe: false, hits: 20, critDmg: 0, critRate: 0, useProfile: true, commonBuffs: { fb: true }, pickerOpen: true, paramsOpen: false }),
       makeBuild({ name: "β", baseWhite: 0, greenStat: 0, equipPct: 0, buffPct: 0, dmgGen: 0, dmgSkill: 0, skillMult: 1.0, isAoe: false, hits: 20, critDmg: 0, critRate: 0, useProfile: true, commonBuffs: { fb: true }, pickerOpen: true, paramsOpen: false }),
@@ -1829,12 +1872,98 @@ table.data-tbl tr.cur-row td { background: var(--accent-dim); }
     document.getElementById("defTerrain").value = state.defender.terrain;
     document.getElementById("defDrGen").value = state.defender.drGen;
     document.getElementById("defDrMul").value = state.defender.drMul;
+    const v15 = document.getElementById("defVuln15");
+    if (v15) {
+      v15.checked = !!state.defender.vuln15;
+      const lbl = document.getElementById("lblDefVuln15");
+      if (lbl) lbl.classList.toggle("on", !!state.defender.vuln15);
+    }
     updateEffDefHint();
   }
 
   function updateEffDefHint() {
     const eff = state.defender.def * getDefenderMultiplier(state.defender);
     document.getElementById("effDefHint").textContent = `強化+地形後：${fmt(eff, 1)}`;
+  }
+
+  function buildFormulaHtml(b, res, defObj = state.defender) {
+    const bn = res.bn || {};
+    const srcs = bn.sources || {};
+    const statLabel = b.dmgType === "magic" ? "智力" : "攻擊";
+    const defLabel = b.dmgType === "magic" ? "魔防" : "防禦";
+    const diff = Math.max(0, res.effAtk - res.effDef);
+    const vulnAdd = defObj.vuln15 ? 15 : 0;
+    const totalGenPct = Math.round(((Number(b.dmgGen) || 0) + (bn.dmgGen || 0) + vulnAdd - Number(defObj.drGen || 0)) * 10) / 10;
+    const mGen = Math.max(0, 1 + 0.01 * totalGenPct);
+    const skB1 = (bn.dmgSkill || 0) + (b.isAoe ? (bn.dmgSkillAoe || 0) : 0);
+    const totalSk1 = Math.round(((Number(b.dmgSkill) || 0) + skB1) * 10) / 10;
+    const mSk1 = Math.max(0, 1 + 0.01 * totalSk1);
+    const mMulDr = Math.max(0, 1 - 0.01 * Number(defObj.drMul || 0));
+    const hitC1 = getHitCoeff(b.hits, b.isAoe);
+    const mult1 = Math.max(0, Number(b.skillMult || 0));
+    const totalCritDmg = Math.round((30 + (Number(b.critDmg) || 0) + (bn.critDmg || 0)) * 10) / 10;
+    const cf = 1 + 0.01 * totalCritDmg;
+    const rawCritRate = Math.round(((Number(b.critRate) || 0) + (bn.critRate || 0)) * 10) / 10;
+    const effCritRate = Math.max(0, Math.min(100, rawCritRate));
+    const expFactor = (1 - effCritRate / 100) + (effCritRate / 100) * cf;
+
+    // 1. 簡易算式
+    const modeSuffix = state.dmgMode === "crit"
+      ? ` × ${cf.toFixed(2)}(暴傷)`
+      : state.dmgMode === "expected"
+        ? ` × ${expFactor.toFixed(3)}(期望·暴率${effCritRate}%)`
+        : "";
+    const drMulPart = Number(defObj.drMul || 0) ? ` × ${mMulDr.toFixed(2)}(乘算減)` : "";
+    let shortHtml = "";
+    if (!b.subEnabled) {
+      shortHtml = `算式：(${fmt(res.effAtk, 1)} − ${fmt(res.effDef, 1)}) × ${hitC1}(${b.isAoe ? "AOE" : "單體"}${b.hits}段) × ${mult1} × ${mGen.toFixed(2)}(增減) × ${mSk1.toFixed(2)}(技傷)${drMulPart}${modeSuffix} = <b>${fmt(res.shown)}</b>`;
+    } else {
+      const hitC2 = getHitCoeff(b.subHits, b.subIsAoe);
+      const skB2 = (bn.dmgSkill || 0) + (b.subIsAoe ? (bn.dmgSkillAoe || 0) : 0);
+      const mSk2 = Math.max(0, 1 + 0.01 * ((Number(b.subDmgSkill) || 0) + skB2));
+      shortHtml = `算式：(${fmt(res.effAtk, 1)} − ${fmt(res.effDef, 1)}) × [主 ${hitC1}×${mult1}×${mSk1.toFixed(2)} + 副 ${hitC2}×${b.subMult}×${mSk2.toFixed(2)}] × ${mGen.toFixed(2)}(增減)${drMulPart}${modeSuffix} = <b>${fmt(res.shown)}</b>`;
+    }
+
+    // 2. 詳細算式（含所有增減傷數字來源）
+    const joinSrc = (arr, manualVal = 0, extra = []) => {
+      const list = [...extra, ...(arr || [])];
+      if (Math.abs(manualVal) > 1e-6) list.push(`手填${manualVal > 0 ? "+" : ""}${Math.round(manualVal * 10) / 10}%`);
+      return list.length ? list.join(" + ") : "無";
+    };
+    const entryW = getEntryWhite(b);
+    const totalBoost = Math.round(((Number(b.equipPct) || 0) + (Number(b.buffPct) || 0) + (bn.buffPct || 0)) * 10) / 10;
+    const boostSrc = joinSrc(srcs.buffPct, Number(b.buffPct) || 0, Number(b.equipPct) ? [`裝備技能+${b.equipPct}%`] : []);
+    const arenaAdd = getArenaMasteryAdd(b);
+    const cntTotal = (Number(b.classCounter) || 0) + (Number(b.skillCounter) || 0);
+
+    const defBase = Number(defObj.def || 0);
+    const defBuff = Number(defObj.defBuff || 0);
+    const defDebuffManual = Number(defObj.defDebuff || 0);
+    const defDebuffAuto = bn.defDebuff || 0;
+    const defDebuffTotal = Math.round((defDebuffManual + defDebuffAuto) * 10) / 10;
+    const debuffSrc = joinSrc(srcs.defDebuff, 0, defDebuffManual ? [`目標破防-${defDebuffManual}%`] : []);
+    const terr = Number(defObj.terrain || 0);
+    const ignSrc = joinSrc(srcs.defIgnore, Number(b.defIgnore) || 0);
+
+    const genExtra = [];
+    if (vulnAdd) genExtra.push(`敵方Debuff(遭受傷害+15%)`);
+    const genSrc = joinSrc(srcs.dmgGen, Number(b.dmgGen) || 0, genExtra);
+    const skArr = [...(srcs.dmgSkill || []), ...(b.isAoe ? (srcs.dmgSkillAoe || []) : [])];
+    const skSrc = joinSrc(skArr, Number(b.dmgSkill) || 0);
+    const cdSrc = joinSrc(srcs.critDmg, Number(b.critDmg) || 0, ["基底+30%"]);
+    const dexBase = b.heroId ? computeDexBaseCrit(b) : 0;
+    const critManual = b.heroId ? (Number(b.critRate || 0) - dexBase) : (Number(b.critRate || 0));
+    const crSrc = joinSrc(srcs.critRate, critManual, dexBase > 0 ? [`技巧+${dexBase}%`] : []);
+
+    const detailHtml = `
+      <div class="f-row"><span class="f-lbl">① 有效${statLabel}</span><span>進場白字 ${fmt(entryW)} × (1 + ${totalBoost}% [<span class="f-src">${escapeHtml(boostSrc)}</span>])${arenaAdd ? ` + 競技精通 ${arenaAdd}` : ""} = <b>${fmt(res.finalStat, 1)}</b>${cntTotal ? ` × (1 + 克制 ${cntTotal}%) = <b>${fmt(res.effAtk, 1)}</b>` : ""}</span></div>
+      <div class="f-row"><span class="f-lbl">② 有效敵${defLabel}</span><span>基礎 ${fmt(defBase)} × (1 + 防Buff ${defBuff}% − 破防 ${defDebuffTotal}%${defDebuffTotal ? ` [<span class="f-neg">${escapeHtml(debuffSrc)}</span>]` : ""}) × 地形(1+${terr}%) × (1 − 無視防 ${res.defIgnPct}%${res.defIgnPct ? ` [<span class="f-src">${escapeHtml(ignSrc)}</span>]` : ""}) = <b>${fmt(res.effDef, 1)}</b> → 攻防差 <b>${fmt(diff, 1)}</b></span></div>
+      <div class="f-row"><span class="f-lbl">③ 一般增減傷</span><span>1 + (<span class="f-src">${escapeHtml(genSrc)}</span>${Number(defObj.drGen) ? ` − <span class="f-neg">敵一般減傷 ${defObj.drGen}%</span>` : ""}) = <b>×${mGen.toFixed(2)}</b></span></div>
+      <div class="f-row"><span class="f-lbl">④ 技能增傷區</span><span>1 + (<span class="f-src">${escapeHtml(skSrc)}</span>) = <b>×${mSk1.toFixed(2)}</b>${!b.isAoe && bn.dmgSkillAoe ? `（AOE限定 +${bn.dmgSkillAoe}% 單體不套用）` : ""}${Number(defObj.drMul) ? `　｜　獨立減傷：1 − <span class="f-neg">${defObj.drMul}%</span> = <b>×${mMulDr.toFixed(2)}</b>` : ""}</span></div>
+      <div class="f-row"><span class="f-lbl">⑤ 段數與倍率</span><span>${b.isAoe ? `AOE ${b.hits}段 (×${hitC1})` : `單體 ${b.hits}段 (÷2 = ×${hitC1})`} × 倍率 <b>${mult1}x</b>${b.subEnabled ? ` ＋ 副段 ${b.subIsAoe ? `AOE ${b.subHits}段` : `單體 ${b.subHits}段`} × <b>${b.subMult}x</b>` : ""}</span></div>
+      <div class="f-row"><span class="f-lbl">⑥ 暴擊乘區</span><span>暴傷 <b>×${cf.toFixed(2)}</b> [<span class="f-src">${escapeHtml(cdSrc)}</span>]　｜　暴率 <b>${effCritRate}%</b>${rawCritRate > 100 ? ` (原始 ${rawCritRate}%)` : ""} [<span class="f-src">${escapeHtml(crSrc)}</span>] → 無暴 <b>${fmt(res.normal)}</b> ／ 暴擊 <b>${fmt(res.crit)}</b> ／ 期望 <b>${fmt(res.expected)}</b></span></div>
+    `;
+    return { shortHtml, detailHtml };
   }
 
   function renderBuilds() {
@@ -2179,6 +2308,17 @@ table.data-tbl tr.cur-row td { background: var(--accent-dim); }
           </div>
         </div>
 
+        ${(() => {
+          const fm = buildFormulaHtml(b, res);
+          return `<div class="formula-box">
+            <div class="formula-head">
+              <div class="formula-short" data-role="formulaShort">${fm.shortHtml}</div>
+              <button class="sm ghost" data-action="toggleFormula">${b.formulaOpen ? "收合詳細算式 ▲" : "詳細算式 ▼"}</button>
+            </div>
+            <div class="formula-detail" data-role="formulaDetail" style="display:${b.formulaOpen ? "flex" : "none"}">${fm.detailHtml}</div>
+          </div>`;
+        })()}
+
         <div class="stat-breakdown">${breakdownHtml}</div>
 
         ${pickerHtml}
@@ -2471,6 +2611,15 @@ table.data-tbl tr.cur-row td { background: var(--accent-dim); }
         });
       });
 
+      const btnToggleFm = card.querySelector('[data-action="toggleFormula"]');
+      if (btnToggleFm) {
+        btnToggleFm.addEventListener("click", () => {
+          b.formulaOpen = !b.formulaOpen;
+          const det = card.querySelector('[data-role="formulaDetail"]');
+          if (det) det.style.display = b.formulaOpen ? "flex" : "none";
+          btnToggleFm.textContent = b.formulaOpen ? "收合詳細算式 ▲" : "詳細算式 ▼";
+        });
+      }
       const btnApply = card.querySelector('[data-action="applyGame"]');
       if (btnApply) {
         btnApply.addEventListener("click", () => {
@@ -2541,6 +2690,12 @@ table.data-tbl tr.cur-row td { background: var(--accent-dim); }
           inp.value = Math.round(((Number(b[k]) || 0) + autoV) * 10) / 10;
         }
       }
+      // Also update formula box live (e.g., while dragging sliders or changing defender)
+      const fmLive = buildFormulaHtml(b, res);
+      const fmShortEl = card.querySelector('[data-role="formulaShort"]');
+      if (fmShortEl) fmShortEl.innerHTML = fmLive.shortHtml;
+      const fmDetEl = card.querySelector('[data-role="formulaDetail"]');
+      if (fmDetEl) fmDetEl.innerHTML = fmLive.detailHtml;
       // Also update auto entryWhite if not overridden
       if (!b.overrideBase) {
         const ewInput = card.querySelector('input[data-field="entryWhite"]');
@@ -3024,10 +3179,16 @@ table.data-tbl tr.cur-row td { background: var(--accent-dim); }
       if (k === "buff20") state.defender.defBuff = 20;
       else if (k === "debuff20") state.defender.defDebuff = 20;
       else if (k === "debuff30") state.defender.defDebuff = 30;
-      else if (k === "clear") { state.defender.defBuff = 0; state.defender.defDebuff = 0; state.defender.terrain = 0; }
+      else if (k === "clear") { state.defender.defBuff = 0; state.defender.defDebuff = 0; state.defender.terrain = 0; state.defender.vuln15 = false; }
       syncDefenderInputs();
       updateKPIsAndCharts();
     });
+  });
+  document.getElementById("defVuln15").addEventListener("change", e => {
+    state.defender.vuln15 = e.target.checked;
+    const lbl = document.getElementById("lblDefVuln15");
+    if (lbl) lbl.classList.toggle("on", state.defender.vuln15);
+    renderAll();
   });
   document.getElementById("defDrGen").addEventListener("input", e => {
     state.defender.drGen = Number(e.target.value) || 0;
