@@ -197,7 +197,7 @@ main { max-width: 1680px; margin: 0 auto; padding: 14px 18px 40px; }
 }
 body.layout-stack .workbench {
   grid-template-columns: 1fr;
-  max-width: 1140px;
+  max-width: 1380px;
   margin: 0 auto;
   gap: 16px;
 }
@@ -207,6 +207,40 @@ body.layout-stack .wb-right {
   overflow-y: visible;
   padding-right: 0;
 }
+body.layout-stack .editor-shell {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  overflow: visible;
+}
+body.layout-stack #buildTabsBar { display: none; }
+body.layout-stack #buildsWrap {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+@media (max-width: 560px) {
+  body.layout-stack #buildsWrap { grid-template-columns: 1fr; }
+}
+body.layout-stack #buildsWrap .build-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--bcolor, var(--accent));
+  border-radius: 12px;
+  box-shadow: 0 4px 18px rgba(0,0,0,.22);
+}
+body.layout-stack .card-inline-kpi {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 8px 11px; border-radius: 9px;
+  background: var(--bg-soft); border: 1px solid var(--line);
+}
+body:not(.layout-stack) .card-inline-kpi { display: none; }
+.card-inline-kpi .cik-main { display: flex; align-items: baseline; gap: 8px; }
+.card-inline-kpi .cik-dmg { font-size: 20px; font-weight: 800; color: var(--bcolor, var(--accent)); font-variant-numeric: tabular-nums; }
+.card-inline-kpi .cik-sub { font-size: 11.5px; color: var(--ink-3); display: flex; gap: 10px; flex-wrap: wrap; }
+body.layout-stack.ui-simple [data-role="paramsDrawer"] { display: none; }
+body:not(.layout-stack) #uiDetailSeg { display: none; }
 body.layout-stack .kpi-cmp-grid {
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
 }
@@ -1064,9 +1098,13 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       <button class="ghost" data-page="pageProfile">🛠️ 養成數值設定</button>
       <button class="ghost" data-page="pageSaved">📦 已儲存配置 <span id="savedBuildsBadge"></span></button>
     </div>
-    <div class="seg" id="layoutModeSeg" title="切換版面配置：左右雙欄 或 上下版面（結果與圖表在下方）">
-      <button type="button" data-layout="split" class="active">◫ 左右雙欄</button>
-      <button type="button" data-layout="stack">⬓ 上下版面</button>
+    <div class="seg" id="layoutModeSeg" title="切換版面配置：左右雙欄工作台 或 Simple/Pro 上下並排（配裝卡片並排、圖表在下方）">
+      <button type="button" data-layout="split" class="active">◫ 左右工作台</button>
+      <button type="button" data-layout="stack">⬓ 並排 (Simple/Pro)</button>
+    </div>
+    <div class="seg" id="uiDetailSeg" title="Simple/Pro 模式切換：精簡模式隱藏 13 格手填微調，進階模式全展開">
+      <button type="button" data-detail="simple" class="active">🌱 精簡</button>
+      <button type="button" data-detail="pro">⚙️ 進階</button>
     </div>
     <span id="dataBadge" class="badge">載入資料中…</span>
     <button class="primary sm" id="btnAddBuild">+ 新增方案</button>
@@ -1608,6 +1646,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
   const STORAGE_KEY = "langrisser_dmg_calc_v2";
   const SAVED_BUILDS_KEY = "langrisser_dmg_saved_builds_v1";
   const LAYOUT_MODE_KEY = "langrisser_dmg_layout_mode_v1";
+  const UI_DETAIL_KEY = "langrisser_dmg_ui_detail_v1";
   const COMMON_BUFFS = [
     { id: "fb", name: "超絕攻智", stat: "buffPct", val: 20, defaultOn: true, tone: "tone-amber", ico: "sword", gameIcon: "Buff_AtkUp", label: "超絕攻智 +20%" },
     { id: "cmd", name: "攻擊指揮", stat: "buffPct", val: 10, defaultOn: false, tone: "tone-amber", ico: "horn", gameIcon: "Passive_AuraAtkUp", label: "攻擊指揮 +10%" },
@@ -3277,10 +3316,17 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     if (!state.builds.length) return;
     if (state.activeBuildIdx >= state.builds.length) state.activeBuildIdx = 0;
 
-    const idx = state.activeBuildIdx;
+    const isStackMode = document.body.classList.contains("layout-stack");
+    const allResults = state.builds.map(x => calcDamage(x));
+    const baseRes0 = allResults[0] || null;
+    let bestIdx0 = 0;
+    allResults.forEach((r, i) => { if (r.shown > (allResults[bestIdx0]?.shown ?? -1)) bestIdx0 = i; });
+    const indicesToRender = isStackMode ? state.builds.map((_, i) => i) : [state.activeBuildIdx];
+
+    for (const idx of indicesToRender) {
     const b = state.builds[idx];
     const color = COLORS[idx % COLORS.length];
-    const res = calcDamage(b);
+    const res = allResults[idx];
 
     const card = document.createElement("div");
     card.className = "build-card";
@@ -3743,9 +3789,29 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       </div>`;
     };
 
+    const diffFromBase = idx === 0 || !baseRes0 ? null : res.shown - baseRes0.shown;
+    const pctFromBase = idx === 0 || !baseRes0 || baseRes0.shown <= 0 ? null : (diffFromBase / baseRes0.shown) * 100;
+    const inlineDiffHtml = diffFromBase === null
+      ? `<span class="base-pill">基準方案</span>`
+      : `<span class="kpi-cmp-diff ${diffFromBase >= 0 ? "pos" : "neg"}">${diffFromBase >= 0 ? "+" : ""}${fmt(diffFromBase)} (${pctFromBase !== null ? (pctFromBase >= 0 ? "+" : "") + pctFromBase.toFixed(1) + "%" : "—"})</span>`;
+    const isCardWin = state.builds.length > 1 && idx === bestIdx0 && res.shown > 0;
+    const inlineKpiHtml = `
+      <div class="card-inline-kpi" data-role="inlineKpi">
+        <div class="cik-main">
+          <span class="cik-dmg">${fmt(res.shown)}</span>
+          ${inlineDiffHtml}
+          ${isCardWin ? `<span class="win-pill">👑 最高</span>` : ""}
+        </div>
+        <div class="cik-sub">
+          <span>無暴 <b>${fmt(res.normal)}</b> / 暴 <b>${fmt(res.crit)}</b></span>
+          <span>終${b.dmgType === "magic" ? "智" : "攻"} <b>${fmt(res.finalStat, 0)}</b> · 敵防 <b>${fmt(res.effDef, 0)}</b></span>
+        </div>
+      </div>`;
+
     card.innerHTML = `
       <div class="build-top">
         <div class="build-name-wrap">
+          ${isStackMode && state.builds.length > 1 ? `<span class="drag-grip" data-card-drag-handle title="拖曳此方案列可調整順序（第一個即為基準方案）">⋮⋮</span>` : ""}
           <span class="dot"></span>
           <input class="build-name" type="text" value="${escapeHtml(b.name)}" data-field="name" title="${b.autoName !== false ? "已開啟自動同步名稱（手動輸入將自動切換為自訂名稱）" : "自訂名稱模式（點擊右側「同步名稱」可恢復自動命名）"}">
         </div>
@@ -3760,6 +3826,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         </div>
       </div>
 
+      ${inlineKpiHtml}
       <div class="stat-breakdown" data-role="statBreakdown">${breakdownHtml}</div>
 
       ${pickerHtml}
@@ -4233,47 +4300,81 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       });
     }
 
+    if (isStackMode) {
+      card.addEventListener("pointerdown", () => { state.activeBuildIdx = idx; });
+      if (state.builds.length > 1) {
+        const topBar = card.querySelector(".build-top");
+        if (topBar) wireBuildDrag(topBar, idx);
+      }
+    }
     wrap.appendChild(card);
+    }
   }
 
   function updateKPIsOnly() {
     renderRightSummary();
-    // Update active left editor's live auto-summed inputs & stat breakdown without losing focus
-    const card = document.querySelector("#buildsWrap .build-card");
-    const b = state.builds[state.activeBuildIdx];
-    if (!card || !b) return;
-    const res = calcDamage(b);
-    const bn2 = res.bn || {};
-    const autoTotals = {
-      buffPct: bn2.buffPct || 0,
-      dmgGen: bn2.dmgGen || 0,
-      dmgSkill: (bn2.dmgSkill || 0) + (b.isAoe ? (bn2.dmgSkillAoe || 0) : 0),
-      critDmg: bn2.critDmg || 0,
-      critRate: bn2.critRate || 0,
-      defIgnore: bn2.defIgnore || 0,
-    };
-    for (const [k, autoV] of Object.entries(autoTotals)) {
-      const inp = card.querySelector(`input[data-auto-field="${k}"]`);
-      if (inp && document.activeElement !== inp) {
-        inp.dataset.autoBase = String(autoV);
-        inp.value = Math.round(((Number(b[k]) || 0) + autoV) * 10) / 10;
+    const allRes = state.builds.map(x => calcDamage(x));
+    const baseR = allRes[0] || null;
+    let bestI = 0;
+    allRes.forEach((r, i) => { if (r.shown > (allRes[bestI]?.shown ?? -1)) bestI = i; });
+    document.querySelectorAll("#buildsWrap .build-card").forEach(card => {
+      const cIdx = Number(card.dataset.idx);
+      const b = state.builds[cIdx];
+      const res = allRes[cIdx];
+      if (!b || !res) return;
+      const bn2 = res.bn || {};
+      const inlineKpi = card.querySelector('[data-role="inlineKpi"]');
+      if (inlineKpi) {
+        const diffFromBase = cIdx === 0 || !baseR ? null : res.shown - baseR.shown;
+        const pctFromBase = cIdx === 0 || !baseR || baseR.shown <= 0 ? null : (diffFromBase / baseR.shown) * 100;
+        const inlineDiffHtml = diffFromBase === null
+          ? `<span class="base-pill">基準方案</span>`
+          : `<span class="kpi-cmp-diff ${diffFromBase >= 0 ? "pos" : "neg"}">${diffFromBase >= 0 ? "+" : ""}${fmt(diffFromBase)} (${pctFromBase !== null ? (pctFromBase >= 0 ? "+" : "") + pctFromBase.toFixed(1) + "%" : "—"})</span>`;
+        const isCardWin = state.builds.length > 1 && cIdx === bestI && res.shown > 0;
+        inlineKpi.innerHTML = `
+          <div class="cik-main">
+            <span class="cik-dmg">${fmt(res.shown)}</span>
+            ${inlineDiffHtml}
+            ${isCardWin ? `<span class="win-pill">👑 最高</span>` : ""}
+          </div>
+          <div class="cik-sub">
+            <span>無暴 <b>${fmt(res.normal)}</b> / 暴 <b>${fmt(res.crit)}</b></span>
+            <span>終${b.dmgType === "magic" ? "智" : "攻"} <b>${fmt(res.finalStat, 0)}</b> · 敵防 <b>${fmt(res.effDef, 0)}</b></span>
+          </div>`;
       }
-    }
-    if (!b.overrideBase) {
-      const ewInput = card.querySelector('input[data-field="entryWhite"]');
-      if (ewInput) ewInput.value = getEntryWhite(b);
-    }
-    const sbEl = card.querySelector('[data-role="statBreakdown"]');
-    if (sbEl) {
-      const entryW = getEntryWhite(b);
-      const effGreen = b.useProfile ? computeProfileGreenForBuild(b) : Number(b.greenStat || 0);
-      const gDetail = b.useProfile ? computeProfileGreenDetail(b) : null;
-      const totalBoostPct = Number(b.equipPct || 0) + Number(b.buffPct || 0) + (bn2.buffPct || 0);
-      const arenaAdd = getArenaMasteryAdd(b);
-      sbEl.innerHTML = b.overrideBase
-        ? `進場白字 <b>${fmt(entryW)}</b> × (1 + ${totalBoostPct}%)${arenaAdd ? ` + 競技精通 <b>${arenaAdd}</b>` : ""} = <span class="hl">${fmt(res.finalStat, 1)}</span>`
-        : `白字 <b>${fmt(b.baseWhite)}</b> + 綠字 <b>${fmt(effGreen)}</b>${gDetail ? ` <span style="color:var(--ink-3)">(裝${gDetail.eqFlat}+附魔${gDetail.enPctTotal}%:${gDetail.enFromPct}${gDetail.enFlat ? "+" + gDetail.enFlat : ""}+鑄${gDetail.castVal}+精${gDetail.masVal}+契${gDetail.covVal}+鏡${gDetail.mirVal})</span>` : ""} → ×${(1 + totalBoostPct / 100).toFixed(2)}${arenaAdd ? ` + 競技<b>${arenaAdd}</b>` : ""} = <span class="hl">${fmt(res.finalStat, 1)}</span>`;
-    }
+      const autoTotals = {
+        buffPct: bn2.buffPct || 0,
+        dmgGen: bn2.dmgGen || 0,
+        dmgSkill: (bn2.dmgSkill || 0) + (b.isAoe ? (bn2.dmgSkillAoe || 0) : 0),
+        critDmg: bn2.critDmg || 0,
+        critRate: bn2.critRate || 0,
+        defIgnore: bn2.defIgnore || 0,
+      };
+      for (const [k, autoV] of Object.entries(autoTotals)) {
+        const inp = card.querySelector(`input[data-auto-field="${k}"]`);
+        if (inp && document.activeElement !== inp) {
+          inp.dataset.autoBase = String(autoV);
+          inp.value = Math.round(((Number(b[k]) || 0) + autoV) * 10) / 10;
+        }
+      }
+      if (!b.overrideBase) {
+        const ewInput = card.querySelector('input[data-field="entryWhite"]');
+        if (ewInput) ewInput.value = getEntryWhite(b);
+      }
+      const sbEl = card.querySelector('[data-role="statBreakdown"]');
+      if (sbEl) {
+        const entryW = getEntryWhite(b);
+        const effGreen = b.useProfile ? computeProfileGreenForBuild(b) : Number(b.greenStat || 0);
+        const gDetail = b.useProfile ? computeProfileGreenDetail(b) : null;
+        const totalBoostPct = Number(b.equipPct || 0) + Number(b.buffPct || 0) + (bn2.buffPct || 0);
+        const arenaAdd = getArenaMasteryAdd(b);
+        const smForBd = getActiveSummon(b);
+        const smInheritTag = (smForBd && smForBd.inheritPct && smForBd.inheritPct !== 100) ? ` × <b style="color:#d8b4fe">${escapeHtml(smForBd.name)}${smForBd.inheritPct}%</b>` : "";
+        sbEl.innerHTML = b.overrideBase
+          ? `進場白字 <b>${fmt(entryW)}</b> × (1 + ${totalBoostPct}%)${arenaAdd ? ` + 競技精通 <b>${arenaAdd}</b>` : ""} = <span class="hl">${fmt(res.finalStat, 1)}</span>`
+          : `白字 <b>${fmt(b.baseWhite)}</b> + 綠字 <b>${fmt(effGreen)}</b>${gDetail ? ` <span style="color:var(--ink-3)">(裝${gDetail.eqFlat}+附魔${gDetail.enPctTotal}%:${gDetail.enFromPct}${gDetail.enFlat ? "+" + gDetail.enFlat : ""}+鑄${gDetail.castVal}+精${gDetail.masVal}+契${gDetail.covVal}+鏡${gDetail.mirVal})</span>` : ""}${smInheritTag} → ×${(1 + totalBoostPct / 100).toFixed(2)}${arenaAdd ? ` + 競技<b>${arenaAdd}</b>` : ""} = <span class="hl">${fmt(res.finalStat, 1)}</span>`;
+      }
+    });
   }
 
   // ---------------- Canvas Line Chart Engine ----------------
@@ -5224,6 +5325,16 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
   document.querySelectorAll("#pageNav button").forEach(btn => {
     btn.addEventListener("click", () => switchToPage(btn.dataset.page));
   });
+  function applyUiDetail(detail, persist = true) {
+    const d = detail === "pro" ? "pro" : "simple";
+    document.body.classList.toggle("ui-simple", d === "simple");
+    document.querySelectorAll("#uiDetailSeg button").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.detail === d);
+    });
+    if (persist) {
+      try { localStorage.setItem(UI_DETAIL_KEY, d); } catch {}
+    }
+  }
   function applyLayoutMode(mode, persist = true) {
     const m = mode === "stack" ? "stack" : "split";
     document.body.classList.toggle("layout-stack", m === "stack");
@@ -5233,14 +5344,24 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     if (persist) {
       try { localStorage.setItem(LAYOUT_MODE_KEY, m); } catch {}
     }
-    requestAnimationFrame(() => updateKPIsAndCharts());
+    requestAnimationFrame(() => renderAll());
   }
   document.querySelectorAll("#layoutModeSeg button").forEach(btn => {
     btn.addEventListener("click", () => applyLayoutMode(btn.dataset.layout, true));
   });
+  document.querySelectorAll("#uiDetailSeg button").forEach(btn => {
+    btn.addEventListener("click", () => applyUiDetail(btn.dataset.detail, true));
+  });
   try {
+    const savedDetail = localStorage.getItem(UI_DETAIL_KEY);
+    applyUiDetail(savedDetail || "simple", false);
     const savedLayout = localStorage.getItem(LAYOUT_MODE_KEY);
-    if (savedLayout === "stack") applyLayoutMode("stack", false);
+    if (savedLayout === "stack") {
+      document.body.classList.add("layout-stack");
+      document.querySelectorAll("#layoutModeSeg button").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.layout === "stack");
+      });
+    }
   } catch {}
   updateSavedBuildsBadge(loadSavedBuilds().length);
 
