@@ -4090,7 +4090,20 @@
     },
     "13189": {
       "passives": [],
-      "conditions": [],
+      "conditions": [
+        {
+          "id": "sk_13189_spdef",
+          "src": "技能",
+          "desc": "目標帶有破霄衝雲擊（消耗≥5層蓄能）戰後掛上的不可驅散降防：下次被妮攻擊進戰時防禦降低20%（可與通用-30%疊加）",
+          "effects": [
+            {
+              "stat": "specialDefDebuff",
+              "val": 20,
+              "label": "特殊降防 -20%(可疊)"
+            }
+          ]
+        }
+      ],
       "sliders": [
         {
           "id": "sk_13189_charge",

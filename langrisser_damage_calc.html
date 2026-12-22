@@ -570,8 +570,11 @@ table.data-tbl tr.cur-row td { background: var(--accent-dim); }
         <input type="number" id="defBuffPct" value="0" step="5">
       </div>
       <div class="field">
-        <label>目標破防 Debuff (%) <span class="hint">通用取最大·上限30%</span></label>
-        <input type="number" id="defDebuffPct" value="0" min="0" max="30" step="5">
+        <label>目標破防：通用(滿30%) / 特殊(可疊)</label>
+        <div style="display:flex;gap:5px">
+          <input type="number" id="defDebuffPct" value="0" min="0" max="30" step="5" title="通用破防 Debuff（取最大，上限 30%）" placeholder="通用≤30" style="width:50%">
+          <input type="number" id="defSpecialDebuffPct" value="0" min="0" max="100" step="5" title="特殊／獨立來源降防（如妮3C戰後降防20%，可與通用-30%疊加）" placeholder="特殊可疊" style="width:50%">
+        </div>
       </div>
       <div class="field">
         <label>地形增防 (%)</label>
@@ -993,7 +996,7 @@ table.data-tbl tr.cur-row td { background: var(--accent-dim); }
     schemaVersion: 3,
     dmgMode: "normal", // normal | crit | expected
     arenaMode: false,  // false = 一般 PVE；true = 競技 PVP (乘完強化比率後 + 競技精通)
-    defender: { def: 700, defBuff: 0, defDebuff: 0, vuln15: false, armyTag: 0, terrain: 0, drGen: 0, drMul: 0 },
+    defender: { def: 700, defBuff: 0, defDebuff: 0, specialDefDebuff: 0, vuln15: false, armyTag: 0, terrain: 0, drGen: 0, drMul: 0 },
     profile: defaultProfile(),
     builds: [],
   };
@@ -1319,6 +1322,10 @@ table.data-tbl tr.cur-row td { background: var(--accent-dim); }
     if (stat === "defDebuff") { if (dmgType === "phys") addMaxCap("defDebuff", 30); return; }
     if (stat === "mdefDebuff") { if (dmgType === "magic") addMaxCap("defDebuff", 30); return; }
     if (stat === "bothDefDebuff") { addMaxCap("defDebuff", 30); return; }
+    // 特殊／獨立來源降防：可與通用-30%疊加（如妮3C戰後降防20%）
+    if (stat === "specialDefDebuff") { if (dmgType === "phys") { bonus.specialDefDebuff += val; if (bonus.sources && srcLabel) bonus.sources.specialDefDebuff.push(`${srcLabel}-${Math.round(val*10)/10}%`); } return; }
+    if (stat === "specialMdefDebuff") { if (dmgType === "magic") { bonus.specialDefDebuff += val; if (bonus.sources && srcLabel) bonus.sources.specialDefDebuff.push(`${srcLabel}-${Math.round(val*10)/10}%`); } return; }
+    if (stat === "specialBothDefDebuff") { bonus.specialDefDebuff += val; if (bonus.sources && srcLabel) bonus.sources.specialDefDebuff.push(`${srcLabel}-${Math.round(val*10)/10}%`); return; }
     if (stat === "critOverflowToDmgGenCap") { bonus.critOverflowCap = Math.max(bonus.critOverflowCap, val); return; }
     if (stat in bonus) add(stat);
   }
@@ -1491,8 +1498,8 @@ table.data-tbl tr.cur-row td { background: var(--accent-dim); }
 
   function getBonusFromChecklists(b) {
     const bonus = {
-      buffPct: 0, dmgGen: 0, dmgSkill: 0, dmgSkillAoe: 0, critDmg: 0, critRate: 0, defIgnore: 0, defDebuff: 0, critOverflowCap: 0,
-      sources: { buffPct: [], dmgGen: [], dmgSkill: [], dmgSkillAoe: [], critDmg: [], critRate: [], defIgnore: [], defDebuff: [] },
+      buffPct: 0, dmgGen: 0, dmgSkill: 0, dmgSkillAoe: 0, critDmg: 0, critRate: 0, defIgnore: 0, defDebuff: 0, specialDefDebuff: 0, critOverflowCap: 0,
+      sources: { buffPct: [], dmgGen: [], dmgSkill: [], dmgSkillAoe: [], critDmg: [], critRate: [], defIgnore: [], defDebuff: [], specialDefDebuff: [] },
     };
     const mech = getMechanicsForBuild(b);
     const shortSrc = (s) => String(s || "").replace(/^(裝備|士兵|共鳴|晨曦):/, "");
@@ -1606,10 +1613,11 @@ table.data-tbl tr.cur-row td { background: var(--accent-dim); }
     return isAoe ? h : h * 0.5;
   }
 
-  function getDefenderMultiplier(defObj = state.defender, extraDebuff = 0) {
-    // 敵方防禦強化/通用破防（目標破防與裝備/士兵破防不疊加，取最大值且上限 30%）× 地形增防
-    const effDebuff = Math.min(30, Math.max(Number(defObj.defDebuff || 0), Number(extraDebuff || 0)));
-    const buffMult = Math.max(0, 1 + 0.01 * (Number(defObj.defBuff || 0) - effDebuff));
+  function getDefenderMultiplier(defObj = state.defender, extraDebuff = 0, extraSpecialDebuff = 0) {
+    // 敵方防禦強化 / 通用破防（不疊加，取最大值且上限 30%）+ 特殊降防（可疊加）× 地形增防
+    const genDebuff = Math.min(30, Math.max(Number(defObj.defDebuff || 0), Number(extraDebuff || 0)));
+    const spDebuff = Number(defObj.specialDefDebuff || 0) + Number(extraSpecialDebuff || 0);
+    const buffMult = Math.max(0, 1 + 0.01 * (Number(defObj.defBuff || 0) - genDebuff - spDebuff));
     const terrMult = Math.max(0, 1 + 0.01 * Number(defObj.terrain || 0));
     return buffMult * terrMult;
   }
@@ -1618,7 +1626,7 @@ table.data-tbl tr.cur-row td { background: var(--accent-dim); }
     const bn = getBonusFromChecklists(b);
     const finalStat = getFinalStat(b, bn);
     const effAtk = getEffectiveAtk(b, bn);
-    const defAfterTerrain = Number(defObj.def || 0) * getDefenderMultiplier(defObj, bn.defDebuff);
+    const defAfterTerrain = Number(defObj.def || 0) * getDefenderMultiplier(defObj, bn.defDebuff, bn.specialDefDebuff);
     const defIgnPct = getTotalDefIgnore(b, bn);
     // 無視比率防禦：在敵方防禦強化與地形乘完之後生效
     const effDef = defAfterTerrain * (1 - 0.01 * defIgnPct);
@@ -1657,8 +1665,8 @@ table.data-tbl tr.cur-row td { background: var(--accent-dim); }
     const rB = calcDamage(bB, defObj, mode);
     const cA = rA.K * getCritFactor(bA, mode, rA.bn);
     const cB = rB.K * getCritFactor(bB, mode, rB.bn);
-    const TA = getDefenderMultiplier(defObj, rA.bn.defDebuff);
-    const TB = getDefenderMultiplier(defObj, rB.bn.defDebuff);
+    const TA = getDefenderMultiplier(defObj, rA.bn.defDebuff, rA.bn.specialDefDebuff);
+    const TB = getDefenderMultiplier(defObj, rB.bn.defDebuff, rB.bn.specialDefDebuff);
     const fA = 1 - 0.01 * rA.defIgnPct;
     const fB = 1 - 0.01 * rB.defIgnPct;
     if (Math.abs(TA) < 1e-9 && Math.abs(TB) < 1e-9) return { ok: false, reason: "敵方防禦強化/地形總倍率為 0，無法反推原始防禦。" };
@@ -1698,7 +1706,7 @@ table.data-tbl tr.cur-row td { background: var(--accent-dim); }
   function solveDrCrossover(bA, bB, defObj = state.defender, mode = state.dmgMode) {
     const baseOf = (b) => {
       const bn = getBonusFromChecklists(b);
-      const effDef = Number(defObj.def || 0) * getDefenderMultiplier(defObj, bn.defDebuff) * (1 - 0.01 * getTotalDefIgnore(b, bn));
+      const effDef = Number(defObj.def || 0) * getDefenderMultiplier(defObj, bn.defDebuff, bn.specialDefDebuff) * (1 - 0.01 * getTotalDefIgnore(b, bn));
       const diff = Math.max(0, getEffectiveAtk(b, bn) - effDef);
       const skB1 = bn.dmgSkill + (b.isAoe ? bn.dmgSkillAoe : 0);
       const skB2 = bn.dmgSkill + (b.subIsAoe ? bn.dmgSkillAoe : 0);
@@ -1875,7 +1883,7 @@ table.data-tbl tr.cur-row td { background: var(--accent-dim); }
 
   // ---------------- Default Blank Builds (α / β) ----------------
   function loadBlankBuilds() {
-    state.defender = { def: 700, defBuff: 0, defDebuff: 0, vuln15: false, armyTag: 0, terrain: 0, drGen: 0, drMul: 0 };
+    state.defender = { def: 700, defBuff: 0, defDebuff: 0, specialDefDebuff: 0, vuln15: false, armyTag: 0, terrain: 0, drGen: 0, drMul: 0 };
     state.builds = [
       makeBuild({ name: "α", baseWhite: 0, greenStat: 0, equipPct: 0, buffPct: 0, dmgGen: 0, dmgSkill: 0, skillMult: 1.0, isAoe: false, hits: 20, critDmg: 0, critRate: 0, useProfile: true, commonBuffs: { fb: true }, pickerOpen: true, paramsOpen: false }),
       makeBuild({ name: "β", baseWhite: 0, greenStat: 0, equipPct: 0, buffPct: 0, dmgGen: 0, dmgSkill: 0, skillMult: 1.0, isAoe: false, hits: 20, critDmg: 0, critRate: 0, useProfile: true, commonBuffs: { fb: true }, pickerOpen: true, paramsOpen: false }),
@@ -1891,6 +1899,7 @@ table.data-tbl tr.cur-row td { background: var(--accent-dim); }
     document.getElementById("defArmy").value = String(state.defender.armyTag || 0);
     document.getElementById("defBuffPct").value = state.defender.defBuff || 0;
     document.getElementById("defDebuffPct").value = state.defender.defDebuff || 0;
+    document.getElementById("defSpecialDebuffPct").value = state.defender.specialDefDebuff || 0;
     document.getElementById("defTerrain").value = state.defender.terrain;
     document.getElementById("defDrGen").value = state.defender.drGen;
     document.getElementById("defDrMul").value = state.defender.drMul;
@@ -1962,11 +1971,17 @@ table.data-tbl tr.cur-row td { background: var(--accent-dim); }
     const defBuff = Number(defObj.defBuff || 0);
     const defDebuffManual = Number(defObj.defDebuff || 0);
     const defDebuffAuto = bn.defDebuff || 0;
-    const defDebuffTotal = Math.round(Math.min(30, Math.max(defDebuffManual, defDebuffAuto)) * 10) / 10;
-    const debuffSrcList = [...(defDebuffManual ? [`目標破防-${defDebuffManual}%`] : []), ...(srcs.defDebuff || [])];
-    const debuffSrc = debuffSrcList.length > 1
-      ? `${debuffSrcList.join(" / ")} → 取最大(上限30%)`
-      : (debuffSrcList[0] || "無");
+    const genDebuffEff = Math.round(Math.min(30, Math.max(defDebuffManual, defDebuffAuto)) * 10) / 10;
+    const spDebuffManual = Number(defObj.specialDefDebuff || 0);
+    const spDebuffAuto = bn.specialDefDebuff || 0;
+    const spDebuffTotal = Math.round((spDebuffManual + spDebuffAuto) * 10) / 10;
+    const defDebuffTotal = Math.round((genDebuffEff + spDebuffTotal) * 10) / 10;
+    const debuffSrcList = [...(defDebuffManual ? [`目標通用-${defDebuffManual}%`] : []), ...(srcs.defDebuff || [])];
+    const spSrcList = [...(spDebuffManual ? [`目標特殊-${spDebuffManual}%`] : []), ...(srcs.specialDefDebuff || [])];
+    const partsDebuff = [];
+    if (debuffSrcList.length) partsDebuff.push(debuffSrcList.length > 1 ? `通用(${debuffSrcList.join("/")}→取最大${genDebuffEff}%)` : debuffSrcList[0]);
+    if (spSrcList.length) partsDebuff.push(`特殊疊加(${spSrcList.join("+")})`);
+    const debuffSrc = partsDebuff.length ? partsDebuff.join(" + ") : "無";
     const terr = Number(defObj.terrain || 0);
     const ignSrc = joinSrc(srcs.defIgnore, Number(b.defIgnore) || 0);
 
@@ -3195,6 +3210,10 @@ table.data-tbl tr.cur-row td { background: var(--accent-dim); }
     state.defender.defDebuff = Number(e.target.value) || 0;
     updateKPIsAndCharts();
   });
+  document.getElementById("defSpecialDebuffPct").addEventListener("input", e => {
+    state.defender.specialDefDebuff = Number(e.target.value) || 0;
+    updateKPIsAndCharts();
+  });
   document.getElementById("defTerrain").addEventListener("input", e => {
     state.defender.terrain = Number(e.target.value) || 0;
     updateKPIsAndCharts();
@@ -3205,7 +3224,7 @@ table.data-tbl tr.cur-row td { background: var(--accent-dim); }
       if (k === "buff20") state.defender.defBuff = 20;
       else if (k === "debuff20") state.defender.defDebuff = 20;
       else if (k === "debuff30") state.defender.defDebuff = 30;
-      else if (k === "clear") { state.defender.defBuff = 0; state.defender.defDebuff = 0; state.defender.terrain = 0; state.defender.vuln15 = false; }
+      else if (k === "clear") { state.defender.defBuff = 0; state.defender.defDebuff = 0; state.defender.specialDefDebuff = 0; state.defender.terrain = 0; state.defender.vuln15 = false; }
       syncDefenderInputs();
       updateKPIsAndCharts();
     });
