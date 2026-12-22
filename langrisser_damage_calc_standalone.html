@@ -1816,10 +1816,10 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       const mAoe = clause.match(/範圍(?:技能)?傷害(?:提升|提高|增加)(\d+)%/);
       if (mAoe) effs.push({ kind: "dmgSkillAoe", val: Number(mAoe[1]), label: `範圍技傷 +${mAoe[1]}%` });
 
-      const mSk = clause.match(/(?<!範圍)技能傷害(?:提升|提高|增加)(\d+)%/);
+      const mSk = clause.match(/(?:(?<!範圍)技能|使用(?:單體|主動)?技能時)(?:造成)?傷害(?:提升|提高|增加)(\d+)%/);
       if (mSk) effs.push({ kind: "dmgSkill", val: Number(mSk[1]), label: `技能增傷 +${mSk[1]}%` });
 
-      const mGen = clause.match(/(?<!技能)(?<!暴擊)(?<!固定)(?<!遭受)(?<!受到)(?<!範圍)(?<!反擊)傷害(?:提升|提高|增加)(\d+)%/);
+      const mGen = !mSk ? clause.match(/(?<!技能)(?<!暴擊)(?<!固定)(?<!遭受)(?<!受到)(?<!範圍)(?<!反擊)傷害(?:提升|提高|增加)(\d+)%/) : null;
       if (mGen) effs.push({ kind: "dmgGen", val: Number(mGen[1]), label: `一般增傷 +${mGen[1]}%` });
       if (!mSk && !mAoe) {
         const mCnt = clause.match(/反擊傷害(?:提升|提高|增加)(\d+)%/);
@@ -2046,7 +2046,13 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
           (em.conditions || []).forEach(c => conditions.push(Object.assign({ src: `裝備:${eq.name}` }, c)));
           (em.sliders || []).forEach(sl => addSlider(Object.assign({ src: `裝備:${eq.name}` }, sl)));
         } else if (eq.skill_desc && COND_RX.test(eq.skill_desc)) {
-          const condClauses = eq.skill_desc.split(/[。；;\n]+/).map(s => s.trim()).filter(cl => cl && COND_RX.test(cl));
+          const condClauses = eq.skill_desc.split(/[。；;\n]+/).map(s => s.trim()).filter(cl => {
+            if (!cl || !COND_RX.test(cl)) return false;
+            // Skip clauses already extracted from eq.skill_props (e.g. 蒼白之杖/魔導杖 SkillDmgMul, 奇蹟之杖/冰龍霜冠 BFSkillDmgMul)
+            if (eff.dmgSkill && /(?:單體|主動)?技能(?:時)?(?:造成)?傷害(?:提升|提高|增加)/.test(cl)) return false;
+            if (eff.dmgSkillAoe && /範圍(?:技能)?傷害(?:提升|提高|增加)/.test(cl)) return false;
+            return true;
+          });
           if (condClauses.length) scanExtra(`裝備:${eq.name}`, `e_${eq.id}`, condClauses.join("。"));
         }
       }
