@@ -1789,6 +1789,16 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     return Math.round(bare * (1 + fm / 10000) + ma);
   }
 
+  function computeSkillCounterPct(b, defArmyTag = state.defender.armyTag) {
+    if (!GAME || !defArmyTag || !b.skillId) return 0;
+    const sk = SKILL_MAP.get(Number(b.skillId));
+    if (!sk || !Array.isArray(sk.restrain)) return 0;
+    const hit = sk.restrain.find(r => r.kind === "army" && Number(r.tag) === Number(defArmyTag));
+    if (!hit) return 0;
+    const raw = b.dmgType === "magic" ? (hit.mag_pct || hit.atk_pct || 0) : (hit.atk_pct || hit.mag_pct || 0);
+    return Math.round(raw * 1000) / 10;
+  }
+
   function applyGameDataToBuild(b, opts = { keepManualBuffs: true }) {
     if (!GAME) return;
     const hero = HERO_MAP.get(Number(b.heroId));
@@ -1841,10 +1851,13 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       b.defIgnore = 0;
     }
 
-    // Army restraint auto-fill
-    if (job && state.defender.armyTag > 0) {
-      const pct = RESTRAINT_MAP.get(`${job.army_tag}_${state.defender.armyTag}`) || 0;
-      b.classCounter = pct;
+    // Army & Skill restraint auto-fill
+    if (state.defender.armyTag > 0) {
+      if (job) {
+        const pct = RESTRAINT_MAP.get(`${job.army_tag}_${state.defender.armyTag}`) || 0;
+        b.classCounter = pct;
+      }
+      b.skillCounter = computeSkillCounterPct(b, state.defender.armyTag);
     }
   }
 
@@ -2511,6 +2524,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
               }
               if (sk.is_magic) b.dmgType = "magic";
             }
+            if (state.defender.armyTag > 0) b.skillCounter = computeSkillCounterPct(b, state.defender.armyTag);
             renderAll();
           } else if (["jobConnId", "star", "dmgType", "eqWeapon", "eqArmor", "eqHelm", "eqAcc", "resonanceId", "soldierId"].includes(field)) {
             if (field === "jobConnId") pruneInvalidEquips(b);
@@ -3203,12 +3217,17 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
   });
   document.getElementById("defArmy").addEventListener("change", e => {
     state.defender.armyTag = Number(e.target.value) || 0;
-    if (state.defender.armyTag > 0 && GAME) {
+    if (GAME) {
       for (const b of state.builds) {
         const h = HERO_MAP.get(Number(b.heroId));
-        if (!h) continue;
-        const job = h.jobs.find(j => j.conn_id === Number(b.jobConnId));
-        if (job) b.classCounter = RESTRAINT_MAP.get(`${job.army_tag}_${state.defender.armyTag}`) || 0;
+        const job = h ? h.jobs.find(j => j.conn_id === Number(b.jobConnId)) : null;
+        if (state.defender.armyTag > 0) {
+          if (job) b.classCounter = RESTRAINT_MAP.get(`${job.army_tag}_${state.defender.armyTag}`) || 0;
+          b.skillCounter = computeSkillCounterPct(b, state.defender.armyTag);
+        } else {
+          b.classCounter = 0;
+          b.skillCounter = 0;
+        }
       }
       renderAll();
     } else {
