@@ -41,7 +41,7 @@ JS_KEYWORDS_AND_BUILTINS = {
     # JS / Browser builtins
     "Number", "String", "Boolean", "Array", "Object", "Map", "Set", "WeakMap", "WeakSet",
     "Math", "JSON", "Date", "RegExp", "Error", "TypeError", "RangeError", "Promise", "Symbol",
-    "BigInt", "Intl", "Proxy", "Reflect", "Uint8Array", "Int32Array", "Float64Array",
+    "BigInt", "Intl", "Proxy", "Reflect", "Uint8Array", "Int32Array", "Float32Array", "Float64Array", "Image",
     "parseInt", "parseFloat", "isNaN", "isFinite", "encodeURIComponent", "decodeURIComponent",
     "encodeURI", "decodeURI", "setTimeout", "clearTimeout", "setInterval", "clearInterval",
     "requestAnimationFrame", "cancelAnimationFrame", "queueMicrotask", "structuredClone",

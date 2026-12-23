@@ -571,6 +571,7 @@ def decode_message(b: bytes, msg_name: str, schema: dict):
 # ---------------- Game Data Extraction ----------------
 NEEDED_TABLES = {
     "ConfigDataHeroInfo",
+    "ConfigDataHeroTagInfo",
     "ConfigDataJobConnectionInfo",
     "ConfigDataJobInfo",
     "ConfigDataJobLevelInfo",
@@ -1555,6 +1556,22 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                         muls[sk_k] += p["value"]
         fetter_mul_by_hero[hid_f] = muls
 
+    # Factions (陣營) from ConfigDataHeroTagInfo
+    factions = []
+    hero_factions_map = {}
+    for ft in sorted(T.get("ConfigDataHeroTagInfo", []), key=lambda x: x.get("ID", 0)):
+        fid = ft.get("ID")
+        fname = (ft.get("Name") or "").strip()
+        if not fid or not fname:
+            continue
+        factions.append({
+            "id": fid,
+            "name": fname,
+            "icon": icon_stem(ft.get("Icon")),
+        })
+        for rhid in as_list(ft.get("RelatedHeros_ID")):
+            hero_factions_map.setdefault(rhid, set()).add(fid)
+
     heroes = []
     hero_talent_skill_ids = {}
     for h in T.get("ConfigDataHeroInfo", []):
@@ -1831,6 +1848,8 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
         heroes.append({
             "id": hid,
             "name": name,
+            "name_eng": (h.get("Name_Eng") or "").strip(),
+            "factions": sorted(hero_factions_map.get(hid, set())),
             "rank": rank_map.get(h.get("Rank", 0), "SSR"),
             "icon": hero_icon,
             "has_sp": bool(sp_conn_id),
@@ -1993,6 +2012,7 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
         "restraint": restraint,
         "army_tags": army_tag_cn,
         "army_icons": army_icons,
+        "factions": factions,
     }
     try:
         import build_mechanics as bm

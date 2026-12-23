@@ -1078,37 +1078,94 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
 .summon-bar .sb-lbl { font-size: 11.5px; color: #d8b4fe; font-weight: 700; white-space: nowrap; }
 .summon-bar .sb-note { font-size: 11px; color: var(--ink-3); margin-left: auto; }
 .saved-list { display: flex; flex-direction: column; gap: 10px; }
-.saved-hero-group {
-  border-radius: 12px; background: var(--bg-soft); border: 1px solid var(--line);
-  overflow: hidden; transition: border-color .15s;
-}
-.saved-hero-group:hover { border-color: var(--line-2); }
-.saved-hero-group.open { border-color: rgba(56,189,248,.4); }
-.saved-hero-hd {
-  display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center;
-  padding: 11px 14px; cursor: pointer; user-select: none;
-  background: rgba(255,255,255,.015);
-}
-.saved-hero-hd:hover { background: rgba(56,189,248,.05); }
-.saved-hero-info { min-width: 0; }
-.saved-hero-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.saved-hero-name { font-size: 14.5px; font-weight: 700; color: var(--ink); }
-.saved-hero-count {
-  font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px;
-  background: rgba(56,189,248,.14); color: var(--accent-b); border: 1px solid rgba(56,189,248,.32);
-}
-.saved-hero-preview {
-  font-size: 11.5px; color: var(--ink-3); margin-top: 4px;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.saved-hero-chev {
-  font-size: 13px; color: var(--ink-3); transition: transform .15s; padding: 0 4px;
-}
-.saved-hero-group.open .saved-hero-chev { transform: rotate(90deg); color: var(--accent-b); }
-.saved-hero-body {
+.saved-filter-box {
   display: flex; flex-direction: column; gap: 8px;
-  padding: 10px 12px 12px; border-top: 1px solid var(--line);
-  background: rgba(8,12,20,.45);
+  padding: 12px 14px; border-radius: 11px; margin-bottom: 12px;
+  background: var(--bg-soft); border: 1px solid var(--line);
+}
+.saved-search-row {
+  display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+}
+.saved-search-row input[type="text"] {
+  flex: 1; min-width: 220px; padding: 7px 11px; font-size: 13px;
+}
+.saved-chip-row {
+  display: flex; gap: 5px; flex-wrap: wrap; align-items: center;
+}
+.saved-chip-lbl {
+  font-size: 11px; color: var(--ink-3); font-weight: 700; min-width: 34px;
+}
+.filter-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+  background: var(--bg-input); color: var(--ink-2); border: 1px solid var(--line);
+  cursor: pointer; transition: all .12s; line-height: 1.3;
+}
+.filter-chip:hover { border-color: var(--line-2); color: var(--ink); }
+.filter-chip.active {
+  background: rgba(56,189,248,.16); color: var(--accent-b); border-color: rgba(56,189,248,.55);
+}
+.filter-chip img {
+  width: 16px; height: 16px; object-fit: contain; border-radius: 3px; flex-shrink: 0;
+}
+.saved-selected-drawer {
+  margin-bottom: 14px; border-radius: 12px;
+  background: rgba(12, 18, 32, .85); border: 1px solid rgba(245,158,11,.45);
+  overflow: hidden;
+}
+.saved-drawer-hd {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 10px 14px; background: rgba(245,158,11,.08); border-bottom: 1px solid var(--line);
+}
+.saved-drawer-body {
+  display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px;
+}
+.saved-avatar-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px;
+}
+.saved-hero-tile {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 8px 4px 6px; border-radius: 10px; cursor: pointer; user-select: none;
+  background: var(--bg-soft); border: 1px solid var(--line);
+  transition: transform .12s, border-color .12s, background .12s, opacity .12s;
+}
+.saved-hero-tile:hover { transform: translateY(-1px); border-color: var(--line-2); opacity: 1 !important; }
+.saved-hero-tile.has-saved {
+  border-color: rgba(245,158,11,.48); background: rgba(245,158,11,.06);
+}
+.saved-hero-tile.no-saved { opacity: .58; }
+.saved-hero-tile.selected {
+  opacity: 1 !important; border-color: var(--accent-b);
+  box-shadow: 0 0 0 2px rgba(56,189,248,.32);
+  background: rgba(56,189,248,.12);
+}
+.saved-tile-img {
+  width: 50px; height: 50px; border-radius: 50%; object-fit: cover;
+  border: 2px solid var(--line-2); background: #0a101d;
+}
+.saved-hero-tile.has-saved .saved-tile-img { border-color: var(--accent); }
+.saved-hero-tile.selected .saved-tile-img { border-color: var(--accent-b); }
+.saved-tile-name {
+  font-size: 11px; font-weight: 700; color: var(--ink); text-align: center;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 0 2px;
+}
+.saved-tile-badge {
+  position: absolute; top: 4px; right: 4px;
+  font-size: 10px; font-weight: 800; line-height: 1; padding: 2px 5px; border-radius: 999px;
+  background: var(--accent); color: #111827; box-shadow: 0 2px 6px rgba(0,0,0,.45);
+}
+.saved-tile-sp {
+  position: absolute; top: 4px; left: 4px;
+  font-size: 9px; font-weight: 800; line-height: 1; padding: 2px 4px; border-radius: 4px;
+  background: rgba(168,85,247,.88); color: #fff;
+}
+.saved-section-divider {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 8px;
+  font-size: 11.5px; font-weight: 700; color: var(--ink-3); margin: 4px 0 2px;
+}
+.saved-section-divider::after {
+  content: ""; flex: 1; height: 1px; background: var(--line);
 }
 .saved-item {
   display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center;
@@ -1860,19 +1917,31 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
 
 <!-- 已儲存配置頁 -->
 <div id="pageSaved" class="page-section">
-  <section class="card" style="max-width:980px;margin:0 auto">
+  <section class="card" style="max-width:1120px;margin:0 auto">
     <div class="card-hd">
       <h2>📦 已儲存配置庫</h2>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="ghost sm" id="btnToggleAllSavedGroups">全部展開</button>
         <button class="primary sm" id="btnSaveCurrentFromSaved">+ 儲存目前配置</button>
         <button class="danger sm" id="btnClearSavedBuilds">全部清空</button>
       </div>
     </div>
-    <div style="font-size:12px;color:var(--ink-3);margin-bottom:12px;line-height:1.5">
-      在傷害試算頁點擊「儲存」或方案列的「💾 存配置」會自動將目前角色配置存到這裡，標題預設帶入 <b>附魔 / 武器 / 飾品</b>，可直接點擊標題手動改名，或一鍵匯回目前方案／新增為對比方案。
+
+    <div class="saved-filter-box">
+      <div class="saved-search-row">
+        <input type="text" id="savedHeroSearch" placeholder="🔍 搜尋英雄中文名 / 英文名 / 綽號（如：波波、25、奶騎、花T、魔劍、Freya、Luna）或配置標題…">
+        <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--ink-2);cursor:pointer;white-space:nowrap">
+          <input type="checkbox" id="savedOnlyWithBuilds">
+          <span>僅顯示有配裝</span>
+        </label>
+        <button type="button" class="ghost sm" id="btnResetSavedFilters">重設篩選</button>
+        <span id="savedFilterCount" style="font-size:11.5px;color:var(--ink-3);margin-left:auto"></span>
+      </div>
+      <div class="saved-chip-row" id="savedFactionChips"></div>
+      <div class="saved-chip-row" id="savedArmyChips"></div>
     </div>
-    <div id="savedBuildsList" class="saved-list"></div>
+
+    <div id="savedSelectedDrawer"></div>
+    <div id="savedBuildsList" class="saved-avatar-grid"></div>
   </section>
 </div>
 </main>
@@ -6232,172 +6301,426 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     else renderAll();
   }
 
-  const expandedSavedHeroKeys = new Set();
+  // 夢戰常見英雄綽號 / 簡繁別名表（用於中英＋綽號即時搜尋）
+  const HERO_NICKNAMES = {
+    "馬修": "主角 男主 傻帽 matthew",
+    "艾梅達": "粉毛 女主 吐槽妹 almeda",
+    "格尼爾": "黃毛 槍兵主角 grenier",
+    "艾爾文": "25 二五 25仔 艾爾紋 elwin",
+    "雪莉": "白毛 公主 落跑公主 cherie",
+    "利昂": "里昂 青龍 騎士王 leon",
+    "拉娜": "暗法 妹妹 lana",
+    "波贊魯": "波波 黑暗王子 暗王 bozel",
+    "露娜": "風神 弓騎 魔防女 luna",
+    "雷丁": "光輝T 反擊T ledin",
+    "巴爾加斯": "光頭 帝國光頭 vargas",
+    "巴恩哈特": "皇帝 帝國皇帝 bernhardt",
+    "亞魯特繆拉": "元帥 帝國元帥 altemuller",
+    "蒂亞莉絲": "奶騎 蘿莉奶 tiaris",
+    "莉亞娜": "再動奶 巫女 liana",
+    "雪露法妮爾": "大公主 雪露 shelfa shelfinel",
+    "安潔麗娜": "二公主 雙公主 angelina",
+    "古巨拉": "狗 大狗 聖獸 狗子 jugler",
+    "蘭迪烏斯": "蘭迪 村長 騎T landius",
+    "蘭芳特": "蘭方特 騎士光環 lanford",
+    "澤瑞達": "白毛刺 捉迷藏 zerida",
+    "歐米伽": "大腸 刺客 omega",
+    "羅澤希爾": "水晶奶 羅潔 女皇 rozen rozenciel",
+    "盧克蕾蒂婭": "盧克 人偶 傀儡師 lucretia",
+    "克里斯蒂安妮": "花T 公主T 玫瑰T christiane",
+    "希爾達": "黑皮T 槍騎T hilda",
+    "蕾伽爾": "雷伽爾 妹妹法 rachel",
+    "迪哈爾特": "二哈 起源主角 dieharte",
+    "芙蕾雅": "女僕 薔薇 固傷T 弗蕾雅 freya",
+    "克莉絲": "克里斯 聖職妹 chris",
+    "海恩": "傳送法 雜技師 hein",
+    "娜姆": "弓妹 天空射手 narm",
+    "埃格貝爾特": "老頭 光頭法 固傷法 egbert",
+    "基扎洛夫": "老頭 構造體 機甲老頭 gizarof",
+    "萊恩哈特": "劍帝 萊茵 軌跡劍帝 leonhardt",
+    "醒覺者": "覺醒者 大公主黑化 魔神 awakener",
+    "輝黯逆命者": "輝暗 逆命者 黑白妹",
+    "魔骸劍使": "魔劍 骷髏劍",
+    "幽瞳幻惑使": "幽瞳 幻惑使 芙拉基亞 LLR芙拉基亞 flakia",
+    "輝耀聖召使": "聖召使 獨角獸 索妮婭 LLR索妮婭",
+    "妮": "妮絲 鐵血女",
+    "妮絲蒂爾": "魔女 血魔女 listell",
+    "雅兒貝德": "雅兒 骨王女僕 albedo",
+    "安茲·烏爾·恭": "骨王 飛鼠 ainz",
+    "坂田銀時": "銀時 銀桑 銀魂 gintoki",
+    "艾希恩": "冰龍 龍女 eshean",
+    "伊索爾德": "火女 紅蓮 isolde",
+    "恩雅": "複製妹 鏡女 enya",
+    "格倫希爾": "小光頭 女光頭 grenhill",
+    "賽利卡": "奶媽 換命奶 celica",
+    "西布莉": "龍媽 亞龍 sibyl",
+    "露西": "星靈 妖尾 lucy",
+    "穆寧": "烏鴉 幻影 munin",
+    "瓊&康娜": "雙子 姐妹",
+    "霍夫曼": "盾男 王國之盾 hoffman",
+    "D-Boy": "宇宙騎士 迪博威 dboy",
+    "阿莉婭": "法師妹 aria",
+    "席爾娜": "烙印 罪罰",
+    "洛維娜大帝": "大帝 女帝",
+    "傑利奧魯&蕾拉": "黑騎士 情侶",
+    "維坦": "魔龍 維坦魔龍 wehttam",
+    "艾爾瑪": "聖光奶 鏡子奶 elma",
+    "盧古耐爾": "大主教 盧古 lugner",
+    "雪莉(SP)": "白毛 SP雪莉",
+  };
+
+  function normSearchStr(s) {
+    return String(s || "").toLowerCase()
+      .replace(/弗/g, "芙").replace(/赞/g, "贊").replace(/鲁/g, "魯")
+      .replace(/剑/g, "劍").replace(/圣/g, "聖").replace(/龙/g, "龍")
+      .replace(/骑/g, "騎").replace(/师/g, "師").replace(/兰/g, "蘭")
+      .replace(/艾尔/g, "艾爾").replace(/利亚/g, "利亞").replace(/里昂/g, "利昂")
+      .replace(/辉/g, "輝").replace(/暗/g, "黯");
+  }
+
+  const savedUiState = {
+    query: "",
+    factionId: 0,
+    armyTag: 0,
+    onlyWithBuilds: false,
+    selectedKey: "",
+  };
+
+  function heroMatchesSavedSearch(hero, rawQ, buildTitles = []) {
+    if (!rawQ) return true;
+    const q = normSearchStr(rawQ.trim());
+    if (!q) return true;
+    const parts = [
+      hero.name || "",
+      hero.name_eng || "",
+      hero.talent_name || "",
+      HERO_NICKNAMES[hero.name] || "",
+      ...(hero.jobs || []).map(j => `${j.name || ""} ${j.army_name || ""} ${j.talent_name || ""}`),
+      ...buildTitles,
+    ];
+    const hay = normSearchStr(parts.join(" "));
+    return q.split(/\s+/).every(tok => !tok || hay.includes(tok));
+  }
+
+  function renderSavedFilterChips() {
+    const fWrap = document.getElementById("savedFactionChips");
+    const aWrap = document.getElementById("savedArmyChips");
+    if (fWrap && GAME && Array.isArray(GAME.factions)) {
+      const chips = [
+        `<span class="saved-chip-lbl">陣營</span>`,
+        `<button type="button" class="filter-chip ${savedUiState.factionId === 0 ? "active" : ""}" data-sv-fac="0">全部</button>`,
+        ...GAME.factions.map(f => {
+          const ico = f.icon ? `<img src="${ICON_BASE}${encodeURIComponent(f.icon)}.webp" alt="" loading="lazy" onerror="this.remove()">` : "";
+          const shortNm = f.name === "光之起源" ? "起源" : (f.name.replace(/軍團|光環|聯盟|大師|直擊|彼端|樞紐|領域|轉生|輪迴|之輝|之起源/g, "") || f.name.slice(0, 2));
+          return `<button type="button" class="filter-chip ${savedUiState.factionId === f.id ? "active" : ""}" data-sv-fac="${f.id}" title="${escapeHtml(f.name)}">${ico}<span>${escapeHtml(shortNm)}</span></button>`;
+        }),
+      ];
+      fWrap.innerHTML = chips.join("");
+      fWrap.querySelectorAll("[data-sv-fac]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const fid = Number(btn.dataset.svFac) || 0;
+          savedUiState.factionId = (savedUiState.factionId === fid && fid !== 0) ? 0 : fid;
+          renderSavedBuildsPage();
+        });
+      });
+    }
+    if (aWrap && GAME && GAME.army_tags) {
+      const chips = [
+        `<span class="saved-chip-lbl">兵種</span>`,
+        `<button type="button" class="filter-chip ${savedUiState.armyTag === 0 ? "active" : ""}" data-sv-army="0">全部</button>`,
+        ...Object.entries(GAME.army_tags).map(([tag, nm]) => {
+          const tNum = Number(tag);
+          const stem = getArmyIconStem(tNum);
+          const ico = stem ? `<img src="${ICON_BASE}${encodeURIComponent(stem)}.webp" alt="" loading="lazy" onerror="this.remove()">` : "";
+          return `<button type="button" class="filter-chip ${savedUiState.armyTag === tNum ? "active" : ""}" data-sv-army="${tNum}">${ico}<span>${escapeHtml(nm)}</span></button>`;
+        }),
+      ];
+      aWrap.innerHTML = chips.join("");
+      aWrap.querySelectorAll("[data-sv-army]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const aid = Number(btn.dataset.svArmy) || 0;
+          savedUiState.armyTag = (savedUiState.armyTag === aid && aid !== 0) ? 0 : aid;
+          renderSavedBuildsPage();
+        });
+      });
+    }
+  }
 
   function renderSavedBuildsPage() {
     const list = loadSavedBuilds();
     updateSavedBuildsBadge(list.length);
-    const wrap = document.getElementById("savedBuildsList");
-    const toggleAllBtn = document.getElementById("btnToggleAllSavedGroups");
-    if (!wrap) return;
-    if (!list.length) {
-      if (toggleAllBtn) toggleAllBtn.style.display = "none";
-      wrap.innerHTML = `<div style="padding:28px;text-align:center;color:var(--ink-3);border:1px dashed var(--line);border-radius:10px">目前還沒有已儲存的配置。回到「⚔️ 傷害試算」點擊「儲存」或「💾 存配置」即可加入。</div>`;
-      return;
-    }
+    renderSavedFilterChips();
 
-    // Group saved builds by hero (preserving newest-first hero order)
-    const groupMap = new Map();
+    const wrap = document.getElementById("savedBuildsList");
+    const drawer = document.getElementById("savedSelectedDrawer");
+    const cntEl = document.getElementById("savedFilterCount");
+    if (!wrap) return;
+
+    // Group saved builds by hero key ("h_<id>" or "custom")
+    const byKey = new Map();
     for (const item of list) {
       const b = item.build || {};
       const hid = Number(b.heroId) || 0;
       const key = hid ? `h_${hid}` : "custom";
-      if (!groupMap.has(key)) {
-        const hero = hid ? HERO_MAP.get(hid) : null;
-        groupMap.set(key, {
-          key,
-          hero,
-          heroName: hero ? hero.name : "自訂數值",
-          items: [],
+      if (!byKey.has(key)) byKey.set(key, []);
+      byKey.get(key).push(item);
+    }
+
+    // Build tile list: custom (if any saved), then all GAME.heroes filtered
+    const savedTiles = [];
+    const otherTiles = [];
+
+    if (byKey.has("custom")) {
+      const cItems = byKey.get("custom");
+      const qOk = !savedUiState.query || normSearchStr("自訂數值 " + cItems.map(x => x.title || "").join(" ")).includes(normSearchStr(savedUiState.query));
+      if (qOk && savedUiState.factionId === 0 && savedUiState.armyTag === 0) {
+        savedTiles.push({ key: "custom", hero: null, name: "自訂數值", items: cItems });
+      }
+    }
+
+    const allHeroes = (GAME && GAME.heroes) || [];
+    for (const h of allHeroes) {
+      const key = `h_${h.id}`;
+      const items = byKey.get(key) || [];
+      if (savedUiState.onlyWithBuilds && !items.length) continue;
+      if (savedUiState.factionId > 0 && !(h.factions || []).includes(savedUiState.factionId)) continue;
+      if (savedUiState.armyTag > 0 && !(h.jobs || []).some(j => Number(j.army_tag) === savedUiState.armyTag)) continue;
+      if (!heroMatchesSavedSearch(h, savedUiState.query, items.map(x => x.title || ""))) continue;
+      const tile = { key, hero: h, name: h.name, items };
+      if (items.length) savedTiles.push(tile);
+      else otherTiles.push(tile);
+    }
+
+    // Sort saved hero tiles by count desc, then most recently saved
+    savedTiles.sort((a, b) => b.items.length - a.items.length);
+    // Sort unsaved heroes by rarity (SSR -> SR -> R -> N) then newest ID desc
+    const rOrd = { SSR: 0, SR: 1, R: 2, N: 3 };
+    otherTiles.sort((a, b) => (rOrd[a.hero.rank] ?? 9) - (rOrd[b.hero.rank] ?? 9) || b.hero.id - a.hero.id);
+
+    const allTiles = [...savedTiles, ...otherTiles];
+    if (cntEl) {
+      cntEl.textContent = `顯示 ${allTiles.length} 位英雄（${savedTiles.length} 位有存配裝，共 ${list.length} 組）`;
+    }
+
+    // Auto-select first saved hero if nothing selected or selection filtered out
+    if (savedUiState.selectedKey && !allTiles.some(t => t.key === savedUiState.selectedKey)) {
+      savedUiState.selectedKey = "";
+    }
+    if (!savedUiState.selectedKey && savedTiles.length) {
+      savedUiState.selectedKey = savedTiles[0].key;
+    }
+
+    // Render selected hero drawer
+    const selTile = allTiles.find(t => t.key === savedUiState.selectedKey);
+    if (drawer) {
+      if (!selTile) {
+        drawer.innerHTML = "";
+      } else {
+        const h = selTile.hero;
+        const facBadges = h && GAME && GAME.factions
+          ? (h.factions || []).map(fid => {
+              const f = GAME.factions.find(x => x.id === fid);
+              return f && f.icon ? `<img src="${ICON_BASE}${encodeURIComponent(f.icon)}.webp" title="${escapeHtml(f.name)}" style="width:18px;height:18px;vertical-align:middle" alt="" onerror="this.remove()">` : "";
+            }).join("")
+          : "";
+        const engTxt = h && h.name_eng ? `<span style="font-size:12px;color:var(--ink-3);font-weight:500">${escapeHtml(h.name_eng)}</span>` : "";
+        const itemsHtml = selTile.items.length
+          ? selTile.items.map(item => {
+              const b = item.build || {};
+              const sm = getActiveSummon(b);
+              const sk = SKILL_MAP.get(Number(b.skillId));
+              const res = RES_MAP.get(Number(b.resonanceId));
+              const w = EQUIP_MAP.get(Number(b.eqWeapon));
+              const o = EQUIP_MAP.get(Number(b.eqAcc));
+              const sol = SOLDIER_MAP.get(Number(b.soldierId));
+              const ovArmy = Number(b.armyTagOverride) > 0 && GAME && GAME.army_tags && GAME.army_tags[b.armyTagOverride];
+              const miniIcons = [res && res.icon, w && w.icon, o && o.icon, sk && sk.icon].filter(Boolean)
+                .map(ic => `<img src="${ICON_BASE}${encodeURIComponent(ic)}.webp" style="width:20px;height:20px;border-radius:4px;border:1px solid var(--line)" alt="" loading="lazy" onerror="this.remove()">`).join("");
+              const gc = b.gearCfg || item.profile;
+              const enSum = gc && gc.enchant ? ["w", "a", "h", "o"].reduce((s, k) => s + (Number(gc.enchant[k]?.pct) || 0), 0) : 0;
+              const metaParts = [
+                sm ? `召喚物：${sm.name}` : "",
+                ovArmy ? `兵種覆寫：${ovArmy}` : "",
+                b.gazeCounter10 ? "幽瞳+10%克制" : "",
+                sk ? `技能：${sk.name}` : "",
+                sol ? `士兵：${sol.name}` : "",
+                enSum ? `附魔${Math.round(enSum * 10) / 10}%` : "",
+                item.savedAt ? `存於 ${item.savedAt}` : "",
+              ].filter(Boolean).join(" · ");
+              return `<div class="saved-item">
+                <div style="min-width:0">
+                  <input type="text" class="saved-title-input" data-sv-title="${escapeHtml(item.savedId)}" value="${escapeHtml(item.title || "")}" placeholder="手動編輯配置名稱…">
+                  <div class="saved-meta">${miniIcons}<span>${escapeHtml(metaParts)}</span></div>
+                </div>
+                <div class="saved-actions">
+                  <button class="primary sm" data-sv-load="${escapeHtml(item.savedId)}">套用到目前方案</button>
+                  <button class="sm ghost" data-sv-add="${escapeHtml(item.savedId)}">+ 匯入為新方案</button>
+                  <button class="sm danger" data-sv-del="${escapeHtml(item.savedId)}">刪除</button>
+                </div>
+              </div>`;
+            }).join("")
+          : `<div style="padding:14px;text-align:center;color:var(--ink-3);font-size:12.5px">尚未儲存「${escapeHtml(selTile.name)}」的配裝。點右側「⚡ 在試算頁開啟」即可開始配裝並儲存。</div>`;
+
+        drawer.innerHTML = `<div class="saved-selected-drawer">
+          <div class="saved-drawer-hd">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              ${iconSlotHtml(h && h.icon, "lg", "hero", selTile.name)}
+              <div>
+                <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+                  <strong style="font-size:15px">${escapeHtml(selTile.name)}</strong>
+                  ${engTxt}
+                  ${facBadges}
+                  <span class="saved-hero-count" style="font-size:11px;padding:1px 7px;border-radius:999px;background:rgba(245,158,11,.18);color:var(--accent);font-weight:700">${selTile.items.length} 組配裝</span>
+                </div>
+                ${h ? `<div style="font-size:11.5px;color:var(--ink-3);margin-top:2px">${(h.jobs || []).map(j => `${j.name}(${j.army_name})`).join(" ／ ")}</div>` : ""}
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              ${h ? `<button type="button" class="sm primary" data-sv-open-hero="${h.id}">⚡ 在試算頁開啟</button>` : ""}
+              <button type="button" class="sm ghost" id="btnCloseSavedDrawer">✕ 收合</button>
+            </div>
+          </div>
+          <div class="saved-drawer-body">${itemsHtml}</div>
+        </div>`;
+
+        const closeBtn = drawer.querySelector("#btnCloseSavedDrawer");
+        if (closeBtn) closeBtn.addEventListener("click", () => { savedUiState.selectedKey = ""; renderSavedBuildsPage(); });
+        const openHeroBtn = drawer.querySelector("[data-sv-open-hero]");
+        if (openHeroBtn) {
+          openHeroBtn.addEventListener("click", () => {
+            const hid = Number(openHeroBtn.dataset.svOpenHero) || 0;
+            const targetH = HERO_MAP.get(hid);
+            if (!targetH) return;
+            const b = getActiveGearBuild();
+            if (!b) return;
+            b.heroId = hid;
+            const defJob = targetH.jobs.find(j => j.conn_id === targetH.default_job_conn_id) || targetH.jobs[0];
+            b.jobConnId = defJob ? defJob.conn_id : 0;
+            b.armyTagOverride = 0;
+            b.summonId = "";
+            b.dmgType = defJob && defJob.max_white_6star.Magic > defJob.max_white_6star.AT ? "magic" : "phys";
+            b.skillId = 0; b.passiveSkillIds = []; b.subEnabled = false;
+            pruneInvalidEquips(b);
+            applyGameDataToBuild(b, { keepManualBuffs: true });
+            syncCountersForBuild(b);
+            switchToPage("pageCalc");
+          });
+        }
+        drawer.querySelectorAll("[data-sv-title]").forEach(inp => {
+          inp.addEventListener("input", () => {
+            const cur = loadSavedBuilds();
+            const hit = cur.find(x => x.savedId === inp.dataset.svTitle);
+            if (hit) { hit.title = inp.value; persistSavedBuilds(cur); }
+          });
+        });
+        drawer.querySelectorAll("[data-sv-load]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const cur = loadSavedBuilds();
+            const hit = cur.find(x => x.savedId === btn.dataset.svLoad);
+            if (!hit || !hit.build) return;
+            const rawBuild = JSON.parse(JSON.stringify(hit.build));
+            if (!rawBuild.gearCfg && hit.profile) rawBuild.gearCfg = defaultBuildGearCfg(hit.profile);
+            const imported = makeBuild(rawBuild);
+            imported.id = Math.random().toString(36).slice(2, 9);
+            if (!state.builds.length) state.builds.push(imported);
+            else state.builds[state.activeBuildIdx] = imported;
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+            switchToPage("pageCalc");
+          });
+        });
+        drawer.querySelectorAll("[data-sv-add]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            if (state.builds.length >= 4) { alert("最多支援同時對比 4 組配裝。"); return; }
+            const cur = loadSavedBuilds();
+            const hit = cur.find(x => x.savedId === btn.dataset.svAdd);
+            if (!hit || !hit.build) return;
+            const rawBuild = JSON.parse(JSON.stringify(hit.build));
+            if (!rawBuild.gearCfg && hit.profile) rawBuild.gearCfg = defaultBuildGearCfg(hit.profile);
+            const imported = makeBuild(rawBuild);
+            imported.id = Math.random().toString(36).slice(2, 9);
+            state.builds.push(imported);
+            state.activeBuildIdx = state.builds.length - 1;
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+            switchToPage("pageCalc");
+          });
+        });
+        drawer.querySelectorAll("[data-sv-del]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const cur = loadSavedBuilds().filter(x => x.savedId !== btn.dataset.svDel);
+            persistSavedBuilds(cur);
+            renderSavedBuildsPage();
+          });
         });
       }
-      groupMap.get(key).items.push(item);
-    }
-    const groups = [...groupMap.values()];
-    if (toggleAllBtn) {
-      toggleAllBtn.style.display = "";
-      const allOpen = groups.every(g => expandedSavedHeroKeys.has(g.key));
-      toggleAllBtn.textContent = allOpen ? "全部收合" : "全部展開";
     }
 
-    wrap.innerHTML = groups.map(g => {
-      const isOpen = expandedSavedHeroKeys.has(g.key);
-      const previewText = g.items.slice(0, 3).map(it => it.title || "未命名配置").join(" ／ ")
-        + (g.items.length > 3 ? ` 等 ${g.items.length} 組` : "");
-      const bodyHtml = isOpen ? `<div class="saved-hero-body">${g.items.map(item => {
-        const b = item.build || {};
-        const sm = getActiveSummon(b);
-        const sk = SKILL_MAP.get(Number(b.skillId));
-        const res = RES_MAP.get(Number(b.resonanceId));
-        const w = EQUIP_MAP.get(Number(b.eqWeapon));
-        const o = EQUIP_MAP.get(Number(b.eqAcc));
-        const sol = SOLDIER_MAP.get(Number(b.soldierId));
-        const ovArmy = Number(b.armyTagOverride) > 0 && GAME && GAME.army_tags && GAME.army_tags[b.armyTagOverride];
-        const miniIcons = [res && res.icon, w && w.icon, o && o.icon, sk && sk.icon].filter(Boolean)
-          .map(ic => `<img src="${ICON_BASE}${encodeURIComponent(ic)}.webp" style="width:20px;height:20px;border-radius:4px;border:1px solid var(--line)" alt="" loading="lazy" onerror="this.remove()">`).join("");
-        const profTag = (() => {
-          const pr = item.profile;
-          if (!pr) return "";
-          const enSum = pr.enchant ? ["w", "a", "h", "o"].reduce((s, k) => s + (Number(pr.enchant[k]?.pct) || 0), 0) : 0;
-          const covObj = pr.covId ? COV_MAP.get(Number(pr.covId)) : null;
-          return `含養成(附魔${Math.round(enSum * 10) / 10}%${covObj ? "/" + covObj.name : ""})`;
-        })();
-        const metaParts = [
-          sm ? `召喚物：${sm.name}` : "",
-          ovArmy ? `兵種覆寫：${ovArmy}` : "",
-          b.gazeCounter10 ? "幽瞳+10%克制" : "",
-          sk ? `技能：${sk.name}` : "",
-          sol ? `士兵：${sol.name}` : "",
-          profTag,
-          item.savedAt ? `存於 ${item.savedAt}` : "",
-        ].filter(Boolean).join(" · ");
-        return `<div class="saved-item">
-          <div style="min-width:0">
-            <input type="text" class="saved-title-input" data-sv-title="${escapeHtml(item.savedId)}" value="${escapeHtml(item.title || "")}" placeholder="手動編輯配置名稱…">
-            <div class="saved-meta">${miniIcons}<span>${escapeHtml(metaParts)}</span></div>
-          </div>
-          <div class="saved-actions">
-            <button class="primary sm" data-sv-load="${escapeHtml(item.savedId)}">套用到目前方案</button>
-            <button class="sm ghost" data-sv-add="${escapeHtml(item.savedId)}">+ 匯入為新方案</button>
-            <button class="sm danger" data-sv-del="${escapeHtml(item.savedId)}">刪除</button>
-          </div>
-        </div>`;
-      }).join("")}</div>` : "";
-      return `<div class="saved-hero-group ${isOpen ? "open" : ""}" data-sv-group="${escapeHtml(g.key)}">
-        <div class="saved-hero-hd" data-sv-toggle="${escapeHtml(g.key)}">
-          <div>${iconSlotHtml(g.hero && g.hero.icon, "lg", "hero", g.heroName)}</div>
-          <div class="saved-hero-info">
-            <div class="saved-hero-title-row">
-              <span class="saved-hero-name">${escapeHtml(g.heroName)}</span>
-              <span class="saved-hero-count">${g.items.length} 組配裝</span>
-            </div>
-            <div class="saved-hero-preview">${escapeHtml(previewText)}</div>
-          </div>
-          <span class="saved-hero-chev">▸</span>
-        </div>
-        ${bodyHtml}
+    // Render avatar grid
+    if (!allTiles.length) {
+      wrap.innerHTML = `<div style="grid-column:1/-1;padding:28px;text-align:center;color:var(--ink-3);border:1px dashed var(--line);border-radius:10px">找不到符合條件的英雄，請嘗試更改搜尋關鍵字或清除陣營／兵種篩選。</div>`;
+      return;
+    }
+
+    const renderTile = (t) => {
+      const isSel = t.key === savedUiState.selectedKey;
+      const hasS = t.items.length > 0;
+      const h = t.hero;
+      const imgHtml = h && h.icon
+        ? `<img class="saved-tile-img" src="${ICON_BASE}${encodeURIComponent(h.icon)}.webp" alt="${escapeHtml(t.name)}" loading="lazy" onerror="this.style.opacity='.25'">`
+        : `<div class="saved-tile-img" style="display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--ink-3)">⚙</div>`;
+      const badge = hasS ? `<span class="saved-tile-badge">×${t.items.length}</span>` : "";
+      const spTag = h && h.has_sp ? `<span class="saved-tile-sp">SP</span>` : "";
+      const tip = h ? `${h.name}${h.name_eng ? " (" + h.name_eng + ")" : ""} · ${t.items.length} 組配裝` : `${t.name} · ${t.items.length} 組配裝`;
+      return `<div class="saved-hero-tile ${hasS ? "has-saved" : "no-saved"} ${isSel ? "selected" : ""}" data-sv-pick="${escapeHtml(t.key)}" title="${escapeHtml(tip)}">
+        ${spTag}${badge}${imgHtml}
+        <div class="saved-tile-name">${escapeHtml(t.name)}</div>
       </div>`;
-    }).join("");
+    };
 
-    wrap.querySelectorAll("[data-sv-toggle]").forEach(hd => {
-      hd.addEventListener("click", () => {
-        const k = hd.dataset.svToggle;
-        if (expandedSavedHeroKeys.has(k)) expandedSavedHeroKeys.delete(k);
-        else expandedSavedHeroKeys.add(k);
+    const gridParts = [];
+    if (savedTiles.length) {
+      gridParts.push(`<div class="saved-section-divider">⭐ 已有配裝（${savedTiles.length} 位）</div>`);
+      gridParts.push(...savedTiles.map(renderTile));
+    }
+    if (otherTiles.length) {
+      gridParts.push(`<div class="saved-section-divider">全部英雄（${otherTiles.length} 位）</div>`);
+      gridParts.push(...otherTiles.map(renderTile));
+    }
+    wrap.innerHTML = gridParts.join("");
+    wrap.querySelectorAll("[data-sv-pick]").forEach(el => {
+      el.addEventListener("click", () => {
+        const k = el.dataset.svPick;
+        savedUiState.selectedKey = (savedUiState.selectedKey === k) ? "" : k;
         renderSavedBuildsPage();
-      });
-    });
-    wrap.querySelectorAll("[data-sv-title]").forEach(inp => {
-      inp.addEventListener("input", () => {
-        const cur = loadSavedBuilds();
-        const hit = cur.find(x => x.savedId === inp.dataset.svTitle);
-        if (hit) {
-          hit.title = inp.value;
-          persistSavedBuilds(cur);
+        if (savedUiState.selectedKey && drawer) {
+          drawer.scrollIntoView({ behavior: "smooth", block: "nearest" });
         }
-      });
-    });
-    wrap.querySelectorAll("[data-sv-load]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const cur = loadSavedBuilds();
-        const hit = cur.find(x => x.savedId === btn.dataset.svLoad);
-        if (!hit || !hit.build) return;
-        const rawBuild = JSON.parse(JSON.stringify(hit.build));
-        if (!rawBuild.gearCfg && hit.profile) rawBuild.gearCfg = defaultBuildGearCfg(hit.profile);
-        const imported = makeBuild(rawBuild);
-        imported.id = Math.random().toString(36).slice(2, 9);
-        if (!state.builds.length) state.builds.push(imported);
-        else state.builds[state.activeBuildIdx] = imported;
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
-        switchToPage("pageCalc");
-      });
-    });
-    wrap.querySelectorAll("[data-sv-add]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        if (state.builds.length >= 4) { alert("最多支援同時對比 4 組配裝。"); return; }
-        const cur = loadSavedBuilds();
-        const hit = cur.find(x => x.savedId === btn.dataset.svAdd);
-        if (!hit || !hit.build) return;
-        const rawBuild = JSON.parse(JSON.stringify(hit.build));
-        if (!rawBuild.gearCfg && hit.profile) rawBuild.gearCfg = defaultBuildGearCfg(hit.profile);
-        const imported = makeBuild(rawBuild);
-        imported.id = Math.random().toString(36).slice(2, 9);
-        state.builds.push(imported);
-        state.activeBuildIdx = state.builds.length - 1;
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
-        switchToPage("pageCalc");
-      });
-    });
-    wrap.querySelectorAll("[data-sv-del]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const cur = loadSavedBuilds().filter(x => x.savedId !== btn.dataset.svDel);
-        persistSavedBuilds(cur);
-        renderSavedBuildsPage();
       });
     });
   }
 
-  const btnToggleAllSaved = document.getElementById("btnToggleAllSavedGroups");
-  if (btnToggleAllSaved) {
-    btnToggleAllSaved.addEventListener("click", () => {
-      const list = loadSavedBuilds();
-      const keys = [...new Set(list.map(it => {
-        const hid = Number((it.build || {}).heroId) || 0;
-        return hid ? `h_${hid}` : "custom";
-      }))];
-      const allOpen = keys.length > 0 && keys.every(k => expandedSavedHeroKeys.has(k));
-      if (allOpen) expandedSavedHeroKeys.clear();
-      else keys.forEach(k => expandedSavedHeroKeys.add(k));
+  const savedSearchInp = document.getElementById("savedHeroSearch");
+  if (savedSearchInp) {
+    savedSearchInp.addEventListener("input", e => {
+      savedUiState.query = e.target.value || "";
+      renderSavedBuildsPage();
+    });
+  }
+  const savedOnlyChk = document.getElementById("savedOnlyWithBuilds");
+  if (savedOnlyChk) {
+    savedOnlyChk.addEventListener("change", e => {
+      savedUiState.onlyWithBuilds = e.target.checked;
+      renderSavedBuildsPage();
+    });
+  }
+  const btnResetSavedF = document.getElementById("btnResetSavedFilters");
+  if (btnResetSavedF) {
+    btnResetSavedF.addEventListener("click", () => {
+      savedUiState.query = "";
+      savedUiState.factionId = 0;
+      savedUiState.armyTag = 0;
+      savedUiState.onlyWithBuilds = false;
+      if (savedSearchInp) savedSearchInp.value = "";
+      if (savedOnlyChk) savedOnlyChk.checked = false;
       renderSavedBuildsPage();
     });
   }

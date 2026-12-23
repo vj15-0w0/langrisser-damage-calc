@@ -55,6 +55,8 @@ ICON_BUNDLES = [
     "begin_ui_icon_enchantment_abs",
     "ui_terrainimage_abs",
     "begin_ui_terrainimage_abs",
+    "ui_icon_keyword_abs",
+    "begin_ui_icon_keyword_abs",
 ]
 
 
@@ -302,6 +304,9 @@ def run_extract_icons(
     for aicon in data.get("army_icons", {}).values():
         if aicon:
             needed.add(aicon)
+    for fac in data.get("factions", []):
+        if fac.get("icon"):
+            needed.add(fac["icon"])
     for x in EXTRA_UI_ICONS:
         needed.add(x)
 
