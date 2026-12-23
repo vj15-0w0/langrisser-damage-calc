@@ -33,6 +33,213 @@ def load_data():
     return json.loads(payload)
 
 
+JS_KEYWORDS_AND_BUILTINS = {
+    # Keywords / syntax
+    "if", "else", "for", "while", "do", "switch", "case", "catch", "try", "finally",
+    "return", "typeof", "void", "delete", "new", "function", "async", "await", "throw",
+    "in", "of", "instanceof", "class", "super", "import", "export", "yield",
+    # JS / Browser builtins
+    "Number", "String", "Boolean", "Array", "Object", "Map", "Set", "WeakMap", "WeakSet",
+    "Math", "JSON", "Date", "RegExp", "Error", "TypeError", "RangeError", "Promise", "Symbol",
+    "BigInt", "Intl", "Proxy", "Reflect", "Uint8Array", "Int32Array", "Float64Array",
+    "parseInt", "parseFloat", "isNaN", "isFinite", "encodeURIComponent", "decodeURIComponent",
+    "encodeURI", "decodeURI", "setTimeout", "clearTimeout", "setInterval", "clearInterval",
+    "requestAnimationFrame", "cancelAnimationFrame", "queueMicrotask", "structuredClone",
+    "alert", "confirm", "prompt", "FileReader", "URL", "URLSearchParams", "Blob", "File",
+    "FormData", "Headers", "Request", "Response", "fetch", "AbortController", "Event",
+    "CustomEvent", "MutationObserver", "ResizeObserver", "IntersectionObserver",
+    "getComputedStyle", "matchMedia", "atob", "btoa", "console", "document", "window",
+    "localStorage", "sessionStorage", "navigator", "location", "history", "performance",
+}
+
+
+def _strip_js_comments_and_strings(js: str) -> str:
+    """Strip comments and non-interpolated string contents while preserving ${...} expressions."""
+    out = []
+    i = 0
+    n = len(js)
+    # Track brace depth inside template literal ${...}
+    tpl_brace_stack = []
+    while i < n:
+        c = js[i]
+        nxt = js[i + 1] if i + 1 < n else ""
+        # Line comment
+        if c == "/" and nxt == "/":
+            i += 2
+            while i < n and js[i] != "\n":
+                i += 1
+            out.append("\n")
+            continue
+        # Block comment
+        if c == "/" and nxt == "*":
+            i += 2
+            while i + 1 < n and not (js[i] == "*" and js[i + 1] == "/"):
+                if js[i] == "\n":
+                    out.append("\n")
+                i += 1
+            i += 2
+            out.append(" ")
+            continue
+        # Single / double quoted string
+        if c in ("'", '"'):
+            q = c
+            i += 1
+            while i < n and js[i] != q:
+                if js[i] == "\\":
+                    i += 2
+                else:
+                    i += 1
+            i += 1
+            out.append(" ")
+            continue
+        # Regex literal heuristic: '/' after operator/keyword/paren/comma/colon/semicolon/newline
+        if c == "/" and nxt not in ("/", "*"):
+            prev_sig = ""
+            for ch in reversed(out):
+                if ch.strip():
+                    prev_sig = ch.strip()[-1]
+                    break
+            if prev_sig in ("", "(", "[", "{", ",", ";", ":", "=", "!", "?", "&", "|", "+", "-", "*", "%", "^", "~"):
+                i += 1
+                in_cls = False
+                while i < n:
+                    rc = js[i]
+                    if rc == "\\":
+                        i += 2
+                        continue
+                    if rc == "[":
+                        in_cls = True
+                    elif rc == "]":
+                        in_cls = False
+                    elif rc == "/" and not in_cls:
+                        i += 1
+                        while i < n and js[i].isalpha():
+                            i += 1
+                        break
+                    elif rc == "\n":
+                        break
+                    i += 1
+                out.append(" ")
+                continue
+        # Template literal start
+        if c == "`":
+            i += 1
+            while i < n:
+                tc = js[i]
+                if tc == "\\":
+                    i += 2
+                    continue
+                if tc == "$" and i + 1 < n and js[i + 1] == "{":
+                    tpl_brace_stack.append(1)
+                    out.append(" ( ")
+                    i += 2
+                    break
+                if tc == "`":
+                    i += 1
+                    out.append(" ")
+                    break
+                if tc == "\n":
+                    out.append("\n")
+                i += 1
+            continue
+        # Track braces when inside ${...} of a template literal
+        if tpl_brace_stack:
+            if c == "{":
+                tpl_brace_stack[-1] += 1
+                out.append(c)
+                i += 1
+                continue
+            if c == "}":
+                tpl_brace_stack[-1] -= 1
+                if tpl_brace_stack[-1] == 0:
+                    tpl_brace_stack.pop()
+                    out.append(" ) ")
+                    i += 1
+                    # Resume consuming template literal text
+                    while i < n:
+                        tc = js[i]
+                        if tc == "\\":
+                            i += 2
+                            continue
+                        if tc == "$" and i + 1 < n and js[i + 1] == "{":
+                            tpl_brace_stack.append(1)
+                            out.append(" ( ")
+                            i += 2
+                            break
+                        if tc == "`":
+                            i += 1
+                            out.append(" ")
+                            break
+                        if tc == "\n":
+                            out.append("\n")
+                        i += 1
+                    continue
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def audit_html_and_js() -> list[str]:
+    errs = []
+    for fn in ("index.html", "langrisser_damage_calc.html", "langrisser_damage_calc_standalone.html"):
+        p = ROOT / fn
+        if not p.exists():
+            errs.append(f"HTML missing: {fn}")
+            continue
+        t = p.read_text(encoding="utf-8")
+        if t.count("</script>") != 2:
+            errs.append(f"{fn}: expected </script>==2, got {t.count('</script>')}")
+        if "../icons/" in t or "../langrisser_calc_data.js" in t:
+            errs.append(f"{fn}: relative prototype path leak detected")
+        ids_def = set(re.findall(r'id="([^"]+)"', t))
+        ids_ref = set(re.findall(r'getElementById\("([^"]+)"\)', t))
+        missing = sorted(ids_ref - ids_def)
+        if missing:
+            errs.append(f"{fn}: missing DOM IDs referenced by getElementById: {missing[:8]}")
+
+    idx_path = ROOT / "index.html"
+    if idx_path.exists():
+        html = idx_path.read_text(encoding="utf-8")
+        scripts = re.findall(r"<script>([\s\S]*?)</script>", html)
+        if scripts:
+            js_clean = _strip_js_comments_and_strings(scripts[-1])
+            defined = set(JS_KEYWORDS_AND_BUILTINS)
+            # function declarations & expressions
+            defined.update(re.findall(r"\bfunction\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\(", js_clean))
+            # const / let / var declarations
+            defined.update(re.findall(r"\b(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)", js_clean))
+            # destructured { a, b } or [a, b]
+            for blk in re.findall(r"\b(?:const|let|var)\s*[\{\[]([^\}\]]+)[\}\]]", js_clean):
+                defined.update(re.findall(r"[A-Za-z_$][A-Za-z0-9_$]*", blk))
+            # function / arrow parameters
+            for pblk in re.findall(r"\(([^()]{0,160})\)\s*(?:=>|\{)", js_clean):
+                defined.update(re.findall(r"[A-Za-z_$][A-Za-z0-9_$]*", pblk))
+            for single_p in re.findall(r"\b([A-Za-z_$][A-Za-z0-9_$]*)\s*=>", js_clean):
+                defined.add(single_p)
+            # Standalone function calls: not preceded by '.' and not a method def like 'foo(x) {'
+            called = set()
+            for m in re.finditer(r"(?<![.\w$])([A-Za-z_$][A-Za-z0-9_$]*)\s*\(", js_clean):
+                name = m.group(1)
+                # Skip object method definitions `name(...) {`
+                after_pos = m.end()
+                depth = 1
+                j = after_pos
+                while j < len(js_clean) and depth > 0:
+                    if js_clean[j] == "(":
+                        depth += 1
+                    elif js_clean[j] == ")":
+                        depth -= 1
+                    j += 1
+                rest = js_clean[j : j + 6].lstrip()
+                if rest.startswith("{"):
+                    continue
+                called.add(name)
+            undef = sorted(called - defined)
+            if undef:
+                errs.append(f"index.html JS calls undefined function(s): {undef}")
+    return errs
+
+
 def run_audit(verbose: bool = True) -> int:
     data = load_data()
     heroes = data.get("heroes", [])
@@ -220,6 +427,10 @@ def run_audit(verbose: bool = True) -> int:
                 dangling.append((h["id"], h["name"], sid))
     if dangling:
         errors.append(f"Dangling hero skill IDs ({len(dangling)}): {dangling[:8]}")
+
+    # 8. HTML build invariants & JS undefined-function static check on index.html
+    js_errors = audit_html_and_js()
+    errors.extend(js_errors)
 
     if verbose:
         print(f"=== Langrisser Calc Data Audit ===")
