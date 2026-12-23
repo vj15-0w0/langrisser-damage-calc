@@ -33,7 +33,9 @@
 python extract_game_data.py "你的 LangrisserPc 路徑"
 ```
 
-或直接雙擊 `更新遊戲資料.bat`，腳本會自動讀取最新熱更包重新生成 `langrisser_calc_data.json`、`langrisser_calc_data.js` 與 `langrisser_damage_calc_standalone.html`。
+或直接雙擊 `更新遊戲資料.bat`，腳本會自動讀取最新熱更包重新生成 `langrisser_calc_data.json`、`langrisser_calc_data.js` 與 `langrisser_damage_calc_standalone.html`，並補齊缺少的圖示。需要 Python 3 與 Pillow（未安裝 Pillow 時會詢問是否安裝，也可只更新資料）。
+
+不想安裝 Python 的話，可選用 [`LangrisserUpdater.exe`](https://github.com/vj15-0w0/langrisser-damage-calc/releases/tag/updater-latest)，放到計算器資料夾中執行即可。exe 未經數位簽章，部分電腦可能會跳出警告或封鎖；被擋時請改用 `更新遊戲資料.bat` 或線上版。
 
 ---
 
