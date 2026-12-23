@@ -139,6 +139,13 @@ def run_audit(verbose: bool = True) -> int:
         if not cs or not cs.get("is_attack") or bool(cs.get("is_magic")) != want_mag:
             errors.append(f"Sentinel fail: 靈宗秘錄 child {csid} missing or wrong is_magic={want_mag}")
 
+    # 5d. Mutual exclusivity check: 風神領域 (12054) & 風之纏繞 (10420) must share excl_groups
+    s_w1, s_w2 = skills.get("12054"), skills.get("10420")
+    if s_w1 and s_w2:
+        g1, g2 = set(s_w1.get("excl_groups") or []), set(s_w2.get("excl_groups") or [])
+        if not (g1 & g2):
+            errors.append(f"Sentinel fail: 12054 風神領域 & 10420 風之纏繞 must share excl_groups (got {g1} vs {g2})")
+
     # 6. Hero job white stats completeness
     bad_jobs = []
     for h in heroes:

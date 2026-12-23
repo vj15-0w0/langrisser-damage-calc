@@ -3771,8 +3771,13 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
               if (hasUnl) { tagTxt = "變身/解鎖"; toneCls = "tone-amber"; }
               else if (hasConv) { tagTxt = formatConvShort(ps.stat_conversions); toneCls = "tone-green"; }
               const unlTip = hasUnl ? `\n🔓 勾選後解鎖：${ps.unlocks_skills.map(id => (SKILL_MAP.get(id) || {}).name || id).join("、")}` : "";
+              const psExcl = Array.isArray(ps.excl_groups) ? ps.excl_groups : [];
+              const exclPeers = psExcl.length
+                ? passiveCandidates.filter(other => other.id !== ps.id && Array.isArray(other.excl_groups) && other.excl_groups.some(g => psExcl.includes(g))).map(o => o.name)
+                : [];
+              const exclTip = exclPeers.length ? `\n⚠️ 與【${exclPeers.join("、")}】互斥，僅可擇一啟用` : "";
               const ico = ps.icon ? `<img src="${ICON_BASE}${encodeURIComponent(ps.icon)}.webp" alt="" loading="lazy" onerror="this.remove()">` : UI_SVG.skill;
-              return `<button type="button" class="status-pill ${toneCls} ${on ? "on" : ""}" data-passive-skill="${ps.id}" title="${escapeHtml((ps.desc || "").slice(0, 140) + unlTip)}${isSameAsAct ? "（已為主技能，勾選不重複計算）" : ""}">
+              return `<button type="button" class="status-pill ${toneCls} ${on ? "on" : ""}" data-passive-skill="${ps.id}" title="${escapeHtml((ps.desc || "").slice(0, 140) + unlTip + exclTip)}${isSameAsAct ? "（已為主技能，勾選不重複計算）" : ""}">
                 <span class="sp-check">✓</span>
                 <span class="sp-ico">${ico}</span>
                 <span>${escapeHtml(ps.name)}</span>
@@ -4511,6 +4516,26 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
             b.subEnabled = false;
           }
         } else {
+          const addedSk = SKILL_MAP.get(sid);
+          const addedExcl = (addedSk && Array.isArray(addedSk.excl_groups)) ? addedSk.excl_groups : [];
+          if (addedExcl.length) {
+            const removedIds = [];
+            b.passiveSkillIds = b.passiveSkillIds.filter(otherId => {
+              const osk = SKILL_MAP.get(Number(otherId));
+              const oExcl = (osk && Array.isArray(osk.excl_groups)) ? osk.excl_groups : [];
+              const conflict = oExcl.some(g => addedExcl.includes(g));
+              if (conflict) removedIds.push(Number(otherId));
+              return !conflict;
+            });
+            const curSk = b.skillId ? SKILL_MAP.get(Number(b.skillId)) : null;
+            if (curSk && curSk.requires_state && removedIds.includes(Number(curSk.requires_state.skill_id))) {
+              b.skillId = 0;
+              b.skillMult = 1.0;
+              b.isAoe = false;
+              b.hits = 20;
+              b.subEnabled = false;
+            }
+          }
           b.passiveSkillIds.push(sid);
         }
         syncCountersForBuild(b);

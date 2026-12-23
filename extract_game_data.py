@@ -986,6 +986,34 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
 
     EXCHANGE_PROP_MAP = {1: "AT", 2: "Magic", 3: "DF", 4: "MagicDF", 5: "DEX", 7: "HP"}
     NESTED_BUFF_TYPES = (40, 34, 73, 7, 52, 27, 125, 145)
+    GENERIC_EXCL_SUBTYPES = {0, None, 1100, 1200, 1300, 1400, 1500, 2890, 5019, 10503, 11800}
+
+    def collect_excl_subtypes_from_buff_ids(buff_ids, depth=0, visited=None):
+        if visited is None:
+            visited = set()
+        if depth > 4:
+            return set()
+        out = set()
+        for bid in buff_ids:
+            if not bid or bid in visited:
+                continue
+            visited.add(bid)
+            bobj = buffs_by_id.get(bid)
+            if not bobj:
+                continue
+            bt = bobj.get("BuffType")
+            st = bobj.get("SubType")
+            if bt in (32, 70, 71, 196) and st and st not in GENERIC_EXCL_SUBTYPES:
+                out.add(f"st_{st}")
+            if bt in NESTED_BUFF_TYPES:
+                nested = []
+                for fk in ("BuffTypeParam2", "BuffTypeParam4", "BuffTypeParam5", "BuffTypeParam6"):
+                    for nv in as_list(bobj.get(fk)):
+                        if isinstance(nv, int) and nv in buffs_by_id:
+                            nested.append(nv)
+                if nested:
+                    out.update(collect_excl_subtypes_from_buff_ids(nested, depth + 1, visited))
+        return out
 
     def collect_stat_conversions_from_buff_ids(buff_ids, depth=0, visited=None):
         if visited is None:
@@ -1435,6 +1463,16 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                 bool(stat_convs)
                 or type_text in ("支援", "超絕強化", "變身", "主動")
             )
+            excl_groups = set()
+            if not is_attack:
+                excl_groups.update(collect_excl_subtypes_from_buff_ids(all_b_ids))
+                for c in stat_convs:
+                    if c.get("replace"):
+                        excl_groups.add(f"replace_{c['dst']}")
+                    elif c.get("buff_name"):
+                        excl_groups.add(f"conv_{c['buff_name']}_{c['src']}_{c['dst']}")
+                if type_text == "超絕強化":
+                    excl_groups.add("faction_buff")
             active_skills_map[sid] = {
                 "id": sid,
                 "name": s.get("Name", ""),
@@ -1455,6 +1493,7 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                 "segments": segments,
                 "restrain": r_list,
                 "stat_conversions": stat_convs,
+                "excl_groups": sorted(excl_groups),
             }
         return sid
 
