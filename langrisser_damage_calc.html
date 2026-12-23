@@ -1885,7 +1885,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       <button class="ghost sm" id="btnOcrClose" type="button">✕ 關閉</button>
     </div>
     <div style="font-size:12px;color:var(--ink-3);margin-bottom:10px;line-height:1.5">
-      支援<b>雙圖一鍵匯入</b>：把遊戲的<b>「英雄屬性面板」</b>與<b>「裝備一覽」</b>兩張圖依序按 <code>Ctrl + V</code> 貼進來（或拖放／選檔），自動識別<b>英雄＋SP職業、4 件裝備（含 SP 裝）、附魔色系、攻/智/防/魔防/技巧 白+綠字</b>！純瀏覽器端運算，完全不碰遊戲程式。
+      支援<b>雙圖一鍵匯入（不分順序）</b>：把遊戲的<b>「英雄屬性面板」</b>與<b>「裝備一覽」</b>兩張圖隨意順序按 <code>Ctrl + V</code> 貼進來（或拖放／選檔），會自動判別哪張是面板／裝備並識別<b>英雄＋SP職業、4 件裝備（含 SP 裝）、附魔色系、攻/智/防/魔防/技巧 白+綠字</b>！
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
       <div class="seg" id="ocrModeSeg">
@@ -6878,6 +6878,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
 
   // ---------------- Screenshot OCR Modal (2-Image Auto-Fill + Single Enchant, Client-Side Only) ----------------
   let ocrWorkerPromise = null;
+  let ocrDigitWorkerPromise = null;
   let ocrMode = "dual";
   let ocrLastImgEl = null;
   let ocrHeroImg = null;
@@ -6903,13 +6904,13 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
   async function getOcrWorker(onStatus) {
     if (!ocrWorkerPromise) {
       ocrWorkerPromise = (async () => {
-        onStatus("正在載入 OCR 引擎（僅首次需要下載繁中模型，瀏覽器會自動快取）…");
+        onStatus("正在載入中文 OCR 引擎（僅首次需要下載模型，瀏覽器會自動快取）…");
         const T = await loadTesseractScript();
-        const worker = await T.createWorker("chi_tra+eng", 1, {
+        const worker = await T.createWorker("chi_tra", 1, {
           logger: m => {
             if (m && m.status) {
               const pct = typeof m.progress === "number" ? ` ${Math.round(m.progress * 100)}%` : "";
-              onStatus(`辨識進度：${m.status}${pct}`);
+              onStatus(`中文辨識：${m.status}${pct}`);
             }
           },
         });
@@ -6920,6 +6921,22 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       });
     }
     return ocrWorkerPromise;
+  }
+
+  async function getDigitOcrWorker(onStatus) {
+    if (!ocrDigitWorkerPromise) {
+      ocrDigitWorkerPromise = (async () => {
+        onStatus("正在載入數字 OCR 引擎…");
+        const T = await loadTesseractScript();
+        const worker = await T.createWorker("eng", 1);
+        await worker.setParameters({ tessedit_char_whitelist: "0123456789+", tessedit_pageseg_mode: "7" });
+        return worker;
+      })().catch(err => {
+        ocrDigitWorkerPromise = null;
+        throw err;
+      });
+    }
+    return ocrDigitWorkerPromise;
   }
 
   function cropAndBinarize(img, rx0, ry0, rx1, ry1, binMode = "darkbox", padPx = 14) {
@@ -6956,10 +6973,10 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 255;
       }
     } else if (binMode === "ribbon_white") {
-      // Equip overview dark-brown ribbon: pure white text (high min(R,G,B)) only, ignore beige border
+      // Equip overview dark-brown ribbon: soft anti-aliased grayscale inversion of white text (preserves Chinese strokes for LSTM)
       for (let i = 0; i < d.length; i += 4) {
         const minC = Math.min(d[i], d[i + 1], d[i + 2]);
-        const v = minC >= 188 ? 0 : 255;
+        const v = minC <= 130 ? 255 : Math.max(0, Math.round((220 - minC) * (255 / 90)));
         d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 255;
       }
     } else if (binMode === "darkbox") {
@@ -6985,8 +7002,8 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
   }
 
   function detectEquipRibbonBands(img) {
-    // Scan dark brown ribbon edge (x=0.44..0.50) to lock onto the exact 4 name ribbons even with crop offsets
-    const cv = cropAndBinarize(img, 0.44, 0.08, 0.50, 0.85, "none", 0);
+    // Scan full-height dark brown ribbon body (x=0.50..0.53, left of centered text) to get exact 42px height with zero parchment border
+    const cv = cropAndBinarize(img, 0.50, 0.08, 0.53, 0.85, "none", 0);
     const d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data;
     const bands = [];
     let inB = false, st = 0;
@@ -7000,15 +7017,16 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       if (avg < 138 && !inB) { inB = true; st = y; }
       else if (avg >= 138 && inB) {
         inB = false;
-        if (y - st >= cv.height * 0.022) {
-          const y0 = 0.08 + (st / cv.height) * 0.77;
-          const y1 = 0.08 + (y / cv.height) * 0.77;
+        if (y - st >= cv.height * 0.03) {
+          const inset = 0.002;
+          const y0 = 0.08 + (st / cv.height) * 0.77 + inset;
+          const y1 = 0.08 + (y / cv.height) * 0.77 - inset;
           bands.push([y0, y1]);
         }
       }
     }
     if (bands.length === 4) return bands;
-    return [[0.140, 0.172], [0.340, 0.371], [0.539, 0.571], [0.739, 0.770]];
+    return [[0.136, 0.174], [0.336, 0.374], [0.536, 0.574], [0.736, 0.774]];
   }
 
   function detectHeroStatRowBands(img) {
@@ -7122,6 +7140,97 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       }
     }
     return best && best.score >= 30 ? best : null;
+  }
+
+  const ocrEquipIconCache = new Map();
+
+  function loadEquipIconRgba24(iconStem) {
+    if (!iconStem) return Promise.resolve(null);
+    if (ocrEquipIconCache.has(iconStem)) return ocrEquipIconCache.get(iconStem);
+    const prom = new Promise(resolve => {
+      const im = new Image();
+      im.crossOrigin = "anonymous";
+      im.onload = () => {
+        try {
+          const cv = document.createElement("canvas");
+          cv.width = 24; cv.height = 24;
+          const ctx = cv.getContext("2d", { willReadFrequently: true });
+          ctx.drawImage(im, 0, 0, 24, 24);
+          resolve(ctx.getImageData(0, 0, 24, 24).data);
+        } catch { resolve(null); }
+      };
+      im.onerror = () => resolve(null);
+      im.src = `${ICON_BASE}${encodeURIComponent(iconStem)}.webp`;
+    });
+    ocrEquipIconCache.set(iconStem, prom);
+    return prom;
+  }
+
+  function normDot(a, b) {
+    const n = a.length;
+    if (n < 30) return 0;
+    let ma = 0, mb = 0;
+    for (let i = 0; i < n; i++) { ma += a[i]; mb += b[i]; }
+    ma /= n; mb /= n;
+    let dot = 0, na = 0, nb = 0;
+    for (let i = 0; i < n; i++) {
+      const da = a[i] - ma, db = b[i] - mb;
+      dot += da * db; na += da * da; nb += db * db;
+    }
+    return (na > 0 && nb > 0) ? dot / Math.sqrt(na * nb) : 0;
+  }
+
+  async function matchEquipHybrid(img, slot, ocrText, preferSp) {
+    if (!GAME || !GAME.equips) return 0;
+    const pool = GAME.equips.filter(e => e.slot === slot);
+    // Crop inner equip icon square (excluding SSR border & bottom stars)
+    const y0s = [0.112, 0.312, 0.512, 0.712];
+    const y0 = y0s[slot] ?? 0.112;
+    let cropRgba = null;
+    try {
+      const cv = document.createElement("canvas");
+      cv.width = 24; cv.height = 24;
+      const ctx = cv.getContext("2d", { willReadFrequently: true });
+      const sw = img.naturalWidth || img.width || 1;
+      const sh = img.naturalHeight || img.height || 1;
+      ctx.drawImage(img, sw * 0.205, sh * y0, sw * 0.183, sh * 0.140, 0, 0, 24, 24);
+      cropRgba = ctx.getImageData(0, 0, 24, 24).data;
+    } catch { cropRgba = null; }
+
+    // Deduplicate icons by stem so we load each icon once in parallel
+    const iconDataList = cropRgba
+      ? await Promise.all(pool.map(eq => loadEquipIconRgba24(eq.icon)))
+      : pool.map(() => null);
+
+    let best = null;
+    for (let idx = 0; idx < pool.length; idx++) {
+      const eq = pool[idx];
+      const ocrSc = zhOverlapScore(ocrText, eq.name);
+      let iconSc = 0;
+      const rpx = iconDataList[idx];
+      if (cropRgba && rpx) {
+        const rv = [], cv = [];
+        for (let i = 0; i < rpx.length; i += 4) {
+          if (rpx[i + 3] > 140) {
+            rv.push(rpx[i], rpx[i + 1], rpx[i + 2]);
+            cv.push(cropRgba[i], cropRgba[i + 1], cropRgba[i + 2]);
+          }
+        }
+        iconSc = Math.max(0, normDot(rv, cv)) * 100;
+      }
+      const total = iconSc + ocrSc * 0.85;
+      if (!best || total > best.score) best = { score: total, eq, iconSc, ocrSc };
+    }
+    if (!best || best.score < 22) return 0;
+    const baseName = best.eq.name.replace(/^\[SP\]\s*/, "");
+    if (preferSp) {
+      const spHit = pool.find(e => e.name === `[SP] ${baseName}` || (e.is_sp && e.name.includes(baseName)));
+      if (spHit) return spHit.id;
+    } else if (best.eq.is_sp) {
+      const normHit = pool.find(e => !e.is_sp && e.name === baseName);
+      if (normHit) return normHit.id;
+    }
+    return best.eq.id;
   }
 
   function fuzzyMatchEquipBySlot(ocrText, slot, preferSp) {
@@ -7297,7 +7406,6 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       const worker = await getOcrWorker(msg => { if (stEl) stEl.textContent = msg; });
       if (ocrHeroImg) {
         if (stEl) stEl.textContent = "正在辨識 ① 英雄屬性面板（天賦與白綠字）…";
-        await worker.setParameters({ tessedit_char_whitelist: "", tessedit_pageseg_mode: "6" });
         const talentCv = cropAndBinarize(ocrHeroImg, 0.29, 0.52, 0.88, 0.62, "darkbox", 16);
         const tRes = await worker.recognize(talentCv);
         const tText = (tRes.data && tRes.data.text) || "";
@@ -7307,7 +7415,8 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
           ocrDualState.heroId = matchedHero.heroId;
           ocrDualState.jobConnId = matchedHero.jobConnId;
         }
-        // Row-by-row pure digit OCR on the 6 stat rows (生命/攻擊/智力/防禦/魔防/技巧)
+        // Row-by-row pure digit OCR via dedicated eng digit worker (never mutates chi_tra worker!)
+        const digitWorker = await getDigitOcrWorker(msg => { if (stEl) stEl.textContent = msg; });
         const statBands = detectHeroStatRowBands(ocrHeroImg);
         const rowSpec = [
           { idx: 1, key: "atk", label: "攻擊" },
@@ -7316,50 +7425,38 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
           { idx: 4, key: "mdf", label: "魔防" },
           { idx: 5, key: "dex", label: "技巧" },
         ];
-        await worker.setParameters({ tessedit_char_whitelist: "0123456789+", tessedit_pageseg_mode: "7" });
         const statLog = [];
         for (const rs of rowSpec) {
           const [ry0, ry1] = statBands[rs.idx];
-          const rCv = cropAndBinarize(ocrHeroImg, 0.672, ry0, 0.95, ry1, "parchment", 16);
-          const rr = await worker.recognize(rCv);
-          const line = normalizeOcrLine((rr.data && rr.data.text) || "").trim();
-          const m = line.match(/(\d{2,4})\s*\+\s*(\d{1,4})/);
-          if (m) {
-            ocrDualState[rs.key + "W"] = Number(m[1]) || 0;
-            ocrDualState[rs.key + "G"] = Number(m[2]) || 0;
-          } else {
-            const nums = line.match(/\d{2,4}/g) || [];
-            if (nums.length >= 2) {
-              ocrDualState[rs.key + "W"] = Number(nums[0]) || 0;
-              ocrDualState[rs.key + "G"] = Number(nums[1]) || 0;
-            } else if (nums.length === 1) {
-              ocrDualState[rs.key + "W"] = Number(nums[0]) || 0;
-            }
-          }
-          statLog.push(`${rs.label}: ${line || "(空)"} -> ${ocrDualState[rs.key + "W"]} + ${ocrDualState[rs.key + "G"]}`);
+          const wCv = cropAndBinarize(ocrHeroImg, 0.672, ry0, 0.782, ry1, "parchment", 16);
+          const gCv = cropAndBinarize(ocrHeroImg, 0.788, ry0, 0.955, ry1, "parchment", 16);
+          const wr = await digitWorker.recognize(wCv);
+          const gr = await digitWorker.recognize(gCv);
+          const wLine = normalizeOcrLine((wr.data && wr.data.text) || "").replace(/\D/g, "");
+          const gLine = normalizeOcrLine((gr.data && gr.data.text) || "").replace(/\D/g, "");
+          if (wLine) ocrDualState[rs.key + "W"] = Number(wLine) || 0;
+          if (gLine) ocrDualState[rs.key + "G"] = Number(gLine) || 0;
+          statLog.push(`${rs.label}: ${ocrDualState[rs.key + "W"]} + ${ocrDualState[rs.key + "G"]}`);
         }
         rawParts.push("=== 英雄屬性 ===\n" + statLog.join("\n"));
-        await worker.setParameters({ tessedit_char_whitelist: "", tessedit_pageseg_mode: "6" });
       }
       if (ocrEquipImg) {
         if (stEl) stEl.textContent = "正在辨識 ② 裝備一覽（4 件裝備、SP 標記與附魔色系）…";
-        await worker.setParameters({ tessedit_char_whitelist: "", tessedit_pageseg_mode: "7" });
         const rowBands = detectEquipRibbonBands(ocrEquipImg);
         const eqKeys = ["eqWeapon", "eqArmor", "eqHelm", "eqAcc"];
         const slotLabels = ["武器", "防具", "頭飾", "飾品"];
         const eqLines = [];
         for (let i = 0; i < 4; i++) {
           const [y0, y1] = rowBands[i];
-          const cv = cropAndBinarize(ocrEquipImg, 0.46, y0, 0.82, y1, "ribbon_white", 18);
+          const cv = cropAndBinarize(ocrEquipImg, 0.48, y0, 0.80, y1, "ribbon_white", 22);
           const r = await worker.recognize(cv);
           const txt = ((r.data && r.data.text) || "").trim();
           const isSp = detectSpPurpleBadge(ocrEquipImg, i);
-          const eid = fuzzyMatchEquipBySlot(txt, i, isSp);
+          const eid = await matchEquipHybrid(ocrEquipImg, i, txt, isSp);
           if (eid) ocrDualState[eqKeys[i]] = eid;
           const matchedEq = eid ? EQUIP_MAP.get(eid) : null;
           eqLines.push(`${slotLabels[i]}: "${txt.replace(/\s+/g, "")}"${isSp ? " [SP]" : ""} -> ${matchedEq ? matchedEq.name : "(未匹配)"}`);
         }
-        await worker.setParameters({ tessedit_char_whitelist: "", tessedit_pageseg_mode: "6" });
         rawParts.push("=== 裝備一覽 ===\n" + eqLines.join("\n"));
         const enDet = detectEnchantColors(ocrEquipImg);
         ocrDualState.enchantColorHint = enDet.hint;
@@ -7395,24 +7492,36 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     }
   }
 
+  function classifyLangrisserPanel(img) {
+    // Hero panel has a large dark-brown Talent box at y=0.60..0.70, x=0.30..0.80 (avg lum < 115);
+    // Equip overview has light parchment ("Lv. 50/50") in that exact region (avg lum > 170).
+    const cv = cropAndBinarize(img, 0.30, 0.60, 0.80, 0.70, "none", 0);
+    const d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    const avgLum = sum / Math.max(1, cv.width * cv.height);
+    return avgLum < 130 ? "hero" : "equip";
+  }
+
   function setDualSlotBlob(which, blob) {
     if (!blob) return;
     const url = URL.createObjectURL(blob);
     const img = new Image();
     img.onload = () => {
-      if (which === "hero") {
+      const target = which === "auto" ? classifyLangrisserPanel(img) : which;
+      if (target === "hero") {
         ocrHeroImg = img;
         const th = document.getElementById("ocrHeroThumb");
         if (th) { th.src = url; th.style.display = ""; }
         const h = document.getElementById("ocrHeroHint");
-        if (h) h.textContent = "✓ 已載入英雄面板（可再點選更換）";
+        if (h) h.textContent = "✓ 已自動辨識為「英雄面板」";
         document.getElementById("ocrSlotHero")?.classList.add("filled");
       } else {
         ocrEquipImg = img;
         const th = document.getElementById("ocrEquipThumb");
         if (th) { th.src = url; th.style.display = ""; }
         const h = document.getElementById("ocrEquipHint");
-        if (h) h.textContent = "✓ 已載入裝備一覽（可再點選更換）";
+        if (h) h.textContent = "✓ 已自動辨識為「裝備一覽」";
         document.getElementById("ocrSlotEquip")?.classList.add("filled");
       }
       if (ocrHeroImg && ocrEquipImg) runDualOcr();
@@ -7501,8 +7610,8 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       if (f && f.type.startsWith("image/")) setDualSlotBlob(which, f);
     });
   };
-  wireSlot("ocrSlotHero", "ocrHeroFile", "hero");
-  wireSlot("ocrSlotEquip", "ocrEquipFile", "equip");
+  wireSlot("ocrSlotHero", "ocrHeroFile", "auto");
+  wireSlot("ocrSlotEquip", "ocrEquipFile", "auto");
 
   const btnOcrDualRun = document.getElementById("btnOcrDualRun");
   if (btnOcrDualRun) btnOcrDualRun.addEventListener("click", runDualOcr);
@@ -7555,7 +7664,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         e.preventDefault();
         const blob = it.getAsFile();
         if (ocrMode === "dual") {
-          setDualSlotBlob(!ocrHeroImg ? "hero" : "equip", blob);
+          setDualSlotBlob("auto", blob);
         } else {
           loadSingleOcrBlob(blob);
         }
