@@ -8822,8 +8822,14 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const job = hero ? hero.jobs.find(j => j.conn_id === Number(b.jobConnId)) || hero.jobs[0] : null;
     const worn = {};
     Object.keys(OWN_SLOTS).forEach(x => { worn[x] = resolveOwnItem(b, x, inv); });
-    const base = calcDamage(b, state.defender, mode).shown;
     const src = JSON.stringify(b);
+    // 比較基準：身上這幾件實際湊成的套裝。套裝選單可能被手動改成別套，直接拿來比會讓目前穿戴的那件也出現差異
+    const ref = JSON.parse(src);
+    const anchor = worn[k] ? k : Object.keys(OWN_SLOTS).find(x => worn[x]);
+    if (anchor) putOwnItem(ref, anchor, worn[anchor], worn);
+    const base = calcDamage(ref, state.defender, mode).shown;
+    const picked = calcDamage(b, state.defender, mode).shown;
+    const mismatch = Number(ref.resonanceId) !== Number(b.resonanceId) || !!ref.resonanceActive !== !!b.resonanceActive;
     const rows = [];
     for (const item of inv) {
       const eq = EQUIP_MAP.get(effectiveEquipId(item.id, hero));
@@ -8848,7 +8854,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       rows.push({ item, eq, dmg, full, resId: c.resonanceId, resOn: c.resonanceActive, current });
     }
     rows.sort((x, y) => y.dmg - x.dmg || y.full - x.full || Number(y.item.level) - Number(x.item.level));
-    return { rows, base, manual: Object.values(worn).filter(x => x === undefined).length };
+    return { rows, base, picked, mismatch, refId: ref.resonanceId, refOn: ref.resonanceActive, manual: Object.values(worn).filter(x => x === undefined).length };
   }
 
   function renderOwnGear() {
@@ -8857,7 +8863,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const val = id => document.getElementById(id).value;
     const mode = val("ownMode"), q = val("ownSearch").trim();
     const others = document.getElementById("ownOthers").checked;
-    const { rows, base, manual } = rankOwnGear(b, ownUi.slot, accountInventory(acct), mode);
+    const { rows, base, picked, mismatch, refId, refOn, manual } = rankOwnGear(b, ownUi.slot, accountInventory(acct), mode);
     const shown = rows.filter(r => (others || !r.item.heroId || Number(r.item.heroId) === Number(b.heroId) || r.current)
       && (!q || normSearchStr(r.eq.name + " " + ((RES_MAP.get(Number(r.item.resonance)) || {}).name || "")).includes(normSearchStr(q))));
     ownUi.rows = shown;
@@ -8870,7 +8876,8 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const setText = (id, on) => id ? `${(RES_MAP.get(Number(id)) || {}).name || id}${Number(id) >= 9000 ? "" : on ? " 4件" : " 2件"}` : "無套裝";
     const skill = SKILL_MAP.get(Number(b.skillId));
     const notes = [
-      `目前傷害 ${fmt(base)}（${skill ? "技能：" + skill.name : "尚未選技能，以普通攻擊計算"}；套裝：${setText(b.resonanceId, b.resonanceActive)}）`,
+      `目前傷害 ${fmt(base)}（${skill ? "技能：" + skill.name : "尚未選技能，以普通攻擊計算"}；套裝：${setText(refId, refOn)}）`,
+      mismatch ? `⚠️ 試算頁的套裝選的是「${setText(b.resonanceId, b.resonanceActive)}」（傷害 ${fmt(picked)}），和身上裝備湊成的「${setText(refId, refOn)}」不同。以下以身上裝備為準，換上後套裝也會跟著改。` : "",
       b.overrideBase ? "⚠️ 這個方案使用自填面板數值，換裝帶來的白字與綠字變化不會反映。" : "",
       manual ? `⚠️ 有 ${manual} 個部位不是裝備庫裡的裝備，套裝與防禦類附魔為估計值。` : "",
       `符合 ${shown.length} 件${shown.length > OWN_LIST_MAX ? `，只顯示前 ${OWN_LIST_MAX} 件` : ""}。只比較輸出，不含生命、坦度與功能性效果。`,
@@ -8879,7 +8886,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     document.getElementById("ownList").innerHTML = shown.slice(0, OWN_LIST_MAX).map((r, i) => {
       const wearer = HERO_MAP.get(Number(r.item.heroId));
       const res = RES_MAP.get(Number(r.item.resonance));
-      const setChanged = Number(r.resId) !== Number(b.resonanceId) || !!r.resOn !== !!b.resonanceActive;
+      const setChanged = Number(r.resId) !== Number(refId) || !!r.resOn !== !!refOn;
       const tips = [
         setChanged ? `套裝變為：${setText(r.resId, r.resOn)}` : "",
         Number(r.item.level) < 50 ? `目前 Lv${Number(r.item.level) || 0}，以滿級計算` : "",
@@ -8898,7 +8905,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
           <div class="gear-sub">${fmt(r.dmg)}</div>
           ${r.full - r.dmg > 0.5 ? `<div class="gear-sub" title="這件裝備有未勾選的條件效果，此為全部觸發時的傷害">條件全開 ${diffHtml(r.full)}</div>` : ""}
         </div>
-        <button type="button" class="sm ${r.current ? "ghost" : "primary"}" data-own-pick="${i}" ${r.current ? "disabled" : ""}>換上</button>
+        <button type="button" class="sm ${r.current ? "ghost" : "primary"}" data-own-pick="${i}" ${r.current && !mismatch ? "disabled" : ""}>${r.current && mismatch ? "校正套裝" : "換上"}</button>
       </div>`;
     }).join("") || `<div class="hint" style="padding:18px;text-align:center">沒有符合的裝備。請調整搜尋文字，或勾選「包含其他英雄穿著的」。</div>`;
   }
