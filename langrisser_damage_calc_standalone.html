@@ -2439,7 +2439,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
 
       const resObj = RES_MAP.get(Number(b.resonanceId));
       if (resObj) {
-        const rEff = parseResonanceEffects(resObj, b.resonanceActive, b.isAoe);
+        const rEff = parseResonanceEffects(resObj, b.resonanceActive, b.isAoe, b.dmgType);
         if (rEff.dmgGen) passives.push({ src: `共鳴:${resObj.name}`, stat: "dmgGen", val: rEff.dmgGen, label: `共鳴·${resObj.name}：一般增傷 +${rEff.dmgGen}%` });
         if (rEff.dmgSkill) passives.push({ src: `共鳴:${resObj.name}`, stat: "dmgSkill", val: rEff.dmgSkill, label: `共鳴·${resObj.name}：技能增傷 +${rEff.dmgSkill}%` });
         if (rEff.dmgSkillAoe) passives.push({ src: `共鳴:${resObj.name}`, stat: "dmgSkillAoe", val: rEff.dmgSkillAoe, label: `共鳴·${resObj.name}：範圍技傷 +${rEff.dmgSkillAoe}%` });
@@ -2768,6 +2768,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
         if (p.prop_code === mulCode1 || p.prop_code === mulCode2) res2Pct += (p.value || 0) / 100;
       }
       if (b.resonanceActive && resObj.name === "滿月") res4Pct += 10;
+      if (b.resonanceActive && resObj.name === "大樹") res4Pct += 5;
     }
     const enPct = Number(isMdf ? ds.mdfPct : ds.dfPct) || 0;
     const enFlat = Number(isMdf ? ds.mdfFlat : ds.dfFlat) || 0;
@@ -3076,15 +3077,17 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     return { statPct, dmgGen, dmgSkill, dmgSkillAoe, critDmg, critRate };
   }
 
-  function parseResonanceEffects(res, active4, isAoe) {
+  function parseResonanceEffects(res, active4, isAoe, dmgType = "phys") {
     if (!res) return { statPct: 0, dmgGen: 0, dmgSkill: 0, dmgSkillAoe: 0, critDmg: 0, critRate: 0 };
     let statPct = 0, dmgGen = 0, dmgSkill = 0, dmgSkillAoe = 0, critDmg = 0, critRate = 0;
     const d2 = res.desc2 || "";
     if (d2.includes("暴擊率+7%")) critRate += 7;
     if (active4) {
       if (res.name === "滿月") statPct += 10;
-      if (res.name === "怒濤") statPct += 10;
+      if (res.name === "怒濤" && dmgType !== "magic") statPct += 10;
       if (res.name === "輕風") dmgGen += 10;
+      if (res.name === "晨輝") dmgGen += 10;
+      if (res.name === "流星" && !isAoe) dmgGen += 20;
       if (res.name === "魔術") { dmgSkill += 10; dmgSkillAoe += 5; }
       if (res.name === "烈日") critDmg += 25;
     }
@@ -3215,7 +3218,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     }
 
     const res = RES_MAP.get(Number(b.resonanceId));
-    const rEff = parseResonanceEffects(res, b.resonanceActive, isAoe);
+    const rEff = parseResonanceEffects(res, b.resonanceActive, isAoe, b.dmgType);
 
     if (hero && !b.overrideBase) {
       b.baseWhite = white;
