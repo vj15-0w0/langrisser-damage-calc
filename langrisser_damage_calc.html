@@ -2518,6 +2518,14 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     return { passives, conditions, sliders: [...sliderMap.values()] };
   }
 
+  const DEFAULT_ON_TRIGGERS = new Set(["eq_407_1", "eq_602_1"]);
+  function isTriggerOn(b, cid) {
+    if (b && b.activeTriggers && Object.prototype.hasOwnProperty.call(b.activeTriggers, cid)) {
+      return !!b.activeTriggers[cid];
+    }
+    return DEFAULT_ON_TRIGGERS.has(cid);
+  }
+
   function getBonusFromChecklists(b) {
     const bonus = {
       buffPct: 0, dexPct: 0, dmgGen: 0, dmgSkill: 0, dmgSkillAoe: 0, critDmg: 0, critRate: 0, defIgnore: 0, defDebuff: 0, specialDefDebuff: 0, enemyRestrainDef: 0, multAdd: 0, critOverflowCap: 0,
@@ -2532,7 +2540,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const cbMap = b.commonBuffs || {};
     // Safety net: Faction Buff special effect (超絕特效) is unique; if any skill FB effect is active, skip generic fbDmg
     const hasActiveSkillFb = (
-      mech.conditions.some(c => c.fbGroup && b.activeTriggers && b.activeTriggers[c.id]) ||
+      mech.conditions.some(c => c.fbGroup && isTriggerOn(b, c.id)) ||
       mech.sliders.some(sl => sl.fbGroup && Number((b.sliderVals && b.sliderVals[sl.name]) ?? 0) > 0)
     );
     for (const cb of COMMON_BUFFS) {
@@ -2561,7 +2569,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     }
     for (const c of mech.conditions) {
       if (c.lockedStar6) continue;
-      if (b.activeTriggers && b.activeTriggers[c.id]) {
+      if (isTriggerOn(b, c.id)) {
         const cAllDex = isAllStatOrDex(c.desc);
         const cSrcLabel = c.fbGroup ? "超絕特效" : shortSrc(c.src || "條件");
         for (const e of c.effects || []) {
@@ -2579,7 +2587,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         const slAllDex = isAllStatOrDex(`${sl.name || ""} ${(sl.descs || []).join(" ")}`);
         const slSrcLabel = sl.fbGroup ? "超絕特效" : sl.name;
         for (const e of sl.effects || []) {
-          if (e.requiresCond && !(b.activeTriggers && b.activeTriggers[e.requiresCond])) continue;
+          if (e.requiresCond && !isTriggerOn(b, e.requiresCond)) continue;
           const effSteps = e.maxSteps ? Math.min(val, e.maxSteps) : val;
           const delta = e.per * effSteps;
           const eSt = e.buffSubType || 0;
@@ -4158,7 +4166,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         </div>
         ${mech.conditions.map(c => {
           const locked6 = !!c.lockedStar6;
-          const on = !locked6 && !!(b.activeTriggers && b.activeTriggers[c.id]);
+          const on = !locked6 && isTriggerOn(b, c.id);
           const badges = (c.effects || []).map(e => `<span class="trig-badge">${escapeHtml(e.label)}</span>`).join("");
           const tIco = resolveSrcIcon(c.src);
           const icoHtml = tIco ? `<img class="trig-ico" src="${ICON_BASE}${encodeURIComponent(tIco)}.webp" alt="" loading="lazy" onerror="this.remove()">` : "";
@@ -4213,7 +4221,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const effGreen = b.useProfile ? computeProfileGreenForBuild(b) : Number(b.greenStat || 0);
     const breakdownHtml = buildStatBreakdownHtml(b, res, bn);
 
-    const activeTrigCount = mech.conditions.filter(c => !c.lockedStar6 && b.activeTriggers && b.activeTriggers[c.id]).length
+    const activeTrigCount = mech.conditions.filter(c => !c.lockedStar6 && isTriggerOn(b, c.id)).length
       + hearts.filter(m => b.activeHearts && b.activeHearts[m.key]).length;
     const totalCheckItems = hearts.length + mech.conditions.length;
     const checksDrawerHtml = (totalCheckItems || mech.sliders.length || mech.passives.length) ? `
