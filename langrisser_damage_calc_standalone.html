@@ -1874,6 +1874,42 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     for (const [k, s] of Object.entries(data.skills || {})) SKILL_MAP.set(Number(k), s);
     for (const s of data.soldiers || []) SOLDIER_MAP.set(s.id, s);
     for (const r of data.resonances || []) RES_MAP.set(r.id, r);
+    // Synthetic 2+2 pure-stat enchant combinations (verified from unpacked 2pc props2: Red=+5% AT/Magic, Blue=+5% DF/MagicDF)
+    const EXTRA_RESONANCES = [
+      {
+        id: 9001,
+        name: "雙紅 (2+2)",
+        icon: "Icon_Enchant_Moon",
+        is_2plus2: true,
+        desc2: "[2+2件]攻擊、智力+10%（無4件套特效）",
+        desc4: "",
+        props2: [
+          { prop: "攻擊", prop_code: "PropertyModifyType_Hero1_ATMul", value: 1000, is_mul: true },
+          { prop: "智力", prop_code: "PropertyModifyType_Hero1_MagicMul", value: 1000, is_mul: true },
+        ],
+        props4: [],
+      },
+      {
+        id: 9002,
+        name: "雙藍 (2+2)",
+        icon: "Icon_Enchant_Ice",
+        is_2plus2: true,
+        desc2: "[2+2件]防禦、魔防+10%（無4件套特效）",
+        desc4: "",
+        props2: [
+          { prop: "防禦", prop_code: "PropertyModifyType_Hero1_DFMul", value: 1000, is_mul: true },
+          { prop: "魔防", prop_code: "PropertyModifyType_Hero1_MagicDFMul", value: 1000, is_mul: true },
+        ],
+        props4: [],
+      },
+    ];
+    if (!Array.isArray(data.resonances)) data.resonances = [];
+    for (const er of EXTRA_RESONANCES) {
+      if (!RES_MAP.has(er.id)) {
+        data.resonances.push(er);
+        RES_MAP.set(er.id, er);
+      }
+    }
     for (const c of data.covenants || []) COV_MAP.set(c.id, c);
     for (const rel of data.restraint || []) {
       RESTRAINT_MAP.set(`${rel.atk_tag}_${rel.def_tag}`, rel.atk_pct);
@@ -2014,7 +2050,12 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
   function getResonance2Pct(b) {
     const res = RES_MAP.get(Number(b.resonanceId));
     if (!res) return 0;
-    return (res.desc2 || "").includes("攻擊、智力+5%") ? 5 : 0;
+    const code = b.dmgType === "magic" ? "PropertyModifyType_Hero1_MagicMul" : "PropertyModifyType_Hero1_ATMul";
+    let pct = 0;
+    for (const p of (res.props2 || [])) {
+      if (p.prop_code === code) pct += (p.value || 0) / 100;
+    }
+    return pct;
   }
 
   function computeProfileGreenDetail(b) {
@@ -2653,7 +2694,9 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     }
     const enPct = Number(isMdf ? ds.mdfPct : ds.dfPct) || 0;
     const enFlat = Number(isMdf ? ds.mdfFlat : ds.dfFlat) || 0;
-    const enTotal = Math.round(white * ((enPct + res2Pct) / 100)) + enFlat;
+    const enPctTotal = Math.round((enPct + res2Pct) * 10) / 10;
+    const enFromPct = Math.round(white * enPctTotal / 100);
+    const enTotal = enFromPct + enFlat;
     const zhKey = isMdf ? "魔防" : "防禦";
     const castVal = (state.profile.castAutoMax && hero && hero.casting && hero.casting.flat && hero.casting.flat[zhKey] != null)
       ? Number(hero.casting.flat[zhKey] || 0)
@@ -2663,8 +2706,9 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     const covFlat = (covObj && covObj.flat && covObj.flat[zhKey]) ? Number(covObj.flat[zhKey]) : 0;
     const dawnBase = (GAME && GAME.dawn_shared && GAME.dawn_shared[zhKey]) ? Number(GAME.dawn_shared[zhKey]) : 0;
     const dawnVal = Math.round(dawnBase * (Number(state.profile.dawnScale ?? 90) / 100));
+    const covVal = covFlat + dawnVal;
     const mirrorVal = Number(isMdf ? ds.mirrorMdf : ds.mirrorDf) || 0;
-    const green = eqFlat + enTotal + castVal + masteryVal + covFlat + dawnVal + mirrorVal;
+    const green = eqFlat + enTotal + castVal + masteryVal + covVal + mirrorVal;
     const sm = getActiveSummon(b);
     const rawEntry = white + green;
     const entry = (sm && sm.inheritPct && sm.inheritPct !== 100) ? Math.round(rawEntry * (sm.inheritPct / 100) * 10) / 10 : rawEntry;
@@ -2685,6 +2729,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     if (manualConvPct) bParts.push(`手填${manualConvPct > 0 ? "+" : ""}${manualConvPct}%`);
     return {
       statKey, white, green, entry, boostPct, arenaAdd, final: finalVal,
+      detail: { eqFlat, res2Pct, enPctTotal, enFromPct, enFlat, castVal, masVal: masteryVal, covVal, mirVal: mirrorVal },
       boostDesc: bParts.length ? bParts.join("+") : "0%",
     };
   }
@@ -2719,6 +2764,35 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     const addSum = items.filter(it => !it.conv.replace).reduce((s, it) => s + it.contrib, 0);
     const finalVal = hasReplace ? (repSum + addSum) : (baseFinal + addSum);
     return { final: finalVal, baseFinal, convs, hasReplace, items };
+  }
+
+  function buildStatBreakdownHtml(b, res, bn) {
+    const smForBd = getActiveSummon(b);
+    const smInheritTag = (smForBd && smForBd.inheritPct && smForBd.inheritPct !== 100) ? ` × <b style="color:#d8b4fe">${escapeHtml(smForBd.name)}${smForBd.inheritPct}%</b>` : "";
+    const fsDet = getFinalStatDetail(b, bn);
+    if (fsDet.hasReplace && fsDet.items.length) {
+      const dstLbl = b.dmgType === "magic" ? "智力" : "攻擊";
+      const lines = fsDet.items.map(it => {
+        const sLbl = STAT_LABEL_ZH[it.conv.src] || it.conv.src;
+        const d = it.aux.detail;
+        const detStr = d ? ` <span style="color:var(--ink-3)">(裝${d.eqFlat}+附魔${d.enPctTotal}%:${d.enFromPct}${d.enFlat ? "+" + d.enFlat : ""}+鑄${d.castVal}+精${d.masVal}+契${d.covVal}+鏡${d.mirVal})</span>` : "";
+        return `<div><span style="color:var(--cyan);font-weight:700">${sLbl}</span> 白字 <b>${fmt(it.aux.white)}</b> + 綠字 <b>${fmt(it.aux.green)}</b>${detStr}${smInheritTag} → ×${(1 + it.aux.boostPct / 100).toFixed(2)}${it.aux.arenaAdd ? ` + 競技<b>${it.aux.arenaAdd}</b>` : ""} = <b>${fmt(it.aux.final, 1)}</b> × ${it.conv.ratio} = <b>${fmt(it.contrib, 1)}</b></div>`;
+      });
+      if (fsDet.items.length > 1) {
+        lines.push(`<div style="margin-top:2px;color:var(--ink-2)">轉換合計最終${dstLbl} = <span class="hl">${fmt(res.finalStat, 1)}</span> <span style="color:var(--ink-3)">(原${dstLbl}已由 -500% 取代)</span></div>`);
+      } else {
+        lines[0] = lines[0].replace(/= <b>([^<]+)<\/b><\/div>$/, `= <span class="hl">$1</span> <span style="color:var(--ink-3)">(原${dstLbl}已由 -500% 取代)</span></div>`);
+      }
+      return lines.join("");
+    }
+    const entryW = getEntryWhite(b);
+    const effGreen = b.useProfile ? computeProfileGreenForBuild(b) : Number(b.greenStat || 0);
+    const gDetail = b.useProfile ? computeProfileGreenDetail(b) : null;
+    const totalBoostPct = Number(b.equipPct || 0) + Number(b.buffPct || 0) + (bn.buffPct || 0);
+    const arenaAdd = getArenaMasteryAdd(b);
+    return b.overrideBase
+      ? `進場白字 <b>${fmt(entryW)}</b> × (1 + ${totalBoostPct}%)${arenaAdd ? ` + 競技精通 <b>${arenaAdd}</b>` : ""} = <span class="hl">${fmt(res.finalStat, 1)}</span>`
+      : `白字 <b>${fmt(b.baseWhite)}</b> + 綠字 <b>${fmt(effGreen)}</b>${gDetail ? ` <span style="color:var(--ink-3)">(裝${gDetail.eqFlat}+附魔${gDetail.enPctTotal}%:${gDetail.enFromPct}${gDetail.enFlat ? "+" + gDetail.enFlat : ""}+鑄${gDetail.castVal}+精${gDetail.masVal}+契${gDetail.covVal}+鏡${gDetail.mirVal})</span>` : ""}${smInheritTag} → ×${(1 + totalBoostPct / 100).toFixed(2)}${arenaAdd ? ` + 競技<b>${arenaAdd}</b>` : ""} = <span class="hl">${fmt(res.finalStat, 1)}</span>`;
   }
 
   function getFinalStat(b, bonus = null) {
@@ -4007,14 +4081,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       </div>` : "";
 
     const effGreen = b.useProfile ? computeProfileGreenForBuild(b) : Number(b.greenStat || 0);
-    const gDetail = b.useProfile ? computeProfileGreenDetail(b) : null;
-    const totalBoostPct = Number(b.equipPct || 0) + Number(b.buffPct || 0) + (bn.buffPct || 0);
-    const arenaAdd = getArenaMasteryAdd(b);
-    const smForBd = getActiveSummon(b);
-    const smInheritTag = (smForBd && smForBd.inheritPct && smForBd.inheritPct !== 100) ? ` × <b style="color:#d8b4fe">${escapeHtml(smForBd.name)}${smForBd.inheritPct}%</b>` : "";
-    const breakdownHtml = b.overrideBase
-      ? `進場白字 <b>${fmt(entryW)}</b> × (1 + ${totalBoostPct}%)${arenaAdd ? ` + 競技精通 <b>${arenaAdd}</b>` : ""} = <span class="hl">${fmt(res.finalStat, 1)}</span>`
-      : `白字 <b>${fmt(b.baseWhite)}</b> + 綠字 <b>${fmt(effGreen)}</b>${gDetail ? ` <span style="color:var(--ink-3)">(裝${gDetail.eqFlat}+附魔${gDetail.enPctTotal}%:${gDetail.enFromPct}${gDetail.enFlat ? "+" + gDetail.enFlat : ""}+鑄${gDetail.castVal}+精${gDetail.masVal}+契${gDetail.covVal}+鏡${gDetail.mirVal})</span>` : ""}${smInheritTag} → ×${(1 + totalBoostPct / 100).toFixed(2)}${arenaAdd ? ` + 競技<b>${arenaAdd}</b>` : ""} = <span class="hl">${fmt(res.finalStat, 1)}</span>`;
+    const breakdownHtml = buildStatBreakdownHtml(b, res, bn);
 
     const activeTrigCount = mech.conditions.filter(c => b.activeTriggers && b.activeTriggers[c.id]).length
       + hearts.filter(m => b.activeHearts && b.activeHearts[m.key]).length;
@@ -4139,6 +4206,45 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
         </label>
       </div>` : "";
 
+    const baseStatFieldsHtml = (fsDetCard.hasReplace && fsDetCard.items.length)
+      ? (() => {
+          const seenSrc = new Set();
+          const uniqItems = fsDetCard.items.filter(it => {
+            if (seenSrc.has(it.conv.src)) return false;
+            seenSrc.add(it.conv.src);
+            return true;
+          });
+          return uniqItems.map(it => {
+            const sLbl = STAT_LABEL_ZH[it.conv.src] || it.conv.src;
+            return `
+            <div class="field is-locked">
+              <label>${sLbl}白字 <span class="hint">屬性替換來源</span></label>
+              <input type="number" value="${it.aux.white}" disabled>
+            </div>
+            <div class="field is-locked">
+              <label>${sLbl}綠字 <span class="hint">養成頁防/魔防區</span></label>
+              <input type="number" value="${it.aux.green}" disabled>
+            </div>
+            <div class="field is-locked">
+              <label>進場${sLbl} <span class="hint">×(1+${it.aux.boostPct}%)=${fmt(it.aux.final, 0)}</span></label>
+              <input type="number" value="${it.aux.entry}" disabled>
+            </div>`;
+          }).join("");
+        })()
+      : `
+            <div class="field ${b.overrideBase ? "is-locked" : ""}">
+              <label>白字 <span class="hint">${b.overrideBase ? "已鎖定" : "星數/羈絆/轉職"}</span></label>
+              <input type="number" data-field="baseWhite" value="${b.baseWhite}" step="10" ${b.overrideBase ? "disabled" : ""}>
+            </div>
+            <div class="field ${b.overrideBase ? "is-locked" : ""}">
+              <label>綠字 <span class="hint"><label style="cursor:${b.overrideBase ? "not-allowed" : "pointer"}"><input type="checkbox" data-field="useProfile" ${b.useProfile?"checked":""} ${b.overrideBase ? "disabled" : ""}> 養成頁</label></span></label>
+              <input type="number" data-field="greenStat" value="${effGreen}" step="10" ${b.overrideBase || b.useProfile ? "disabled" : ""}>
+            </div>
+            <div class="field">
+              <label>進場白字 <span class="hint"><label style="cursor:pointer"><input type="checkbox" data-field="overrideBase" ${b.overrideBase?"checked":""}> 手填覆寫</label></span></label>
+              <input type="number" data-field="entryWhite" value="${entryW}" step="10" ${b.overrideBase ? "" : "disabled"}>
+            </div>`;
+
     card.innerHTML = `
       <div class="build-top">
         <div class="build-name-wrap">
@@ -4172,18 +4278,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
         </summary>
         <div class="picker-body">
           <div class="params-grid">
-            <div class="field ${b.overrideBase ? "is-locked" : ""}">
-              <label>白字 <span class="hint">${b.overrideBase ? "已鎖定" : "星數/羈絆/轉職"}</span></label>
-              <input type="number" data-field="baseWhite" value="${b.baseWhite}" step="10" ${b.overrideBase ? "disabled" : ""}>
-            </div>
-            <div class="field ${b.overrideBase ? "is-locked" : ""}">
-              <label>綠字 <span class="hint"><label style="cursor:${b.overrideBase ? "not-allowed" : "pointer"}"><input type="checkbox" data-field="useProfile" ${b.useProfile?"checked":""} ${b.overrideBase ? "disabled" : ""}> 養成頁</label></span></label>
-              <input type="number" data-field="greenStat" value="${effGreen}" step="10" ${b.overrideBase || b.useProfile ? "disabled" : ""}>
-            </div>
-            <div class="field">
-              <label>進場白字 <span class="hint"><label style="cursor:pointer"><input type="checkbox" data-field="overrideBase" ${b.overrideBase?"checked":""}> 手填覆寫</label></span></label>
-              <input type="number" data-field="entryWhite" value="${entryW}" step="10" ${b.overrideBase ? "" : "disabled"}>
-            </div>
+            ${baseStatFieldsHtml}
             <div class="field">
               <label>裝備技能 (%)</label>
               <input type="number" data-field="equipPct" value="${b.equipPct}" step="1">
@@ -4748,16 +4843,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       }
       const sbEl = card.querySelector('[data-role="statBreakdown"]');
       if (sbEl) {
-        const entryW = getEntryWhite(b);
-        const effGreen = b.useProfile ? computeProfileGreenForBuild(b) : Number(b.greenStat || 0);
-        const gDetail = b.useProfile ? computeProfileGreenDetail(b) : null;
-        const totalBoostPct = Number(b.equipPct || 0) + Number(b.buffPct || 0) + (bn2.buffPct || 0);
-        const arenaAdd = getArenaMasteryAdd(b);
-        const smForBd = getActiveSummon(b);
-        const smInheritTag = (smForBd && smForBd.inheritPct && smForBd.inheritPct !== 100) ? ` × <b style="color:#d8b4fe">${escapeHtml(smForBd.name)}${smForBd.inheritPct}%</b>` : "";
-        sbEl.innerHTML = b.overrideBase
-          ? `進場白字 <b>${fmt(entryW)}</b> × (1 + ${totalBoostPct}%)${arenaAdd ? ` + 競技精通 <b>${arenaAdd}</b>` : ""} = <span class="hl">${fmt(res.finalStat, 1)}</span>`
-          : `白字 <b>${fmt(b.baseWhite)}</b> + 綠字 <b>${fmt(effGreen)}</b>${gDetail ? ` <span style="color:var(--ink-3)">(裝${gDetail.eqFlat}+附魔${gDetail.enPctTotal}%:${gDetail.enFromPct}${gDetail.enFlat ? "+" + gDetail.enFlat : ""}+鑄${gDetail.castVal}+精${gDetail.masVal}+契${gDetail.covVal}+鏡${gDetail.mirVal})</span>` : ""}${smInheritTag} → ×${(1 + totalBoostPct / 100).toFixed(2)}${arenaAdd ? ` + 競技<b>${arenaAdd}</b>` : ""} = <span class="hl">${fmt(res.finalStat, 1)}</span>`;
+        sbEl.innerHTML = buildStatBreakdownHtml(b, res, bn2);
       }
     });
   }
