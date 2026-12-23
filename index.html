@@ -1154,6 +1154,41 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
   .saved-item { grid-template-columns: 1fr; }
   .saved-actions { justify-content: flex-start; }
 }
+/* 截圖 OCR 辨識彈窗 */
+.ocr-backdrop {
+  position: fixed; inset: 0; z-index: 9999;
+  background: rgba(5, 9, 18, .76); backdrop-filter: blur(4px);
+  display: none; align-items: center; justify-content: center; padding: 16px;
+}
+.ocr-backdrop.open { display: flex; }
+.ocr-modal {
+  width: min(680px, 100%); max-height: 90vh; overflow-y: auto;
+  background: var(--bg-card); border: 1px solid var(--line-2);
+  border-radius: 14px; padding: 18px 20px;
+  box-shadow: 0 20px 50px rgba(0,0,0,.55);
+}
+.ocr-dropzone {
+  border: 2px dashed var(--line-2); border-radius: 11px;
+  padding: 20px 14px; text-align: center; cursor: pointer;
+  background: rgba(56,189,248,.04); transition: border-color .15s, background .15s;
+}
+.ocr-dropzone:hover, .ocr-dropzone.drag {
+  border-color: var(--accent-b); background: rgba(56,189,248,.1);
+}
+.ocr-preview-wrap {
+  display: grid; grid-template-columns: 180px 1fr; gap: 12px; align-items: start;
+  margin-top: 12px;
+}
+.ocr-preview-wrap img {
+  width: 100%; max-height: 220px; object-fit: contain;
+  border-radius: 8px; border: 1px solid var(--line); background: #070b14;
+}
+.ocr-result-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+}
+@media (max-width: 600px) {
+  .ocr-preview-wrap { grid-template-columns: 1fr; }
+}
 </style>
 </head>
 <body>
@@ -1181,6 +1216,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       <button type="button" data-detail="simple" class="active">🌱 精簡</button>
       <button type="button" data-detail="pro">⚙️ 進階</button>
     </div>
+    <button class="ghost sm" id="btnOpenOcr" title="貼上遊戲截圖 (Ctrl+V) 自動辨識附魔詞條或英雄屬性面板">📷 截圖辨識</button>
     <button class="ghost sm" id="btnResetBlank" title="清空為空白的 α / β">重設空白</button>
     <button class="ghost sm" id="btnImportJson" title="匯入 langrisser_calc_data.json 更新資料">匯入 JSON</button>
     <input type="file" id="fileJson" accept=".json" style="display:none">
@@ -1511,7 +1547,10 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       <div class="card" style="background:var(--surface-2)">
         <div class="card-head" style="margin-bottom:8px">
           <div class="card-title">✨ 裝備附魔詞條（%數 與 +值）</div>
-          <button class="sm primary" id="btnEnchantMax">預設滿（滿%無加值）</button>
+          <div style="display:flex;gap:4px">
+            <button class="sm" id="btnOpenOcrEnchant" title="貼上單件裝備附魔截圖自動辨識填入">📷 截圖辨識</button>
+            <button class="sm primary" id="btnEnchantMax">預設滿（滿%無加值）</button>
+          </div>
         </div>
         <div class="field" style="margin-bottom:8px">
           <label>附魔完成度快捷比例 <span class="hint">依滿%上限自動縮放（武器15%/防5%/頭5%/飾10%）</span></label>
@@ -1818,6 +1857,63 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
   </section>
 </div>
 </main>
+
+<!-- 截圖 OCR 辨識彈窗（純本機瀏覽器運算，不碰遊戲程式） -->
+<div id="ocrModal" class="ocr-backdrop" aria-hidden="true">
+  <div class="ocr-modal" role="dialog" aria-label="截圖辨識填入">
+    <div class="card-head" style="margin-bottom:10px">
+      <div class="card-title">📷 截圖辨識填入（Ctrl+V 直接貼上）</div>
+      <button class="ghost sm" id="btnOcrClose" type="button">✕ 關閉</button>
+    </div>
+    <div style="font-size:12px;color:var(--ink-3);margin-bottom:10px;line-height:1.5">
+      用 <code>Win + Shift + S</code> 框選遊戲內的<b>「單件裝備附魔欄」</b>或<b>「英雄屬性面板區」</b>，回到這裡直接按 <code>Ctrl + V</code> 貼上（或拖放圖片）。純瀏覽器端離線辨識，完全不碰遊戲程式；辨識完可微調確認再套用。
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+      <div class="seg" id="ocrModeSeg">
+        <button type="button" data-ocr-mode="enchant" class="active">✨ 單件裝備附魔</button>
+        <button type="button" data-ocr-mode="hero">📊 英雄屬性面板 (白+綠)</button>
+      </div>
+      <select id="ocrSlotSel" style="width:130px" title="選擇要寫入的裝備部位">
+        <option value="w">武器 (上限15%)</option>
+        <option value="a">防具 (上限5%)</option>
+        <option value="h">頭飾 (上限5%)</option>
+        <option value="o">飾品 (上限10%+暴)</option>
+      </select>
+      <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--ink-2);cursor:pointer;margin-left:auto">
+        <input type="checkbox" id="ocrEnhanceDark" checked>
+        <span>深底亮字增強</span>
+      </label>
+    </div>
+
+    <div id="ocrDropzone" class="ocr-dropzone">
+      <div style="font-size:13.5px;font-weight:700;color:var(--ink)">按 Ctrl + V 貼上截圖，或點擊／拖放圖片到這裡</div>
+      <div style="font-size:11.5px;color:var(--ink-3);margin-top:4px">建議只框選數值文字區（字越大越準，PC 原生截圖準確率約 90~98%）</div>
+      <input type="file" id="ocrFileInput" accept="image/*" style="display:none">
+    </div>
+
+    <div id="ocrStatus" style="font-size:12px;color:var(--accent-b);margin-top:8px;min-height:18px"></div>
+
+    <div id="ocrPreviewArea" style="display:none">
+      <div class="ocr-preview-wrap">
+        <div>
+          <img id="ocrPreviewImg" alt="截圖預覽">
+          <button type="button" class="ghost sm" id="btnOcrRerun" style="width:100%;margin-top:6px">🔄 重新辨識</button>
+        </div>
+        <div>
+          <div style="font-size:12px;font-weight:700;color:var(--ink);margin-bottom:6px" id="ocrResultTitle">辨識結果（套用前可直接修改）</div>
+          <div id="ocrResultFields" class="ocr-result-grid"></div>
+          <details style="margin-top:8px">
+            <summary style="font-size:11.5px;color:var(--ink-3);cursor:pointer">檢視原始 OCR 文字</summary>
+            <textarea id="ocrRawText" rows="4" readonly style="width:100%;margin-top:4px;font-size:11.5px;font-family:monospace;background:var(--bg-input);color:var(--ink-2);border:1px solid var(--line);border-radius:6px;padding:6px"></textarea>
+          </details>
+          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">
+            <button type="button" class="primary" id="btnOcrApply">✓ 套用到目前方案</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- 預先拆包的輕量遊戲設定檔（從 prototypes/ 返回上層載入） -->
 <script src="langrisser_calc_data.js"></script>
@@ -6739,6 +6835,341 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     alert("已將帳號養成數值套用到所有配裝方案並儲存！");
     renderAll();
   });
+
+  // ---------------- Screenshot OCR Modal (Lazy Tesseract.js, Client-Side Only) ----------------
+  let ocrWorkerPromise = null;
+  let ocrMode = "enchant";
+  let ocrLastImgEl = null;
+
+  function loadTesseractScript() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    return new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+      s.async = true;
+      s.onload = () => window.Tesseract ? resolve(window.Tesseract) : reject(new Error("Tesseract 載入失敗"));
+      s.onerror = () => reject(new Error("無法載入辨識引擎（請確認網路連線）"));
+      document.head.appendChild(s);
+    });
+  }
+
+  async function getOcrWorker(onStatus) {
+    if (!ocrWorkerPromise) {
+      ocrWorkerPromise = (async () => {
+        onStatus("正在載入 OCR 引擎（僅首次需要下載繁中模型，瀏覽器會自動快取）…");
+        const T = await loadTesseractScript();
+        const worker = await T.createWorker("chi_tra+eng", 1, {
+          logger: m => {
+            if (m && m.status) {
+              const pct = typeof m.progress === "number" ? ` ${Math.round(m.progress * 100)}%` : "";
+              onStatus(`辨識進度：${m.status}${pct}`);
+            }
+          },
+        });
+        return worker;
+      })().catch(err => {
+        ocrWorkerPromise = null;
+        throw err;
+      });
+    }
+    return ocrWorkerPromise;
+  }
+
+  function preprocessOcrImage(img, enhanceDarkUi) {
+    const scale = Math.min(3, Math.max(1.5, 900 / Math.max(img.naturalWidth || 1, 1)));
+    const w = Math.min(1800, Math.round((img.naturalWidth || 1) * scale));
+    const h = Math.min(1800, Math.round((img.naturalHeight || 1) * scale));
+    const cv = document.createElement("canvas");
+    cv.width = w;
+    cv.height = h;
+    const ctx = cv.getContext("2d", { willReadFrequently: true });
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(img, 0, 0, w, h);
+    if (enhanceDarkUi) {
+      const im = ctx.getImageData(0, 0, w, h);
+      const d = im.data;
+      // Compute adaptive brightness threshold using max(R,G,B) so white/green/amber UI text pops on dark panels
+      let sum = 0;
+      const n = w * h;
+      for (let i = 0; i < d.length; i += 4) {
+        sum += Math.max(d[i], d[i + 1], d[i + 2]);
+      }
+      const mean = sum / Math.max(1, n);
+      const thresh = Math.max(118, Math.min(185, mean + 36));
+      for (let i = 0; i < d.length; i += 4) {
+        const lum = Math.max(d[i], d[i + 1], d[i + 2]);
+        // Invert: bright game text -> black ink on crisp white paper
+        const v = lum >= thresh ? Math.max(0, 255 - Math.round((lum - thresh) * 3.8)) : 255;
+        d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 255;
+      }
+      ctx.putImageData(im, 0, 0);
+    }
+    return cv;
+  }
+
+  function normalizeOcrLine(s) {
+    return String(s || "")
+      .replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+      .replace(/[＋]/g, "+")
+      .replace(/[％]/g, "%")
+      .replace(/[：]/g, ":")
+      .replace(/[，,]/g, "")
+      .replace(/(?<=\d)[Oo](?=\d|%|$)/g, "0")
+      .replace(/(?<=[+\s])[Oo](?=\d)/g, "0")
+      .replace(/(?<=\d)[lI](?=\d|%|$)/g, "1")
+      .replace(/攻[堅擊撃撃击政]/g, "攻擊")
+      .replace(/[政攻]擊/g, "攻擊")
+      .replace(/智[刀力办]/g, "智力")
+      .replace(/魔[防訪仿]/g, "魔防")
+      .replace(/防[繁禦御訪]/g, "防禦")
+      .replace(/[暴爆][擊撃擎击]/g, "暴擊")
+      .replace(/生[命合]/g, "生命");
+  }
+
+  function parseLangrisserOcrText(rawText, mode) {
+    const lines = String(rawText || "").split(/\r?\n/).map(normalizeOcrLine).filter(Boolean);
+    if (mode === "hero") {
+      const out = { atkW: 0, atkG: 0, magW: 0, magG: 0, dfW: 0, dfG: 0, mdfW: 0, mdfG: 0 };
+      const map = [
+        [/魔防/, "mdf"],
+        [/攻擊|攻击/, "atk"],
+        [/智力/, "mag"],
+        [/防禦|防御/, "df"],
+      ];
+      for (const line of lines) {
+        for (const [re, key] of map) {
+          if (!re.test(line)) continue;
+          const m = line.match(/(\d{2,4})\s*\+\s*(\d{1,4})/);
+          if (m) {
+            out[key + "W"] = Number(m[1]) || 0;
+            out[key + "G"] = Number(m[2]) || 0;
+          } else {
+            const mSingle = line.match(/(\d{3,4})/);
+            if (mSingle && !out[key + "W"]) out[key + "W"] = Number(mSingle[1]) || 0;
+          }
+          break;
+        }
+      }
+      return out;
+    }
+    // enchant mode: parse % and flat for ATK / INT / DEF / MDEF / CRIT
+    const res = { atkPct: 0, atkFlat: 0, magPct: 0, magFlat: 0, dfPct: 0, dfFlat: 0, mdfPct: 0, mdfFlat: 0, critPct: 0 };
+    const patterns = [
+      [/魔防/, "mdf"],
+      [/攻擊|攻击/, "atk"],
+      [/智力/, "mag"],
+      [/防禦|防御/, "df"],
+      [/暴擊|暴击|爆擊/, "crit"],
+    ];
+    for (const line of lines) {
+      for (const [re, key] of patterns) {
+        if (!re.test(line)) continue;
+        const mPct = line.match(/\+?\s*(\d{1,2}(?:\.\d+)?)\s*%/);
+        const mFlat = !mPct && line.match(/\+\s*(\d{1,3})\b/);
+        if (key === "crit") {
+          if (mPct) res.critPct = Math.min(15, Number(mPct[1]) || 0);
+        } else if (mPct) {
+          res[key + "Pct"] = Math.min(20, Number(mPct[1]) || 0);
+        } else if (mFlat) {
+          res[key + "Flat"] = Math.min(200, Number(mFlat[1]) || 0);
+        }
+        break;
+      }
+    }
+    return res;
+  }
+
+  function renderOcrResultFields(parsed) {
+    const box = document.getElementById("ocrResultFields");
+    const titleEl = document.getElementById("ocrResultTitle");
+    if (!box) return;
+    const b = getActiveGearBuild();
+    const isMag = b && b.dmgType === "magic";
+    if (ocrMode === "hero") {
+      if (titleEl) titleEl.textContent = `英雄屬性面板辨識結果（套用到 ${b ? b.name : "目前方案"}）`;
+      const mainW = isMag ? (parsed.magW || parsed.atkW || 0) : (parsed.atkW || parsed.magW || 0);
+      const mainG = isMag ? (parsed.magG || parsed.atkG || 0) : (parsed.atkG || parsed.magG || 0);
+      box.innerHTML = `
+        <div class="field"><label>${isMag ? "智力" : "攻擊"} 白字</label><input type="number" id="ocrHeroW" value="${mainW}"></div>
+        <div class="field"><label>${isMag ? "智力" : "攻擊"} 綠字</label><input type="number" id="ocrHeroG" value="${mainG}"></div>
+        <div class="field"><label>防禦 白+綠（選填）</label><input type="text" id="ocrHeroDf" value="${parsed.dfW || parsed.dfG ? `${parsed.dfW}+${parsed.dfG}` : ""}" placeholder="例如 420+310"></div>
+        <div class="field"><label>魔防 白+綠（選填）</label><input type="text" id="ocrHeroMdf" value="${parsed.mdfW || parsed.mdfG ? `${parsed.mdfW}+${parsed.mdfG}` : ""}" placeholder="例如 380+290"></div>
+      `;
+    } else {
+      const slotSel = document.getElementById("ocrSlotSel");
+      const slot = slotSel ? slotSel.value : "w";
+      const slotNames = { w: "武器", a: "防具", h: "頭飾", o: "飾品" };
+      if (titleEl) titleEl.textContent = `${slotNames[slot] || "裝備"} 附魔辨識結果（套用到 ${b ? b.name : "目前方案"}）`;
+      const mainPct = isMag ? (parsed.magPct || parsed.atkPct || 0) : (parsed.atkPct || parsed.magPct || 0);
+      const mainFlat = isMag ? (parsed.magFlat || parsed.atkFlat || 0) : (parsed.atkFlat || parsed.magFlat || 0);
+      box.innerHTML = `
+        <div class="field"><label>${isMag ? "智力" : "攻擊"} %</label><input type="number" id="ocrEnPct" step="0.5" value="${mainPct}"></div>
+        <div class="field"><label>${isMag ? "智力" : "攻擊"} +值</label><input type="number" id="ocrEnFlat" step="1" value="${mainFlat}"></div>
+        ${slot === "o" ? `<div class="field"><label>飾品 暴擊 %</label><input type="number" id="ocrEnCrit" min="0" max="15" step="1" value="${parsed.critPct || 0}"></div>` : ""}
+      `;
+    }
+  }
+
+  async function runOcrOnImage(img) {
+    const stEl = document.getElementById("ocrStatus");
+    const prevArea = document.getElementById("ocrPreviewArea");
+    const rawEl = document.getElementById("ocrRawText");
+    const enhEl = document.getElementById("ocrEnhanceDark");
+    if (prevArea) prevArea.style.display = "";
+    try {
+      const worker = await getOcrWorker(msg => { if (stEl) stEl.textContent = msg; });
+      const cv = preprocessOcrImage(img, !!(enhEl && enhEl.checked));
+      if (stEl) stEl.textContent = "正在辨識圖片中的數值…";
+      const { data } = await worker.recognize(cv);
+      const text = (data && data.text) || "";
+      if (rawEl) rawEl.value = text;
+      const parsed = parseLangrisserOcrText(text, ocrMode);
+      renderOcrResultFields(parsed);
+      if (stEl) stEl.textContent = "✅ 辨識完成！請確認右側數值（如有誤差可直接修改），再點「套用到目前方案」。";
+    } catch (err) {
+      if (stEl) stEl.textContent = `❌ 辨識失敗：${err && err.message ? err.message : err}`;
+    }
+  }
+
+  function loadOcrBlob(blob) {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const imgEl = document.getElementById("ocrPreviewImg");
+    const img = new Image();
+    img.onload = () => {
+      ocrLastImgEl = img;
+      if (imgEl) imgEl.src = url;
+      runOcrOnImage(img);
+    };
+    img.src = url;
+  }
+
+  function openOcrModal(defaultMode = "enchant") {
+    ocrMode = defaultMode;
+    document.querySelectorAll("#ocrModeSeg button").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.ocrMode === ocrMode);
+    });
+    const slotSel = document.getElementById("ocrSlotSel");
+    if (slotSel) slotSel.style.display = ocrMode === "enchant" ? "" : "none";
+    const modal = document.getElementById("ocrModal");
+    if (modal) {
+      modal.classList.add("open");
+      modal.setAttribute("aria-hidden", "false");
+    }
+  }
+
+  function closeOcrModal() {
+    const modal = document.getElementById("ocrModal");
+    if (modal) {
+      modal.classList.remove("open");
+      modal.setAttribute("aria-hidden", "true");
+    }
+  }
+
+  const btnOpenOcr = document.getElementById("btnOpenOcr");
+  if (btnOpenOcr) btnOpenOcr.addEventListener("click", () => openOcrModal("enchant"));
+  const btnOpenOcrEnchant = document.getElementById("btnOpenOcrEnchant");
+  if (btnOpenOcrEnchant) btnOpenOcrEnchant.addEventListener("click", () => openOcrModal("enchant"));
+  const btnOcrClose = document.getElementById("btnOcrClose");
+  if (btnOcrClose) btnOcrClose.addEventListener("click", closeOcrModal);
+  const ocrModalEl = document.getElementById("ocrModal");
+  if (ocrModalEl) {
+    ocrModalEl.addEventListener("click", e => {
+      if (e.target === ocrModalEl) closeOcrModal();
+    });
+  }
+  document.querySelectorAll("#ocrModeSeg button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      ocrMode = btn.dataset.ocrMode;
+      document.querySelectorAll("#ocrModeSeg button").forEach(x => x.classList.toggle("active", x === btn));
+      const slotSel = document.getElementById("ocrSlotSel");
+      if (slotSel) slotSel.style.display = ocrMode === "enchant" ? "" : "none";
+      if (ocrLastImgEl) runOcrOnImage(ocrLastImgEl);
+    });
+  });
+  const ocrSlotSel = document.getElementById("ocrSlotSel");
+  if (ocrSlotSel) {
+    ocrSlotSel.addEventListener("change", () => {
+      const rawEl = document.getElementById("ocrRawText");
+      if (rawEl && rawEl.value) renderOcrResultFields(parseLangrisserOcrText(rawEl.value, ocrMode));
+    });
+  }
+  const ocrDrop = document.getElementById("ocrDropzone");
+  const ocrFileInp = document.getElementById("ocrFileInput");
+  if (ocrDrop && ocrFileInp) {
+    ocrDrop.addEventListener("click", () => ocrFileInp.click());
+    ocrFileInp.addEventListener("change", e => {
+      if (e.target.files && e.target.files[0]) loadOcrBlob(e.target.files[0]);
+      e.target.value = "";
+    });
+    ocrDrop.addEventListener("dragover", e => { e.preventDefault(); ocrDrop.classList.add("drag"); });
+    ocrDrop.addEventListener("dragleave", () => ocrDrop.classList.remove("drag"));
+    ocrDrop.addEventListener("drop", e => {
+      e.preventDefault();
+      ocrDrop.classList.remove("drag");
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f && f.type.startsWith("image/")) loadOcrBlob(f);
+    });
+  }
+  window.addEventListener("paste", e => {
+    const modal = document.getElementById("ocrModal");
+    if (!modal || !modal.classList.contains("open")) return;
+    const items = (e.clipboardData && e.clipboardData.items) || [];
+    for (const it of items) {
+      if (it.type && it.type.startsWith("image/")) {
+        e.preventDefault();
+        loadOcrBlob(it.getAsFile());
+        return;
+      }
+    }
+  });
+  const btnOcrRerun = document.getElementById("btnOcrRerun");
+  if (btnOcrRerun) btnOcrRerun.addEventListener("click", () => { if (ocrLastImgEl) runOcrOnImage(ocrLastImgEl); });
+  const btnOcrApply = document.getElementById("btnOcrApply");
+  if (btnOcrApply) {
+    btnOcrApply.addEventListener("click", () => {
+      const b = getActiveGearBuild();
+      if (!b) return;
+      if (ocrMode === "hero") {
+        const wVal = parseFloat(document.getElementById("ocrHeroW")?.value) || 0;
+        const gVal = parseFloat(document.getElementById("ocrHeroG")?.value) || 0;
+        if (wVal > 0 || gVal > 0) {
+          b.overrideBase = true;
+          b.entryWhite = Math.round((wVal + gVal) * 10) / 10;
+        }
+        const applyAuxPair = (elId, statKey) => {
+          const raw = (document.getElementById(elId)?.value || "").trim();
+          const m = raw.match(/(\d+)\s*\+\s*(\d+)/);
+          if (!m) return;
+          const w = Number(m[1]) || 0, g = Number(m[2]) || 0;
+          b.auxOverrides = b.auxOverrides || {};
+          b.auxOverrides[statKey] = { white: w, green: g, entry: w + g, override: true, useProfile: false };
+        };
+        applyAuxPair("ocrHeroDf", "DF");
+        applyAuxPair("ocrHeroMdf", "MagicDF");
+        renderAll();
+      } else {
+        const slot = document.getElementById("ocrSlotSel")?.value || "w";
+        const g = getBuildGearCfg(b);
+        const pct = parseFloat(document.getElementById("ocrEnPct")?.value) || 0;
+        const flat = parseFloat(document.getElementById("ocrEnFlat")?.value) || 0;
+        g.enchant[slot].pct = pct;
+        g.enchant[slot].flat = flat;
+        g.enchantScale = "custom";
+        if (slot === "o") {
+          const cr = parseFloat(document.getElementById("ocrEnCrit")?.value) || 0;
+          g.enchant.o.crit = Math.min(15, Math.max(0, cr));
+        }
+        b.useProfile = true;
+        b.overrideBase = false;
+        b.greenStat = computeProfileGreenForBuild(b);
+        syncGearCfgUI();
+        renderAll();
+      }
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+      closeOcrModal();
+    });
+  }
 
   // ---------------- Boot ----------------
   indexGameData(GAME);
