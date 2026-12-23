@@ -5716,7 +5716,20 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     return tags.length ? `${hLabel} · ${tags.join(" / ")}` : hLabel;
   }
 
-  function buildFingerprint(b) {
+  function restoreSavedProfile(prof) {
+    if (!prof || typeof prof !== "object") return;
+    const def = defaultProfile();
+    state.profile = Object.assign({}, def, JSON.parse(JSON.stringify(prof)));
+    state.profile.enchant = Object.assign({}, def.enchant, state.profile.enchant || {});
+    ["w", "a", "h", "o"].forEach(k => {
+      state.profile.enchant[k] = Object.assign({}, def.enchant[k], state.profile.enchant[k] || {});
+    });
+    state.profile.defStats = Object.assign({}, def.defStats, state.profile.defStats || {});
+    state.profile.dawnBuffs = Object.assign({}, state.profile.dawnBuffs || {});
+    syncProfileUI();
+  }
+
+  function buildFingerprint(b, prof = null) {
     if (!b) return "";
     const normObj = (o) => {
       if (!o || typeof o !== "object") return {};
@@ -5748,6 +5761,8 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       entryWhite: b.overrideBase ? Number(b.entryWhite || 0) : 0,
       baseWhite: Number(b.baseWhite || 0),
       greenStat: b.useProfile ? 0 : Number(b.greenStat || 0),
+      convBuffPct: Number(b.convBuffPct || 0),
+      auxOverrides: b.auxOverrides || null,
       equipPct: Number(b.equipPct || 0),
       buffPct: Number(b.buffPct || 0),
       dmgGen: Number(b.dmgGen || 0),
@@ -5771,14 +5786,17 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       sliderVals: normObj(b.sliderVals),
       activeHearts: normObj(b.activeHearts),
       heartSliders: normObj(b.heartSliders),
+      profile: prof || null,
     });
   }
 
   function saveBuildToLibrary(b) {
     if (!b) return false;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
     const list = loadSavedBuilds();
-    const fp = buildFingerprint(b);
-    const dup = list.find(item => item && item.build && buildFingerprint(item.build) === fp);
+    const profSnap = JSON.parse(JSON.stringify(state.profile));
+    const fp = buildFingerprint(b, profSnap);
+    const dup = list.find(item => item && item.build && buildFingerprint(item.build, item.profile || null) === fp);
     if (dup) {
       renderSavedBuildsPage();
       return false;
@@ -5789,6 +5807,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       title: formatSavedBuildTitle(b),
       savedAt: new Date().toLocaleString("zh-TW", { hour12: false }),
       build: snapshot,
+      profile: profSnap,
     };
     list.unshift(entry);
     persistSavedBuilds(list);
@@ -5863,12 +5882,20 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
         const ovArmy = Number(b.armyTagOverride) > 0 && GAME && GAME.army_tags && GAME.army_tags[b.armyTagOverride];
         const miniIcons = [res && res.icon, w && w.icon, o && o.icon, sk && sk.icon].filter(Boolean)
           .map(ic => `<img src="${ICON_BASE}${encodeURIComponent(ic)}.webp" style="width:20px;height:20px;border-radius:4px;border:1px solid var(--line)" alt="" loading="lazy" onerror="this.remove()">`).join("");
+        const profTag = (() => {
+          const pr = item.profile;
+          if (!pr) return "";
+          const enSum = pr.enchant ? ["w", "a", "h", "o"].reduce((s, k) => s + (Number(pr.enchant[k]?.pct) || 0), 0) : 0;
+          const covObj = pr.covId ? COV_MAP.get(Number(pr.covId)) : null;
+          return `含養成(附魔${Math.round(enSum * 10) / 10}%${covObj ? "/" + covObj.name : ""})`;
+        })();
         const metaParts = [
           sm ? `召喚物：${sm.name}` : "",
           ovArmy ? `兵種覆寫：${ovArmy}` : "",
           b.gazeCounter10 ? "幽瞳+10%克制" : "",
           sk ? `技能：${sk.name}` : "",
           sol ? `士兵：${sol.name}` : "",
+          profTag,
           item.savedAt ? `存於 ${item.savedAt}` : "",
         ].filter(Boolean).join(" · ");
         return `<div class="saved-item">
@@ -5922,10 +5949,12 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
         const cur = loadSavedBuilds();
         const hit = cur.find(x => x.savedId === btn.dataset.svLoad);
         if (!hit || !hit.build) return;
+        if (hit.profile) restoreSavedProfile(hit.profile);
         const imported = makeBuild(JSON.parse(JSON.stringify(hit.build)));
         imported.id = Math.random().toString(36).slice(2, 9);
         if (!state.builds.length) state.builds.push(imported);
         else state.builds[state.activeBuildIdx] = imported;
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
         switchToPage("pageCalc");
       });
     });
@@ -5935,10 +5964,12 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
         const cur = loadSavedBuilds();
         const hit = cur.find(x => x.savedId === btn.dataset.svAdd);
         if (!hit || !hit.build) return;
+        if (hit.profile) restoreSavedProfile(hit.profile);
         const imported = makeBuild(JSON.parse(JSON.stringify(hit.build)));
         imported.id = Math.random().toString(36).slice(2, 9);
         state.builds.push(imported);
         state.activeBuildIdx = state.builds.length - 1;
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
         switchToPage("pageCalc");
       });
     });
