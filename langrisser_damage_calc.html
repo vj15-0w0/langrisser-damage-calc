@@ -2719,26 +2719,33 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const bn = bonus || getBonusFromChecklists(b);
     const hero = HERO_MAP.get(Number(b.heroId));
     const job = hero ? (hero.jobs.find(j => j.conn_id === Number(b.jobConnId)) || hero.jobs[0]) : null;
+    const ov = (b.auxOverrides && b.auxOverrides[statKey]) || null;
+    const useProf = !ov || ov.useProfile !== false;
+    const isOv = !!(ov && ov.override);
     if (statKey === "AT" || statKey === "Magic") {
       // Secondary offense stat (e.g., 梓 AT->Magic, 克洛泰爾 Magic->AT, 混沌螺旋)
-      const white = (hero && job) ? computeHeroMaxWhite(hero, job, statKey, b.star) : 0;
+      const autoWhite = (hero && job) ? computeHeroMaxWhite(hero, job, statKey, b.star) : 0;
+      const white = (ov && ov.white != null) ? Number(ov.white) : autoWhite;
       const altDmg = statKey === "Magic" ? "magic" : "phys";
       const altBuild = Object.assign({}, b, { dmgType: altDmg, baseWhite: white, overrideBase: false });
-      const green = computeProfileGreenForBuild(altBuild);
-      const entry = white + green;
+      const autoGreen = computeProfileGreenForBuild(altBuild);
+      const green = useProf ? autoGreen : Number(ov.green ?? autoGreen);
+      const entry = isOv ? Number(ov.entry ?? (white + green)) : (white + green);
       const cb = b.commonBuffs || {};
       const boostPct = (cb.fb ? 20 : 0) + Number(b.equipPct || 0) + Number(b.convBuffPct || 0);
       const arenaAdd = state.arenaMode ? Number(statKey === "Magic" ? state.profile.arenaMag : state.profile.arenaAtk || 0) : 0;
       const finalVal = entry * (1 + boostPct / 100) + arenaAdd;
       return {
         statKey, white, green, entry, boostPct, arenaAdd, final: finalVal,
+        useProfile: useProf, isOverride: isOv,
         boostDesc: `${cb.fb ? "超絕20%" : ""}${Number(b.equipPct) ? `+裝備${b.equipPct}%` : ""}${Number(b.convBuffPct) ? `+手填${b.convBuffPct}%` : ""}`.replace(/^\+/, "") || "0%",
       };
     }
     // DF or MagicDF
     const isMdf = statKey === "MagicDF";
     const ds = getDefStatsProfile();
-    const white = (hero && job) ? computeHeroMaxWhite(hero, job, statKey, b.star) : 0;
+    const autoWhite = (hero && job) ? computeHeroMaxWhite(hero, job, statKey, b.star) : 0;
+    const white = (ov && ov.white != null) ? Number(ov.white) : autoWhite;
     let eqFlat = 0;
     let eqDefPct = 0;
     const addCode = isMdf ? "PropertyModifyType_Hero1_MagicDFAdd" : "PropertyModifyType_Hero1_DFAdd";
@@ -2779,10 +2786,12 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const dawnVal = Math.round(dawnBase * (Number(state.profile.dawnScale ?? 90) / 100));
     const covVal = covFlat + dawnVal;
     const mirrorVal = Number(isMdf ? ds.mirrorMdf : ds.mirrorDf) || 0;
-    const green = eqFlat + enTotal + castVal + masteryVal + covVal + mirrorVal;
+    const autoGreen = eqFlat + enTotal + castVal + masteryVal + covVal + mirrorVal;
+    const green = useProf ? autoGreen : Number(ov.green ?? autoGreen);
     const sm = getActiveSummon(b);
     const rawEntry = white + green;
-    const entry = (sm && sm.inheritPct && sm.inheritPct !== 100) ? Math.round(rawEntry * (sm.inheritPct / 100) * 10) / 10 : rawEntry;
+    const calcEntry = (sm && sm.inheritPct && sm.inheritPct !== 100) ? Math.round(rawEntry * (sm.inheritPct / 100) * 10) / 10 : rawEntry;
+    const entry = isOv ? Number(ov.entry ?? calcEntry) : calcEntry;
 
     // In-battle DF / MDEF % buffs: 超絕 (+20% DF / +30% MagicDF) + equip/resonance + allStat(dexPct) + manual convBuffPct
     const cb = b.commonBuffs || {};
@@ -2800,7 +2809,8 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     if (manualConvPct) bParts.push(`手填${manualConvPct > 0 ? "+" : ""}${manualConvPct}%`);
     return {
       statKey, white, green, entry, boostPct, arenaAdd, final: finalVal,
-      detail: { eqFlat, res2Pct, enPctTotal, enFromPct, enFlat, castVal, masVal: masteryVal, covVal, mirVal: mirrorVal },
+      useProfile: useProf, isOverride: isOv,
+      detail: useProf ? { eqFlat, res2Pct, enPctTotal, enFromPct, enFlat, castVal, masVal: masteryVal, covVal, mirVal: mirrorVal } : null,
       boostDesc: bParts.length ? bParts.join("+") : "0%",
     };
   }
@@ -2847,7 +2857,10 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         const sLbl = STAT_LABEL_ZH[it.conv.src] || it.conv.src;
         const d = it.aux.detail;
         const detStr = d ? ` <span style="color:var(--ink-3)">(裝${d.eqFlat}+附魔${d.enPctTotal}%:${d.enFromPct}${d.enFlat ? "+" + d.enFlat : ""}+鑄${d.castVal}+精${d.masVal}+契${d.covVal}+鏡${d.mirVal})</span>` : "";
-        return `<div><span style="color:var(--cyan);font-weight:700">${sLbl}</span> 白字 <b>${fmt(it.aux.white)}</b> + 綠字 <b>${fmt(it.aux.green)}</b>${detStr}${smInheritTag} → ×${(1 + it.aux.boostPct / 100).toFixed(2)}${it.aux.arenaAdd ? ` + 競技<b>${it.aux.arenaAdd}</b>` : ""} = <b>${fmt(it.aux.final, 1)}</b> × ${it.conv.ratio} = <b>${fmt(it.contrib, 1)}</b></div>`;
+        const basePart = it.aux.isOverride
+          ? `進場 <b>${fmt(it.aux.entry)}</b> <span style="color:var(--ink-3)">(手填覆寫)</span>`
+          : `白字 <b>${fmt(it.aux.white)}</b> + 綠字 <b>${fmt(it.aux.green)}</b>${detStr}${smInheritTag}`;
+        return `<div><span style="color:var(--cyan);font-weight:700">${sLbl}</span> ${basePart} → ×${(1 + it.aux.boostPct / 100).toFixed(2)}${it.aux.arenaAdd ? ` + 競技<b>${it.aux.arenaAdd}</b>` : ""} = <b>${fmt(it.aux.final, 1)}</b> × ${it.conv.ratio} = <b>${fmt(it.contrib, 1)}</b></div>`;
       });
       if (fsDet.items.length > 1) {
         lines.push(`<div style="margin-top:2px;color:var(--ink-2)">轉換合計最終${dstLbl} = <span class="hl">${fmt(res.finalStat, 1)}</span> <span style="color:var(--ink-3)">(原${dstLbl}已由 -500% 取代)</span></div>`);
@@ -4309,19 +4322,22 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
             return true;
           });
           return uniqItems.map(it => {
-            const sLbl = STAT_LABEL_ZH[it.conv.src] || it.conv.src;
+            const sk = it.conv.src;
+            const sLbl = STAT_LABEL_ZH[sk] || sk;
+            const isOv = !!it.aux.isOverride;
+            const useProf = it.aux.useProfile !== false;
             return `
-            <div class="field is-locked">
-              <label>${sLbl}白字 <span class="hint">屬性替換來源</span></label>
-              <input type="number" value="${it.aux.white}" disabled>
+            <div class="field ${isOv ? "is-locked" : ""}">
+              <label>${sLbl}白字 <span class="hint">${isOv ? "已鎖定" : "屬性替換來源"}</span></label>
+              <input type="number" data-aux-stat="${sk}" data-aux-field="white" value="${it.aux.white}" step="10" ${isOv ? "disabled" : ""}>
             </div>
-            <div class="field is-locked">
-              <label>${sLbl}綠字 <span class="hint">養成頁防/魔防區</span></label>
-              <input type="number" value="${it.aux.green}" disabled>
+            <div class="field ${isOv ? "is-locked" : ""}">
+              <label>${sLbl}綠字 <span class="hint"><label style="cursor:${isOv ? "not-allowed" : "pointer"}"><input type="checkbox" data-aux-stat="${sk}" data-aux-field="useProfile" ${useProf ? "checked" : ""} ${isOv ? "disabled" : ""}> 養成頁</label></span></label>
+              <input type="number" data-aux-stat="${sk}" data-aux-field="green" value="${it.aux.green}" step="10" ${isOv || useProf ? "disabled" : ""}>
             </div>
-            <div class="field is-locked">
-              <label>進場${sLbl} <span class="hint">×(1+${it.aux.boostPct}%)=${fmt(it.aux.final, 0)}</span></label>
-              <input type="number" value="${it.aux.entry}" disabled>
+            <div class="field">
+              <label>進場${sLbl} <span class="hint"><label style="cursor:pointer"><input type="checkbox" data-aux-stat="${sk}" data-aux-field="override" ${isOv ? "checked" : ""}> 手填覆寫</label></span></label>
+              <input type="number" data-aux-stat="${sk}" data-aux-field="entry" value="${it.aux.entry}" step="10" ${isOv ? "" : "disabled"}>
             </div>`;
           }).join("");
         })()
@@ -4519,6 +4535,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
             const defJob = h.jobs.find(j => j.conn_id === h.default_job_conn_id) || h.jobs[0];
             b.jobConnId = defJob ? defJob.conn_id : 0;
             b.armyTagOverride = 0;
+            b.auxOverrides = {};
             b.dmgType = defJob && defJob.max_white_6star.Magic > defJob.max_white_6star.AT ? "magic" : "phys";
             b.name = `${GREEK[idx % 4]} ${h.name}${defJob && defJob.is_sp ? "(SP)" : ""}`;
             b.skillId = 0;
@@ -4589,6 +4606,32 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         renderAll();
       });
     }
+
+    card.querySelectorAll("[data-aux-stat]").forEach(el => {
+      const sk = el.dataset.auxStat;
+      const af = el.dataset.auxField;
+      const evName = el.type === "checkbox" ? "change" : "input";
+      el.addEventListener(evName, () => {
+        if (!b.auxOverrides) b.auxOverrides = {};
+        if (!b.auxOverrides[sk]) b.auxOverrides[sk] = { useProfile: true, override: false };
+        const ov = b.auxOverrides[sk];
+        if (el.type === "checkbox") {
+          ov[af] = el.checked;
+          if (af === "override" && el.checked && ov.entry == null) {
+            ov.entry = computeAuxStat(b, sk).entry;
+          }
+          if (af === "useProfile" && !el.checked && ov.green == null) {
+            ov.green = computeAuxStat(b, sk).green;
+          }
+          renderAll();
+          return;
+        }
+        ov[af] = parseFloat(el.value) || 0;
+        const entryEl = card.querySelector(`input[data-aux-stat="${sk}"][data-aux-field="entry"]`);
+        if (entryEl && !ov.override) entryEl.value = computeAuxStat(b, sk).entry;
+        updateKPIsAndCharts();
+      });
+    });
 
     card.querySelectorAll("[data-manual-field]").forEach(el => {
       el.addEventListener("input", () => {
