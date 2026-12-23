@@ -576,6 +576,10 @@ select option:disabled {
   padding: 6px 9px;
 }
 .qbuff-bar .q-title { font-size: 11.5px; color: var(--accent); font-weight: 700; margin-right: 2px; }
+.qbuff-bar.sync-on {
+  border-color: rgba(56,189,248,.48);
+  background: rgba(56,189,248,.07);
+}
 .qbuff-pill {
   display: inline-flex;
   align-items: center;
@@ -1882,6 +1886,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     schemaVersion: 3,
     dmgMode: "normal",
     arenaMode: false,
+    syncAllConditions: false,
     activeBuildIdx: 0,
     defender: { def: 750, defBuff: 0, defDebuff: 0, specialDefDebuff: 0, vuln15: false, vulnCrit25: false, armyTag: 0, terrain: 0, drGen: 0, drMul: 0 },
     profile: defaultProfile(),
@@ -4219,7 +4224,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       return cb.mode !== "def" && cb.mode !== "mdef";
     });
     const qbuffBarHtml = `
-      <div class="qbuff-bar">
+      <div class="qbuff-bar ${state.syncAllConditions ? "sync-on" : ""}">
         <span class="q-title">⚡ 常用 Buff${isDefReplaceQ ? "（防轉攻）" : ""}：</span>
         ${visibleCommonBuffs.map(cb => {
           const on = !!cbMap[cb.id];
@@ -4240,6 +4245,10 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
             <span>${lbl}</span>
           </button>`;
         }).join("")}
+        ${state.builds.length > 1 ? `<button type="button" class="status-pill tone-blue ${state.syncAllConditions ? "on" : ""}" data-action="toggleSyncAll" style="margin-left:auto" title="開啟後，點擊常用 Buff、條件觸發、大心、層數拉桿、被動／狀態技能或幽瞳+10% 時，會同步套用到所有具備該項目的方案">
+          <span class="sp-check">✓</span>
+          <span>🔗 同步全方案</span>
+        </button>` : ""}
       </div>`;
 
     const srcOf = (key, fallback, manualDelta = 0, extraPrefix = "") => {
@@ -4637,7 +4646,9 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const gazeBtn = card.querySelector("[data-toggle-gaze10]");
     if (gazeBtn) {
       gazeBtn.addEventListener("click", () => {
-        b.gazeCounter10 = !b.gazeCounter10;
+        const nextVal = !b.gazeCounter10;
+        const targets = state.syncAllConditions ? state.builds : [b];
+        for (const tb of targets) tb.gazeCounter10 = nextVal;
         renderAll();
       });
     }
@@ -4706,65 +4717,77 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         renderAll();
       });
     }
-    const enforceFbExclusivity = (activeGroup) => {
+    const enforceFbExclusivityOn = (tb, tbMech, activeGroup) => {
       if (!activeGroup) return;
       if (activeGroup === "common") {
-        if (b.activeTriggers) {
-          for (const c of mech.conditions) {
-            if (c.fbGroup) b.activeTriggers[c.id] = false;
+        if (tb.activeTriggers) {
+          for (const c of tbMech.conditions) {
+            if (c.fbGroup) tb.activeTriggers[c.id] = false;
           }
         }
-        if (b.sliderVals) {
-          for (const sl of mech.sliders) {
-            if (sl.fbGroup) b.sliderVals[sl.name] = 0;
+        if (tb.sliderVals) {
+          for (const sl of tbMech.sliders) {
+            if (sl.fbGroup) tb.sliderVals[sl.name] = 0;
           }
         }
       } else {
-        if (b.commonBuffs && b.commonBuffs.fbDmg) b.commonBuffs.fbDmg = false;
-        if (b.activeTriggers) {
-          for (const c of mech.conditions) {
-            if (c.fbGroup && c.fbGroup !== activeGroup) b.activeTriggers[c.id] = false;
+        if (tb.commonBuffs && tb.commonBuffs.fbDmg) tb.commonBuffs.fbDmg = false;
+        if (tb.activeTriggers) {
+          for (const c of tbMech.conditions) {
+            if (c.fbGroup && c.fbGroup !== activeGroup) tb.activeTriggers[c.id] = false;
           }
         }
-        if (b.sliderVals) {
-          for (const sl of mech.sliders) {
-            if (sl.fbGroup && sl.fbGroup !== activeGroup) b.sliderVals[sl.name] = 0;
+        if (tb.sliderVals) {
+          for (const sl of tbMech.sliders) {
+            if (sl.fbGroup && sl.fbGroup !== activeGroup) tb.sliderVals[sl.name] = 0;
           }
         }
       }
     };
-    const enforceBuffSubTypeExclusivity = (subTypes, opts = {}) => {
+    const enforceBuffSubTypeExclusivityOn = (tb, tbMech, subTypes, opts = {}) => {
       const sts = (subTypes || []).filter(Boolean);
       if (!sts.length) return;
       const hasOverlap = (arr) => Array.isArray(arr) && arr.some(st => sts.includes(st));
-      if (b.commonBuffs) {
+      if (tb.commonBuffs) {
         for (const cb of COMMON_BUFFS) {
           if (cb.id === opts.skipCommonId) continue;
-          if (hasOverlap(cb.buffSubTypes)) b.commonBuffs[cb.id] = false;
+          if (hasOverlap(cb.buffSubTypes)) tb.commonBuffs[cb.id] = false;
         }
       }
-      if (b.activeTriggers) {
-        for (const c of mech.conditions) {
+      if (tb.activeTriggers) {
+        for (const c of tbMech.conditions) {
           if (c.id === opts.skipCondId) continue;
-          if (hasOverlap(c.buffSubTypes)) b.activeTriggers[c.id] = false;
+          if (hasOverlap(c.buffSubTypes)) tb.activeTriggers[c.id] = false;
         }
       }
-      if (b.sliderVals) {
-        for (const sl of mech.sliders) {
+      if (tb.sliderVals) {
+        for (const sl of tbMech.sliders) {
           if (sl.name === opts.skipSliderName) continue;
-          if (hasOverlap(sl.buffSubTypes)) b.sliderVals[sl.name] = 0;
+          if (hasOverlap(sl.buffSubTypes)) tb.sliderVals[sl.name] = 0;
         }
       }
     };
+    const btnSyncAll = card.querySelector('[data-action="toggleSyncAll"]');
+    if (btnSyncAll) {
+      btnSyncAll.addEventListener("click", () => {
+        state.syncAllConditions = !state.syncAllConditions;
+        renderAll();
+      });
+    }
     card.querySelectorAll("[data-qbuff]").forEach(btn => {
       btn.addEventListener("click", () => {
-        if (!b.commonBuffs) b.commonBuffs = {};
         const key = btn.dataset.qbuff;
-        b.commonBuffs[key] = !b.commonBuffs[key];
-        if (b.commonBuffs[key]) {
-          if (key === "fbDmg") enforceFbExclusivity("common");
-          const cbDef = COMMON_BUFFS.find(x => x.id === key);
-          if (cbDef && cbDef.buffSubTypes) enforceBuffSubTypeExclusivity(cbDef.buffSubTypes, { skipCommonId: key });
+        const nextVal = !(b.commonBuffs && b.commonBuffs[key]);
+        const cbDef = COMMON_BUFFS.find(x => x.id === key);
+        const targets = state.syncAllConditions ? state.builds : [b];
+        for (const tb of targets) {
+          if (!tb.commonBuffs) tb.commonBuffs = {};
+          tb.commonBuffs[key] = nextVal;
+          if (nextVal) {
+            const tbMech = tb === b ? mech : collectMechanicsForBuild(tb);
+            if (key === "fbDmg") enforceFbExclusivityOn(tb, tbMech, "common");
+            if (cbDef && cbDef.buffSubTypes) enforceBuffSubTypeExclusivityOn(tb, tbMech, cbDef.buffSubTypes, { skipCommonId: key });
+          }
         }
         renderAll();
       });
@@ -4788,11 +4811,17 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       const slDef = mech.sliders.find(x => x.name === slName);
       sl.addEventListener("input", () => {
         const val = Number(sl.value) || 0;
-        if (!b.sliderVals) b.sliderVals = {};
-        b.sliderVals[slName] = val;
-        if (val > 0 && slDef) {
-          if (slDef.fbGroup) enforceFbExclusivity(slDef.fbGroup);
-          if (slDef.buffSubTypes && slDef.buffSubTypes.length) enforceBuffSubTypeExclusivity(slDef.buffSubTypes, { skipSliderName: slName });
+        const targets = state.syncAllConditions ? state.builds : [b];
+        for (const tb of targets) {
+          const tbMech = tb === b ? mech : collectMechanicsForBuild(tb);
+          const tbSl = tbMech.sliders.find(x => x.name === slName);
+          if (!tbSl) continue;
+          if (!tb.sliderVals) tb.sliderVals = {};
+          tb.sliderVals[slName] = Math.min(tbSl.max, val);
+          if (val > 0) {
+            if (tbSl.fbGroup) enforceFbExclusivityOn(tb, tbMech, tbSl.fbGroup);
+            if (tbSl.buffSubTypes && tbSl.buffSubTypes.length) enforceBuffSubTypeExclusivityOn(tb, tbMech, tbSl.buffSubTypes, { skipSliderName: slName });
+          }
         }
         const itemEl = sl.closest(".slider-item");
         if (itemEl && slDef) {
@@ -4814,58 +4843,73 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     });
     card.querySelectorAll("[data-trig]").forEach(chk => {
       chk.addEventListener("change", () => {
-        if (!b.activeTriggers) b.activeTriggers = {};
         const tid = chk.dataset.trig;
-        b.activeTriggers[tid] = chk.checked;
-        if (chk.checked) {
-          const cDef = mech.conditions.find(x => x.id === tid);
-          if (cDef) {
-            if (cDef.fbGroup) enforceFbExclusivity(cDef.fbGroup);
-            if (cDef.buffSubTypes && cDef.buffSubTypes.length) enforceBuffSubTypeExclusivity(cDef.buffSubTypes, { skipCondId: tid });
+        const nextOn = chk.checked;
+        const targets = state.syncAllConditions ? state.builds : [b];
+        for (const tb of targets) {
+          const tbMech = tb === b ? mech : collectMechanicsForBuild(tb);
+          const cDef = tbMech.conditions.find(x => x.id === tid);
+          if (!cDef || cDef.lockedStar6) continue;
+          if (!tb.activeTriggers) tb.activeTriggers = {};
+          tb.activeTriggers[tid] = nextOn;
+          if (nextOn) {
+            if (cDef.fbGroup) enforceFbExclusivityOn(tb, tbMech, cDef.fbGroup);
+            if (cDef.buffSubTypes && cDef.buffSubTypes.length) enforceBuffSubTypeExclusivityOn(tb, tbMech, cDef.buffSubTypes, { skipCondId: tid });
           }
         }
         renderAll();
       });
     });
+    const togglePassiveOnBuild = (tb, sid, wantOn) => {
+      if (!Array.isArray(tb.passiveSkillIds)) tb.passiveSkillIds = [];
+      const i = tb.passiveSkillIds.indexOf(sid);
+      if (!wantOn) {
+        if (i >= 0) tb.passiveSkillIds.splice(i, 1);
+        const curSk = tb.skillId ? SKILL_MAP.get(Number(tb.skillId)) : null;
+        if (curSk && curSk.requires_state && Number(curSk.requires_state.skill_id) === sid) {
+          tb.skillId = 0;
+          tb.skillMult = 1.0;
+          tb.isAoe = false;
+          tb.hits = 20;
+          tb.subEnabled = false;
+        }
+      } else if (i < 0) {
+        const addedSk = SKILL_MAP.get(sid);
+        const addedExcl = (addedSk && Array.isArray(addedSk.excl_groups)) ? addedSk.excl_groups : [];
+        if (addedExcl.length) {
+          const removedIds = [];
+          tb.passiveSkillIds = tb.passiveSkillIds.filter(otherId => {
+            const osk = SKILL_MAP.get(Number(otherId));
+            const oExcl = (osk && Array.isArray(osk.excl_groups)) ? osk.excl_groups : [];
+            const conflict = oExcl.some(g => addedExcl.includes(g));
+            if (conflict) removedIds.push(Number(otherId));
+            return !conflict;
+          });
+          const curSk = tb.skillId ? SKILL_MAP.get(Number(tb.skillId)) : null;
+          if (curSk && curSk.requires_state && removedIds.includes(Number(curSk.requires_state.skill_id))) {
+            tb.skillId = 0;
+            tb.skillMult = 1.0;
+            tb.isAoe = false;
+            tb.hits = 20;
+            tb.subEnabled = false;
+          }
+        }
+        tb.passiveSkillIds.push(sid);
+      }
+      syncCountersForBuild(tb);
+    };
     card.querySelectorAll("[data-passive-skill]").forEach(btn => {
       btn.addEventListener("click", () => {
         const sid = Number(btn.dataset.passiveSkill);
-        if (!Array.isArray(b.passiveSkillIds)) b.passiveSkillIds = [];
-        const i = b.passiveSkillIds.indexOf(sid);
-        if (i >= 0) {
-          b.passiveSkillIds.splice(i, 1);
-          const curSk = b.skillId ? SKILL_MAP.get(Number(b.skillId)) : null;
-          if (curSk && curSk.requires_state && Number(curSk.requires_state.skill_id) === sid) {
-            b.skillId = 0;
-            b.skillMult = 1.0;
-            b.isAoe = false;
-            b.hits = 20;
-            b.subEnabled = false;
+        const wantOn = !(Array.isArray(b.passiveSkillIds) && b.passiveSkillIds.includes(sid));
+        const targets = state.syncAllConditions ? state.builds : [b];
+        for (const tb of targets) {
+          if (tb !== b) {
+            const th = HERO_MAP.get(Number(tb.heroId));
+            if (!th || !Array.isArray(th.skills) || !th.skills.includes(sid)) continue;
           }
-        } else {
-          const addedSk = SKILL_MAP.get(sid);
-          const addedExcl = (addedSk && Array.isArray(addedSk.excl_groups)) ? addedSk.excl_groups : [];
-          if (addedExcl.length) {
-            const removedIds = [];
-            b.passiveSkillIds = b.passiveSkillIds.filter(otherId => {
-              const osk = SKILL_MAP.get(Number(otherId));
-              const oExcl = (osk && Array.isArray(osk.excl_groups)) ? osk.excl_groups : [];
-              const conflict = oExcl.some(g => addedExcl.includes(g));
-              if (conflict) removedIds.push(Number(otherId));
-              return !conflict;
-            });
-            const curSk = b.skillId ? SKILL_MAP.get(Number(b.skillId)) : null;
-            if (curSk && curSk.requires_state && removedIds.includes(Number(curSk.requires_state.skill_id))) {
-              b.skillId = 0;
-              b.skillMult = 1.0;
-              b.isAoe = false;
-              b.hits = 20;
-              b.subEnabled = false;
-            }
-          }
-          b.passiveSkillIds.push(sid);
+          togglePassiveOnBuild(tb, sid, wantOn);
         }
-        syncCountersForBuild(b);
         renderAll();
       });
     });
@@ -4877,8 +4921,12 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       const lbl = sl.dataset.hsliderLabel || "";
       sl.addEventListener("input", () => {
         const val = Number(sl.value) || 0;
-        if (!b.heartSliders) b.heartSliders = {};
-        b.heartSliders[hKey] = val;
+        const targets = state.syncAllConditions ? state.builds : [b];
+        for (const tb of targets) {
+          if (tb !== b && !getHeartMilestonesForBuild(tb).some(m => m.key === hKey)) continue;
+          if (!tb.heartSliders) tb.heartSliders = {};
+          tb.heartSliders[hKey] = val;
+        }
         const wrap = sl.closest("[data-heart-slider-wrap]");
         if (wrap) {
           const valEl = wrap.querySelector("[data-hslider-val]");
@@ -4893,8 +4941,14 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     });
     card.querySelectorAll("[data-heart]").forEach(chk => {
       chk.addEventListener("change", () => {
-        if (!b.activeHearts) b.activeHearts = {};
-        b.activeHearts[chk.dataset.heart] = chk.checked;
+        const hKey = chk.dataset.heart;
+        const nextOn = chk.checked;
+        const targets = state.syncAllConditions ? state.builds : [b];
+        for (const tb of targets) {
+          if (tb !== b && !getHeartMilestonesForBuild(tb).some(m => m.key === hKey)) continue;
+          if (!tb.activeHearts) tb.activeHearts = {};
+          tb.activeHearts[hKey] = nextOn;
+        }
         renderAll();
       });
     });
