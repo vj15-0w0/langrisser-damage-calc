@@ -1735,6 +1735,31 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
             <input type="number" id="profDawnMag" step="1">
           </div>
         </div>
+        <details class="picker" style="margin-top:8px">
+          <summary><span>🛡️ 展開石板與晨曦 物防 / 魔防</span></summary>
+          <div class="picker-body" style="padding:8px">
+            <div class="picker-row" style="margin-bottom:6px">
+              <div class="field">
+                <label>石板防禦（滿）</label>
+                <input type="number" id="profCovDf" step="1">
+              </div>
+              <div class="field">
+                <label>石板魔防（滿）</label>
+                <input type="number" id="profCovMdf" step="1">
+              </div>
+            </div>
+            <div class="picker-row">
+              <div class="field">
+                <label>晨曦共用防禦（實得）</label>
+                <input type="number" id="profDawnDf" step="1">
+              </div>
+              <div class="field">
+                <label>晨曦共用魔防（實得）</label>
+                <input type="number" id="profDawnMdf" step="1">
+              </div>
+            </div>
+          </div>
+        </details>
         <div id="covTotalHint" style="font-size:11.5px;color:var(--ink-3);margin-top:6px"></div>
       </div>
 
@@ -1873,9 +1898,13 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       covId: 0,
       covAtk: 45,
       covMag: 45,
+      covDf: 35,
+      covMdf: 35,
       dawnScale: 90,
       dawnAtk: 68,
       dawnMag: 68,
+      dawnDf: 45,
+      dawnMdf: 45,
       mirrorAtk: 50,
       mirrorMag: 50,
       mirrorDf: 50,
@@ -2138,13 +2167,17 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const fl = c.flat || {};
     state.profile.covAtk = fl["攻擊"] || 0;
     state.profile.covMag = fl["智力"] || 0;
+    state.profile.covDf = fl["防禦"] || 0;
+    state.profile.covMdf = fl["魔防"] || 0;
   }
 
   function recalcProfileDawn() {
-    const ds = (GAME && GAME.dawn_shared) || { 攻擊: 75, 智力: 75 };
+    const ds = (GAME && GAME.dawn_shared) || { 攻擊: 75, 智力: 75, 防禦: 50, 魔防: 50 };
     const sc = Number(state.profile.dawnScale ?? 90) / 100;
     state.profile.dawnAtk = Math.round((ds["攻擊"] || 75) * sc);
     state.profile.dawnMag = Math.round((ds["智力"] || 75) * sc);
+    state.profile.dawnDf = Math.round((ds["防禦"] || 0) * sc);
+    state.profile.dawnMdf = Math.round((ds["魔防"] || 0) * sc);
   }
 
   function getBuildEnchantTotals(b) {
@@ -2882,9 +2915,11 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       : Number(isMdf ? ds.castMdf : ds.castDf) || 0;
     const masteryVal = Number(isMdf ? ds.masteryMdf : ds.masteryDf) || 0;
     const covObj = COV_MAP.get(Number(state.profile.covId));
-    const covFlat = (covObj && covObj.flat && covObj.flat[zhKey]) ? Number(covObj.flat[zhKey]) : 0;
+    const fallbackCovFlat = (covObj && covObj.flat && covObj.flat[zhKey]) ? Number(covObj.flat[zhKey]) : 0;
+    const covFlat = Number(isMdf ? (state.profile.covMdf ?? fallbackCovFlat) : (state.profile.covDf ?? fallbackCovFlat)) || 0;
     const dawnBase = (GAME && GAME.dawn_shared && GAME.dawn_shared[zhKey]) ? Number(GAME.dawn_shared[zhKey]) : 0;
-    const dawnVal = Math.round(dawnBase * (Number(state.profile.dawnScale ?? 90) / 100));
+    const fallbackDawnVal = Math.round(dawnBase * (Number(state.profile.dawnScale ?? 90) / 100));
+    const dawnVal = Number(isMdf ? (state.profile.dawnMdf ?? fallbackDawnVal) : (state.profile.dawnDf ?? fallbackDawnVal)) || 0;
     const covVal = covFlat + dawnVal;
     const mirrorVal = Number(isMdf ? (state.profile.mirrorMdf ?? 50) : (state.profile.mirrorDf ?? 50)) || 0;
     const autoGreen = eqFlat + enTotal + castVal + masteryVal + covVal + mirrorVal;
@@ -6295,23 +6330,31 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     document.getElementById("profDawnScale").value = String(p.dawnScale ?? 90);
     document.getElementById("profDawnAtk").value = p.dawnAtk;
     document.getElementById("profDawnMag").value = p.dawnMag;
+    const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    setV("profCovDf", p.covDf ?? 0);
+    setV("profCovMdf", p.covMdf ?? 0);
+    setV("profDawnDf", p.dawnDf ?? 0);
+    setV("profDawnMdf", p.dawnMdf ?? 0);
     const covTotAtk = Number(p.covAtk || 0) + Number(p.dawnAtk || 0);
     const covTotMag = Number(p.covMag || 0) + Number(p.dawnMag || 0);
+    const covTotDf = Number(p.covDf || 0) + Number(p.dawnDf || 0);
+    const covTotMdf = Number(p.covMdf || 0) + Number(p.dawnMdf || 0);
     const covHintEl = document.getElementById("covTotalHint");
     if (covHintEl) {
-      covHintEl.innerHTML = `神契合計（石板 + 晨曦共用）：<b>攻 +${covTotAtk} ／ 智 +${covTotMag}</b>`;
+      covHintEl.innerHTML = `神契合計（石板 + 晨曦共用）：<b>攻 +${covTotAtk} ／ 智 +${covTotMag} ／ 防 +${covTotDf} ／ 魔防 +${covTotMdf}</b>`;
     }
     document.getElementById("profMirrorAtk").value = p.mirrorAtk ?? 50;
     document.getElementById("profMirrorMag").value = p.mirrorMag ?? 50;
-    const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
     setV("profMirrorDf", p.mirrorDf ?? 50);
     setV("profMirrorMdf", p.mirrorMdf ?? 50);
 
     const accAtk = covTotAtk + Number(p.mirrorAtk || 0);
     const accMag = covTotMag + Number(p.mirrorMag || 0);
+    const accDf = covTotDf + Number(p.mirrorDf ?? 50);
+    const accMdf = covTotMdf + Number(p.mirrorMdf ?? 50);
     document.getElementById("profileSummaryBar").innerHTML = `
       <span>帳號共用（神契石板 + 晨曦共用 + 聖鏡）：<strong>攻 +${accAtk} ／ 智 +${accMag}</strong></span>
-      <span>聖鏡防／魔防：<strong>防 +${p.mirrorDf ?? 50} ／ 魔防 +${p.mirrorMdf ?? 50}</strong>（全方案共用）</span>
+      <span>防／魔防合計：<strong>防 +${accDf} ／ 魔防 +${accMdf}</strong>（全方案共用）</span>
     `;
   }
 
@@ -6564,7 +6607,8 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     syncGearCfgUI();
     renderAll();
   });
-  ["profCovAtk:covAtk", "profCovMag:covMag", "profDawnAtk:dawnAtk", "profDawnMag:dawnMag",
+  ["profCovAtk:covAtk", "profCovMag:covMag", "profCovDf:covDf", "profCovMdf:covMdf",
+   "profDawnAtk:dawnAtk", "profDawnMag:dawnMag", "profDawnDf:dawnDf", "profDawnMdf:dawnMdf",
    "profMirrorAtk:mirrorAtk", "profMirrorMag:mirrorMag", "profMirrorDf:mirrorDf", "profMirrorMdf:mirrorMdf"].forEach(pair => {
     const [id, key] = pair.split(":");
     const el = document.getElementById(id);
@@ -6710,14 +6754,20 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
             covId: legacyProf.covId ?? defP.covId,
             covAtk: legacyProf.covAtk ?? defP.covAtk,
             covMag: legacyProf.covMag ?? defP.covMag,
+            covDf: legacyProf.covDf ?? defP.covDf,
+            covMdf: legacyProf.covMdf ?? defP.covMdf,
             dawnScale: legacyProf.dawnScale ?? defP.dawnScale,
             dawnAtk: legacyProf.dawnAtk ?? defP.dawnAtk,
             dawnMag: legacyProf.dawnMag ?? defP.dawnMag,
+            dawnDf: legacyProf.dawnDf ?? defP.dawnDf,
+            dawnMdf: legacyProf.dawnMdf ?? defP.dawnMdf,
             mirrorAtk: legacyProf.mirrorAtk ?? defP.mirrorAtk,
             mirrorMag: legacyProf.mirrorMag ?? defP.mirrorMag,
             mirrorDf: legacyProf.mirrorDf ?? (legacyProf.defStats && legacyProf.defStats.mirrorDf) ?? defP.mirrorDf,
             mirrorMdf: legacyProf.mirrorMdf ?? (legacyProf.defStats && legacyProf.defStats.mirrorMdf) ?? defP.mirrorMdf,
           };
+          if (legacyProf.covDf == null || legacyProf.covMdf == null) recalcProfileCov();
+          if (legacyProf.dawnDf == null || legacyProf.dawnMdf == null) recalcProfileDawn();
         }
         state.dmgMode = parsed.dmgMode || "normal";
         state.activeBuildIdx = Math.max(0, Math.min(Number(parsed.activeBuildIdx) || 0, parsed.builds.length - 1));
