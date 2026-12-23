@@ -1775,8 +1775,10 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
   const UI_DETAIL_KEY = "langrisser_dmg_ui_detail_v1";
   const COMMON_BUFFS = [
     { id: "fb", name: "超絕攻智", stat: "buffPct", val: 20, buffSubType: 1100, buffSubTypes: [1100], defaultOn: true, tone: "tone-amber", ico: "sword", gameIcon: "Buff_AtkUp", label: "超絕攻智 +20%" },
-    { id: "cmd", name: "攻擊指揮", stat: "buffPct", val: 10, buffSubType: 10001, buffSubTypes: [10001], defaultOn: false, tone: "tone-amber", ico: "horn", gameIcon: "Passive_AuraAtkUp", label: "攻擊指揮 +10%" },
-    { id: "spLanford", name: "SP蘭芳特光環", effects: [{ stat: "buffPct", val: 20, buffSubType: 10001 }, { stat: "dexPct", val: 20, buffSubType: 10004 }, { stat: "critDmg", val: 10 }], buffSubTypes: [10001, 10004], defaultOn: false, tone: "tone-amber", ico: "horn", gameIcon: "Gift_Ranford_SP_1", label: "SP蘭芳特 全屬+20%/暴傷+10%" },
+    { id: "cmd", name: "攻擊指揮", stat: "buffPct", val: 10, buffSubType: 10001, buffSubTypes: [10001], mode: "atk", defaultOn: false, tone: "tone-amber", ico: "horn", gameIcon: "Passive_AuraAtkUp", label: "攻擊指揮 +10%" },
+    { id: "defCmd", name: "防禦指揮", stat: "defCmdPct", val: 10, buffSubType: 10002, buffSubTypes: [10002], mode: "def", defaultOn: false, tone: "tone-amber", ico: "horn", gameIcon: "Passive_AuraDefUp", label: "防禦指揮 +10%" },
+    { id: "mdefCmd", name: "魔防指揮", stat: "mdefCmdPct", val: 15, buffSubType: 10003, buffSubTypes: [10003], mode: "mdef", defaultOn: false, tone: "tone-amber", ico: "horn", gameIcon: "Passive_AuraMDefUp", label: "魔防指揮 +15%" },
+    { id: "spLanford", name: "SP蘭芳特光環", effects: [{ stat: "buffPct", val: 20, buffSubType: 10001 }, { stat: "dexPct", val: 20, buffSubType: 10004 }, { stat: "critDmg", val: 10 }], buffSubTypes: [10001, 10002, 10003, 10004], defaultOn: false, tone: "tone-amber", ico: "horn", gameIcon: "Gift_Ranford_SP_1", label: "SP蘭芳特 全屬+20%/暴傷+10%" },
     { id: "fbDmg", name: "超絕特效", stat: "dmgGen", val: 15, buffSubType: 11800, buffSubTypes: [11800], defaultOn: false, tone: "tone-blue", ico: "sparkle", gameIcon: "SuperBuff_Light1", label: "超絕特效增傷 +15%" },
     { id: "miracle", name: "神跡", stat: "dmgGen", val: 15, buffSubType: 2844, buffSubTypes: [2844], defaultOn: false, tone: "tone-green", ico: "star", gameIcon: "Skill_PalCrash", label: "神跡 +15%" },
     { id: "atkBless", name: "進擊加護", stat: "dmgGen", val: 30, buffSubType: 10832, buffSubTypes: [10832], defaultOn: false, tone: "tone-red", ico: "flame", gameIcon: "Skill_ValBuff", label: "進擊加護 +30%" },
@@ -1784,7 +1786,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
   function getBuffSubTypeName(st) {
     if (!st) return "";
     if (GAME && GAME.buff_subtype_names && GAME.buff_subtype_names[String(st)]) return GAME.buff_subtype_names[String(st)];
-    const fallback = { 1100: "攻智強化", 10001: "攻智指揮", 1400: "技巧強化", 10004: "技巧指揮", 2844: "通用增傷", 10832: "進擊增傷", 11800: "超絕特效", 2888: "通用暴率", 11705: "冷血暴擊", 9511731: "魔劍增傷", 8812505: "聚元強化", 12284: "形態強化" };
+    const fallback = { 1100: "攻智強化", 10001: "攻智指揮", 10002: "防禦指揮", 10003: "魔防指揮", 1400: "技巧強化", 10004: "技巧指揮", 2844: "通用增傷", 10832: "進擊增傷", 11800: "超絕特效", 2888: "通用暴率", 11705: "冷血暴擊", 9511731: "魔劍增傷", 8812505: "聚元強化", 12284: "形態強化" };
     return fallback[Number(st)] || `同類Buff(${st})`;
   }
 
@@ -2785,16 +2787,18 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     const calcEntry = (sm && sm.inheritPct && sm.inheritPct !== 100) ? Math.round(rawEntry * (sm.inheritPct / 100) * 10) / 10 : rawEntry;
     const entry = isOv ? Number(ov.entry ?? calcEntry) : calcEntry;
 
-    // In-battle DF / MDEF % buffs: 超絕 (+20% DF / +30% MagicDF) + equip/resonance + allStat(dexPct) + manual convBuffPct
+    // In-battle DF / MDEF % buffs: 超絕 (+20% DF / +30% MagicDF) + 防禦/魔防指揮 + equip/resonance + allStat(dexPct) + manual convBuffPct
     const cb = b.commonBuffs || {};
     const fbDefPct = cb.fb ? (isMdf ? 30 : 20) : 0;
+    const cmdDefPct = (!isMdf && cb.defCmd) ? 10 : (isMdf && cb.mdefCmd ? 15 : 0);
     const allStatPct = Number(bn.dexPct || 0);
     const manualConvPct = Number(b.convBuffPct || 0);
-    const boostPct = Math.round((fbDefPct + eqDefPct + res4Pct + allStatPct + manualConvPct) * 10) / 10;
+    const boostPct = Math.round((fbDefPct + cmdDefPct + eqDefPct + res4Pct + allStatPct + manualConvPct) * 10) / 10;
     const arenaAdd = state.arenaMode ? Number(isMdf ? ds.arenaMdf : ds.arenaDf) || 0 : 0;
     const finalVal = entry * (1 + boostPct / 100) + arenaAdd;
     const bParts = [];
     if (fbDefPct) bParts.push(`超絕+${fbDefPct}%`);
+    if (cmdDefPct) bParts.push(`${isMdf ? "魔防指揮" : "防禦指揮"}+${cmdDefPct}%`);
     if (eqDefPct) bParts.push(`裝備+${Math.round(eqDefPct * 10) / 10}%`);
     if (res4Pct) bParts.push(`共鳴+${res4Pct}%`);
     if (allStatPct) bParts.push(`全屬+${allStatPct}%`);
@@ -4202,20 +4206,39 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       </details>` : ""}` : "";
 
     const cbMap = b.commonBuffs || {};
+    const fsDetQ = getFinalStatDetail(b, bn);
+    const hasDfSrcQ = fsDetQ.hasReplace && fsDetQ.items.some(it => it.conv.src === "DF");
+    const hasMdfSrcQ = fsDetQ.hasReplace && fsDetQ.items.some(it => it.conv.src === "MagicDF");
+    const isDefReplaceQ = hasDfSrcQ || hasMdfSrcQ;
+    const visibleCommonBuffs = COMMON_BUFFS.filter(cb => {
+      if (isDefReplaceQ) {
+        if (cb.mode === "atk") return false;
+        if (cb.mode === "def") return hasDfSrcQ;
+        if (cb.mode === "mdef") return hasMdfSrcQ;
+        return true;
+      }
+      return cb.mode !== "def" && cb.mode !== "mdef";
+    });
     const qbuffBarHtml = `
       <div class="qbuff-bar">
-        <span class="q-title">⚡ 常用 Buff：</span>
-        ${COMMON_BUFFS.map(cb => {
+        <span class="q-title">⚡ 常用 Buff${isDefReplaceQ ? "（防轉攻）" : ""}：</span>
+        ${visibleCommonBuffs.map(cb => {
           const on = !!cbMap[cb.id];
-          const icoHtml = cb.gameIcon
-            ? `<img src="${ICON_BASE}${encodeURIComponent(cb.gameIcon)}.webp" alt="" loading="lazy" onerror="this.remove()">`
+          let lbl = cb.label || `${cb.name} +${cb.val}%`;
+          let gIco = cb.gameIcon;
+          if (cb.id === "fb" && isDefReplaceQ) {
+            lbl = (hasDfSrcQ && hasMdfSrcQ) ? "超絕 防+20%/魔防+30%" : (hasMdfSrcQ ? "超絕魔防 +30%" : "超絕防禦 +20%");
+            gIco = "Buff_DefUp";
+          }
+          const icoHtml = gIco
+            ? `<img src="${ICON_BASE}${encodeURIComponent(gIco)}.webp" alt="" loading="lazy" onerror="this.remove()">`
             : (UI_SVG[cb.ico] || UI_SVG.sparkle);
           const cbCats = (cb.buffSubTypes || []).map(getBuffSubTypeName).filter(Boolean);
-          const cbTip = `切換 ${cb.label || `${cb.name} +${cb.val}%`}${cbCats.length ? `（同類互斥：${cbCats.join("、")}）` : ""}`;
+          const cbTip = `切換 ${lbl}${cbCats.length ? `（同類互斥：${cbCats.join("、")}）` : ""}`;
           return `<button type="button" class="status-pill ${cb.tone || ""} ${on ? "on" : ""}" data-qbuff="${cb.id}" title="${escapeHtml(cbTip)}">
             <span class="sp-check">✓</span>
             <span class="sp-ico">${icoHtml}</span>
-            <span>${cb.label || `${cb.name} +${cb.val}%`}</span>
+            <span>${lbl}</span>
           </button>`;
         }).join("")}
       </div>`;
