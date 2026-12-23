@@ -3543,9 +3543,21 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     renderAll();
   }
 
-  function wireBuildDrag(el, idx) {
+  function wireBuildDrag(el, idx, opts = {}) {
+    let allowDrag = !opts.handleOnly;
     el.setAttribute("draggable", "true");
+    el.addEventListener("mousedown", (ev) => {
+      if (opts.handleOnly) {
+        allowDrag = !!ev.target.closest("[data-card-drag-handle]");
+      } else {
+        allowDrag = !ev.target.closest("input, select, textarea, a");
+      }
+    });
     el.addEventListener("dragstart", (ev) => {
+      if (!allowDrag) {
+        ev.preventDefault();
+        return;
+      }
       _dragBuildIdx = idx;
       el.classList.add("dragging");
       if (ev.dataTransfer) {
@@ -4305,7 +4317,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
         <span class="split-manual-wrap" title="額外手填加減值（與自動來源完全分開，不互相覆蓋）">
           <span class="split-plus">手填</span>
           <input type="number" class="${hasM ? "has-val" : ""}" data-manual-field="${fieldKey}" data-base-offset="${baseOffset}" data-auto-val="${aV}" value="${mV}" step="${step}" ${extraAttr}>
-          ${hasM ? `<button type="button" class="split-clr" data-clear-manual="${fieldKey}" title="只歸零此欄手填值（保留所有 Buff）">✕</button>` : ""}
+          <button type="button" class="split-clr" data-clear-manual="${fieldKey}" style="${hasM ? "" : "display:none"}" title="只歸零此欄手填值（保留所有 Buff）">✕</button>
         </span>
         <span class="split-total" data-split-total="${fieldKey}" title="實際套用總計（自動 + 手填）">=${tV}%</span>
       </div>`;
@@ -4689,12 +4701,14 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
         const autoVal = parseFloat(el.dataset.autoVal) || 0;
         const manualEntered = parseFloat(el.value) || 0;
         b[f] = Math.round((baseOffset + manualEntered) * 10) / 10;
-        el.classList.toggle("has-val", Math.abs(manualEntered) > 1e-6);
+        const hasVal = Math.abs(manualEntered) > 1e-6;
+        el.classList.toggle("has-val", hasVal);
+        const clrBtn = card.querySelector(`[data-clear-manual="${f}"]`);
+        if (clrBtn) clrBtn.style.display = hasVal ? "" : "none";
         const totEl = card.querySelector(`[data-split-total="${f}"]`);
         if (totEl) totEl.textContent = `=${Math.round((autoVal + manualEntered) * 10) / 10}%`;
         updateKPIsAndCharts();
       });
-      el.addEventListener("change", () => renderAll());
     });
     card.querySelectorAll("[data-clear-manual]").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -5068,7 +5082,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       card.addEventListener("pointerdown", () => { state.activeBuildIdx = idx; });
       if (state.builds.length > 1) {
         const topBar = card.querySelector(".build-top");
-        if (topBar) wireBuildDrag(topBar, idx);
+        if (topBar) wireBuildDrag(topBar, idx, { handleOnly: true });
       }
     }
     wrap.appendChild(card);
