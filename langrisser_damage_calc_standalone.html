@@ -1668,61 +1668,47 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
           <span style="font-size:12px;color:var(--ink-3)">露娜（風神領域）、雷丁（神衛）、波贊魯（魔防轉智）、光頭／雅兒貝德（力突／防轉攻）等角色會自動讀取此處數值。</span>
           <button class="sm primary" id="btnDefProfileMax" type="button">防/魔防一鍵預設滿</button>
         </div>
-        <div class="picker-row-3" style="margin-bottom:8px">
-          <div class="field">
-            <label>防禦附魔總 % <span class="hint">4部位滿45%</span></label>
-            <input type="number" id="profDefEnPct" step="1" value="45">
-          </div>
-          <div class="field">
-            <label>防禦附魔 +值</label>
-            <input type="number" id="profDefEnFlat" step="5" value="0">
-          </div>
-          <div class="field">
-            <label>魔防附魔總 % <span class="hint">4部位滿45%</span></label>
-            <input type="number" id="profMdefEnPct" step="1" value="45">
-          </div>
-        </div>
-        <div class="picker-row-3" style="margin-bottom:8px">
-          <div class="field">
-            <label>魔防附魔 +值</label>
-            <input type="number" id="profMdefEnFlat" step="5" value="0">
-          </div>
-          <div class="field">
-            <label>一般精通 防禦 (+) <span class="hint">武5+防25+頭20+飾10=滿60</span></label>
-            <input type="number" id="profMasteryDf" step="5" value="60">
-          </div>
-          <div class="field">
-            <label>一般精通 魔防 (+) <span class="hint">武5+防15+頭25+飾15=滿60</span></label>
-            <input type="number" id="profMasteryMdf" step="5" value="60">
-          </div>
-        </div>
-        <div class="picker-row-3" style="margin-bottom:8px">
-          <div class="field">
-            <label>競技精通 防禦 (+) <span class="hint">滿 45</span></label>
-            <input type="number" id="profArenaDf" step="5" value="45">
-          </div>
-          <div class="field">
-            <label>競技精通 魔防 (+) <span class="hint">滿 45</span></label>
-            <input type="number" id="profArenaMdf" step="5" value="45">
-          </div>
-          <div class="field">
-            <label>聖鏡 防禦 / 魔防 (+) <span class="hint">目前實裝 50</span></label>
-            <div style="display:flex;gap:4px">
-              <input type="number" id="profMirrorDf" step="5" value="50" placeholder="防">
-              <input type="number" id="profMirrorMdf" step="5" value="50" placeholder="魔防">
-            </div>
-          </div>
-        </div>
-        <div class="picker-row">
-          <div class="field">
-            <label>自訂鑄紋 防禦 <span class="hint">封頂 90，自動滿級時優先讀拆包值</span></label>
-            <input type="number" id="profCastDf" step="5" value="90">
-          </div>
-          <div class="field">
-            <label>自訂鑄紋 魔防 <span class="hint">封頂 90，自動滿級時優先讀拆包值</span></label>
-            <input type="number" id="profCastMdf" step="5" value="90">
-          </div>
-        </div>
+        <table class="enchant-table">
+          <thead>
+            <tr>
+              <th>項目（滿值上限）</th>
+              <th>🛡️ 防禦</th>
+              <th>🔮 魔防</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>附魔總 % <span class="hint">（武5+防15+頭15+飾10 = 45%）</span></td>
+              <td><input type="number" id="profDefEnPct" step="1" value="45"></td>
+              <td><input type="number" id="profMdefEnPct" step="1" value="45"></td>
+            </tr>
+            <tr>
+              <td>附魔 +值</td>
+              <td><input type="number" id="profDefEnFlat" step="5" value="0"></td>
+              <td><input type="number" id="profMdefEnFlat" step="5" value="0"></td>
+            </tr>
+            <tr>
+              <td>一般精通 <span class="hint">（4部位合計滿 60）</span></td>
+              <td><input type="number" id="profMasteryDf" step="5" value="60"></td>
+              <td><input type="number" id="profMasteryMdf" step="5" value="60"></td>
+            </tr>
+            <tr>
+              <td>競技精通 <span class="hint">（競技模式乘完後加，滿 45）</span></td>
+              <td><input type="number" id="profArenaDf" step="5" value="45"></td>
+              <td><input type="number" id="profArenaMdf" step="5" value="45"></td>
+            </tr>
+            <tr>
+              <td>自訂鑄紋 <span class="hint">（封頂 90，開啟自動滿級時讀拆包）</span></td>
+              <td><input type="number" id="profCastDf" step="5" value="90"></td>
+              <td><input type="number" id="profCastMdf" step="5" value="90"></td>
+            </tr>
+            <tr>
+              <td>聖鏡 <span class="hint">（目前實裝 50）</span></td>
+              <td><input type="number" id="profMirrorDf" step="5" value="50"></td>
+              <td><input type="number" id="profMirrorMdf" step="5" value="50"></td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </details>
 
