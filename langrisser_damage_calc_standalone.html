@@ -1688,25 +1688,25 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
             <input type="number" id="profMdefEnFlat" step="5" value="0">
           </div>
           <div class="field">
-            <label>一般精通 防禦 (+)</label>
-            <input type="number" id="profMasteryDf" step="5" value="50">
+            <label>一般精通 防禦 (+) <span class="hint">武5+防25+頭20+飾10=滿60</span></label>
+            <input type="number" id="profMasteryDf" step="5" value="60">
           </div>
           <div class="field">
-            <label>一般精通 魔防 (+)</label>
-            <input type="number" id="profMasteryMdf" step="5" value="50">
+            <label>一般精通 魔防 (+) <span class="hint">武5+防15+頭25+飾15=滿60</span></label>
+            <input type="number" id="profMasteryMdf" step="5" value="60">
           </div>
         </div>
         <div class="picker-row-3" style="margin-bottom:8px">
           <div class="field">
-            <label>競技精通 防禦 (+)</label>
-            <input type="number" id="profArenaDf" step="5" value="40">
+            <label>競技精通 防禦 (+) <span class="hint">滿 45</span></label>
+            <input type="number" id="profArenaDf" step="5" value="45">
           </div>
           <div class="field">
-            <label>競技精通 魔防 (+)</label>
-            <input type="number" id="profArenaMdf" step="5" value="40">
+            <label>競技精通 魔防 (+) <span class="hint">滿 45</span></label>
+            <input type="number" id="profArenaMdf" step="5" value="45">
           </div>
           <div class="field">
-            <label>聖鏡 防禦 / 魔防 (+)</label>
+            <label>聖鏡 防禦 / 魔防 (+) <span class="hint">目前實裝 50</span></label>
             <div style="display:flex;gap:4px">
               <input type="number" id="profMirrorDf" step="5" value="50" placeholder="防">
               <input type="number" id="profMirrorMdf" step="5" value="50" placeholder="魔防">
@@ -1715,12 +1715,12 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         </div>
         <div class="picker-row">
           <div class="field">
-            <label>自訂鑄紋 防禦 <span class="hint">開啟自動滿級鑄紋時優先讀拆包值</span></label>
-            <input type="number" id="profCastDf" step="5" value="60">
+            <label>自訂鑄紋 防禦 <span class="hint">封頂 90，自動滿級時優先讀拆包值</span></label>
+            <input type="number" id="profCastDf" step="5" value="90">
           </div>
           <div class="field">
-            <label>自訂鑄紋 魔防 <span class="hint">開啟自動滿級鑄紋時優先讀拆包值</span></label>
-            <input type="number" id="profCastMdf" step="5" value="60">
+            <label>自訂鑄紋 魔防 <span class="hint">封頂 90，自動滿級時優先讀拆包值</span></label>
+            <input type="number" id="profCastMdf" step="5" value="90">
           </div>
         </div>
       </div>
@@ -1878,9 +1878,9 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       defStats: {
         dfPct: 45, dfFlat: 0,
         mdfPct: 45, mdfFlat: 0,
-        masteryDf: 50, masteryMdf: 50,
-        arenaDf: 40, arenaMdf: 40,
-        castDf: 60, castMdf: 60,
+        masteryDf: 60, masteryMdf: 60,
+        arenaDf: 45, arenaMdf: 45,
+        castDf: 90, castMdf: 90,
         mirrorDf: 50, mirrorMdf: 50,
       },
     };
@@ -6312,6 +6312,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     });
   }
   document.getElementById("btnProfileAllMax").addEventListener("click", () => {
+    state.profile.defStats = defaultProfile().defStats;
     applyEnchantScale(100);
     state.profile.dawnScale = 90;
     recalcProfileCov();
