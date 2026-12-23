@@ -2685,11 +2685,11 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const hero = HERO_MAP.get(Number(b.heroId));
     if (hero) {
       const curJob = hero.jobs.find(j => j.conn_id === Number(b.jobConnId)) || hero.jobs[0];
-      const tConvs = (curJob && curJob.is_sp && Array.isArray(curJob.talent_conversions) && curJob.talent_conversions.length)
-        ? curJob.talent_conversions
-        : (hero.stat_conversions || []);
+      const isSpConv = !!(curJob && curJob.is_sp && Array.isArray(curJob.talent_conversions) && curJob.talent_conversions.length);
+      const tConvs = isSpConv ? curJob.talent_conversions : (hero.stat_conversions || []);
+      const tSrcName = (isSpConv && curJob.talent_name) || hero.talent_name || "天賦";
       for (const c of tConvs) {
-        if (c.dst === targetDst) raw.push(Object.assign({ srcName: hero.talent_name || "天賦" }, c));
+        if (c.dst === targetDst) raw.push(Object.assign({ srcName: tSrcName }, c));
       }
     }
     const actSk = b.skillId ? SKILL_MAP.get(Number(b.skillId)) : null;
@@ -3917,9 +3917,13 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       const solArmyIco = getSoldierArmyIconStem(curSol);
 
       const infoParts = [];
-      if (hero && hero.talent_desc) {
+      const isSpTalent = !!(curJob && curJob.is_sp && curJob.talent_desc);
+      const curTalentName = isSpTalent ? (curJob.talent_name || (hero && hero.talent_name) || "") : ((hero && hero.talent_name) || "");
+      const curTalentDesc = isSpTalent ? curJob.talent_desc : ((hero && hero.talent_desc) || "");
+      const curTalentTag = isSpTalent ? "SP天賦" : "天賦";
+      if (hero && curTalentDesc) {
         const ti = talentIco ? `<img class="info-ico" src="${ICON_BASE}${encodeURIComponent(talentIco)}.webp" alt="" loading="lazy" onerror="this.remove()">` : "";
-        infoParts.push(`<div class="info-line">${ti}<div><span class="tag">天賦</span><b>${hero.talent_name}</b>：${hero.talent_desc}</div></div>`);
+        infoParts.push(`<div class="info-line">${ti}<div><span class="tag">${curTalentTag}</span><b>${curTalentName}</b>：${curTalentDesc}</div></div>`);
       }
       if (skill && skill.desc) {
         const si = skill.icon ? `<img class="info-ico" src="${ICON_BASE}${encodeURIComponent(skill.icon)}.webp" alt="" loading="lazy" onerror="this.remove()">` : "";
