@@ -1235,7 +1235,6 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       <button type="button" data-detail="simple" class="active">🌱 精簡</button>
       <button type="button" data-detail="pro">⚙️ 進階</button>
     </div>
-    <button class="ghost sm" id="btnOpenOcr" title="貼上遊戲截圖 (Ctrl+V) 自動辨識附魔詞條或英雄屬性面板">📷 截圖辨識</button>
     <button class="ghost sm" id="btnResetBlank" title="清空為空白的 α / β">重設空白</button>
     <button class="ghost sm" id="btnImportJson" title="匯入 langrisser_calc_data.json 更新資料">匯入 JSON</button>
     <input type="file" id="fileJson" accept=".json" style="display:none">
@@ -1554,7 +1553,8 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     <div class="card-head">
       <div class="card-title">✨ 裝備附魔與配置數值（隨方案獨立調整並跟著配置儲存）</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="primary" id="btnGearCfgAllMax">本方案一鍵預設滿</button>
+        <button class="primary" id="btnOpenOcr" title="貼上英雄面板與裝備一覽截圖 (Ctrl+V)，自動辨識並帶入目前方案">📷 截圖一鍵匯入</button>
+        <button id="btnGearCfgAllMax">本方案一鍵預設滿</button>
         <button id="btnCopyGearCfgAll">複製此設定到全部方案</button>
       </div>
     </div>
