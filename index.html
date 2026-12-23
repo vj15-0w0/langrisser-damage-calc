@@ -400,6 +400,39 @@ details.adv-def-drawer[open] summary::after { transform: rotate(180deg); }
 }
 .stat-breakdown b { color: var(--ink); }
 .stat-breakdown .hl { color: var(--accent); font-weight: 700; }
+.conv-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: rgba(56,189,248,.08);
+  border: 1px solid rgba(56,189,248,.28);
+  font-size: 11.5px;
+  color: var(--ink-2);
+}
+.conv-bar .conv-tag {
+  font-weight: 700;
+  color: var(--cyan);
+  background: rgba(56,189,248,.14);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.conv-bar input[type="number"] {
+  width: 64px;
+  padding: 2px 6px;
+  font-size: 11.5px;
+}
+select option:disabled {
+  color: #6b7280;
+  background: #141821;
+}
+.skill-lock-hint {
+  font-size: 11px;
+  color: var(--ink-3);
+  margin-top: 3px;
+}
 
 /* Right Column: KPI Comparison Strip */
 .kpi-compare-grid {
@@ -1587,6 +1620,75 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       </div>
     </div>
 
+    <!-- 4.5 防禦 / 魔防養成數值（預設收合，防轉攻/魔防轉攻/魔防轉智專用） -->
+    <details id="profDefDetails" class="picker" style="margin-top:14px">
+      <summary>
+        <span>🛡️ 防禦 / 魔防養成數值（防轉攻／魔防轉攻／魔防轉智專用，預設收合）</span>
+        <span style="font-size:11px;color:var(--ink-3)">點此展開調整</span>
+      </summary>
+      <div class="picker-body" style="padding:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px">
+          <span style="font-size:12px;color:var(--ink-3)">露娜（風神領域）、雷丁（神衛）、波贊魯（魔防轉智）、光頭／雅兒貝德（力突／防轉攻）等角色會自動讀取此處數值。</span>
+          <button class="sm primary" id="btnDefProfileMax" type="button">防/魔防一鍵預設滿</button>
+        </div>
+        <div class="picker-row-3" style="margin-bottom:8px">
+          <div class="field">
+            <label>防禦附魔總 % <span class="hint">4部位滿45%</span></label>
+            <input type="number" id="profDefEnPct" step="1" value="45">
+          </div>
+          <div class="field">
+            <label>防禦附魔 +值</label>
+            <input type="number" id="profDefEnFlat" step="5" value="0">
+          </div>
+          <div class="field">
+            <label>魔防附魔總 % <span class="hint">4部位滿45%</span></label>
+            <input type="number" id="profMdefEnPct" step="1" value="45">
+          </div>
+        </div>
+        <div class="picker-row-3" style="margin-bottom:8px">
+          <div class="field">
+            <label>魔防附魔 +值</label>
+            <input type="number" id="profMdefEnFlat" step="5" value="0">
+          </div>
+          <div class="field">
+            <label>一般精通 防禦 (+)</label>
+            <input type="number" id="profMasteryDf" step="5" value="50">
+          </div>
+          <div class="field">
+            <label>一般精通 魔防 (+)</label>
+            <input type="number" id="profMasteryMdf" step="5" value="50">
+          </div>
+        </div>
+        <div class="picker-row-3" style="margin-bottom:8px">
+          <div class="field">
+            <label>競技精通 防禦 (+)</label>
+            <input type="number" id="profArenaDf" step="5" value="40">
+          </div>
+          <div class="field">
+            <label>競技精通 魔防 (+)</label>
+            <input type="number" id="profArenaMdf" step="5" value="40">
+          </div>
+          <div class="field">
+            <label>聖鏡 防禦 / 魔防 (+)</label>
+            <div style="display:flex;gap:4px">
+              <input type="number" id="profMirrorDf" step="5" value="50" placeholder="防">
+              <input type="number" id="profMirrorMdf" step="5" value="50" placeholder="魔防">
+            </div>
+          </div>
+        </div>
+        <div class="picker-row">
+          <div class="field">
+            <label>自訂鑄紋 防禦 <span class="hint">開啟自動滿級鑄紋時優先讀拆包值</span></label>
+            <input type="number" id="profCastDf" step="5" value="60">
+          </div>
+          <div class="field">
+            <label>自訂鑄紋 魔防 <span class="hint">開啟自動滿級鑄紋時優先讀拆包值</span></label>
+            <input type="number" id="profCastMdf" step="5" value="60">
+          </div>
+        </div>
+      </div>
+    </details>
+
     <!-- 5. 晨曦之祝中間詞條（全 9 神契共用） -->
     <div class="card" style="background:var(--surface-2);margin-top:14px">
       <div class="card-head" style="margin-bottom:8px">
@@ -1726,7 +1828,22 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       masteryDex: 50,
       arenaAtk: 60,
       arenaMag: 60,
+      defStats: {
+        dfPct: 45, dfFlat: 0,
+        mdfPct: 45, mdfFlat: 0,
+        masteryDf: 50, masteryMdf: 50,
+        arenaDf: 40, arenaMdf: 40,
+        castDf: 60, castMdf: 60,
+        mirrorDf: 50, mirrorMdf: 50,
+      },
     };
+  }
+
+  function getDefStatsProfile() {
+    if (!state.profile.defStats) {
+      state.profile.defStats = defaultProfile().defStats;
+    }
+    return state.profile.defStats;
   }
 
   const state = {
@@ -1838,6 +1955,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       classCounter: 0,
       skillCounter: 0,
       useProfile: false,
+      convBuffPct: 0,
       commonBuffs: { fb: true },
       activeTriggers: {},
       sliderVals: {},
@@ -2152,7 +2270,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         if (!sidNum || sidNum === Number(b.skillId)) continue;
         const pskObj = SKILL_MAP.get(sidNum);
         const psm = GAME.mechanics.skills[String(sidNum)];
-        const pSrc = psm ? (psm.passive_only || (!pskObj || !pskObj.is_active ? psm : null)) : null;
+        const pSrc = psm ? (psm.passive_only || (!pskObj || !pskObj.is_active || pskObj.is_status_skill ? psm : null)) : null;
         if (pSrc) {
           const tagSrc = pskObj ? `被動:${pskObj.name}` : "被動";
           (pSrc.passives || []).forEach(p => passives.push(Object.assign({ src: tagSrc }, p)));
@@ -2425,6 +2543,147 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
   }
 
   // ---------------- Core Math Engine ----------------
+  const STAT_LABEL_ZH = { AT: "攻擊", Magic: "智力", DF: "防禦", MagicDF: "魔防", HP: "生命" };
+
+  function formatConvShort(convs) {
+    if (!Array.isArray(convs) || !convs.length) return "";
+    const parts = convs.map(c => `${STAT_LABEL_ZH[c.src] || c.src}×${c.ratio}${c.replace ? "→" : "+"}${STAT_LABEL_ZH[c.dst] || c.dst}`);
+    return parts.join("、");
+  }
+
+  function getActiveStatConversions(b) {
+    if (!GAME) return [];
+    const targetDst = b.dmgType === "magic" ? "Magic" : "AT";
+    const raw = [];
+    const hero = HERO_MAP.get(Number(b.heroId));
+    if (hero) {
+      const curJob = hero.jobs.find(j => j.conn_id === Number(b.jobConnId)) || hero.jobs[0];
+      const tConvs = (curJob && curJob.is_sp && Array.isArray(curJob.talent_conversions) && curJob.talent_conversions.length)
+        ? curJob.talent_conversions
+        : (hero.stat_conversions || []);
+      for (const c of tConvs) {
+        if (c.dst === targetDst) raw.push(Object.assign({ srcName: hero.talent_name || "天賦" }, c));
+      }
+    }
+    const actSk = b.skillId ? SKILL_MAP.get(Number(b.skillId)) : null;
+    if (actSk && Array.isArray(actSk.stat_conversions)) {
+      for (const c of actSk.stat_conversions) {
+        if (c.dst === targetDst) raw.push(Object.assign({ srcName: actSk.name || "技能" }, c));
+      }
+    }
+    const pIds = Array.isArray(b.passiveSkillIds) ? b.passiveSkillIds : [];
+    for (const psid of pIds) {
+      const sidNum = Number(psid);
+      if (!sidNum || sidNum === Number(b.skillId)) continue;
+      const psk = SKILL_MAP.get(sidNum);
+      if (psk && Array.isArray(psk.stat_conversions)) {
+        for (const c of psk.stat_conversions) {
+          if (c.dst === targetDst) raw.push(Object.assign({ srcName: psk.name || "狀態" }, c));
+        }
+      }
+    }
+    if (!raw.length) return [];
+    const hasReplace = raw.some(c => c.replace);
+    const byKey = new Map();
+    for (const c of raw) {
+      const key = `${c.src}_${c.dst}_${c.replace ? "R" : "A"}`;
+      const prev = byKey.get(key);
+      if (!prev || c.ratio > prev.ratio) byKey.set(key, c);
+    }
+    const list = Array.from(byKey.values());
+    if (hasReplace) {
+      // If a replace conversion is active, keep replace conversions (e.g. 神衛 DF+MagicDF) plus any non-overlapping additive ones
+      return list;
+    }
+    return list;
+  }
+
+  function computeAuxStat(b, statKey, bonus = null) {
+    const bn = bonus || getBonusFromChecklists(b);
+    const hero = HERO_MAP.get(Number(b.heroId));
+    const job = hero ? (hero.jobs.find(j => j.conn_id === Number(b.jobConnId)) || hero.jobs[0]) : null;
+    if (statKey === "AT" || statKey === "Magic") {
+      // Secondary offense stat (e.g., 梓 AT->Magic, 克洛泰爾 Magic->AT, 混沌螺旋)
+      const white = (hero && job) ? computeHeroMaxWhite(hero, job, statKey, b.star) : 0;
+      const altDmg = statKey === "Magic" ? "magic" : "phys";
+      const altBuild = Object.assign({}, b, { dmgType: altDmg, baseWhite: white, overrideBase: false });
+      const green = computeProfileGreenForBuild(altBuild);
+      const entry = white + green;
+      const cb = b.commonBuffs || {};
+      const boostPct = (cb.fb ? 20 : 0) + Number(b.equipPct || 0) + Number(b.convBuffPct || 0);
+      const arenaAdd = state.arenaMode ? Number(statKey === "Magic" ? state.profile.arenaMag : state.profile.arenaAtk || 0) : 0;
+      const finalVal = entry * (1 + boostPct / 100) + arenaAdd;
+      return {
+        statKey, white, green, entry, boostPct, arenaAdd, final: finalVal,
+        boostDesc: `${cb.fb ? "超絕20%" : ""}${Number(b.equipPct) ? `+裝備${b.equipPct}%` : ""}${Number(b.convBuffPct) ? `+手填${b.convBuffPct}%` : ""}`.replace(/^\+/, "") || "0%",
+      };
+    }
+    // DF or MagicDF
+    const isMdf = statKey === "MagicDF";
+    const ds = getDefStatsProfile();
+    const white = (hero && job) ? computeHeroMaxWhite(hero, job, statKey, b.star) : 0;
+    let eqFlat = 0;
+    let eqDefPct = 0;
+    const addCode = isMdf ? "PropertyModifyType_Hero1_MagicDFAdd" : "PropertyModifyType_Hero1_DFAdd";
+    const mulCode1 = isMdf ? "PropertyModifyType_Hero1_MagicDFMul" : "PropertyModifyType_Hero1_DFMul";
+    const mulCode2 = isMdf ? "PropertyModifyType_Hero2_MagicDFMul" : "PropertyModifyType_Hero2_DFMul";
+    for (const eid of [b.eqWeapon, b.eqArmor, b.eqHelm, b.eqAcc]) {
+      const eq = EQUIP_MAP.get(Number(eid));
+      if (!eq) continue;
+      if (eq.stats && eq.stats[addCode]) eqFlat += Number(eq.stats[addCode].max || 0);
+      for (const sp of (eq.skill_props || [])) {
+        if (sp.prop_code === mulCode1 || sp.prop_code === mulCode2) {
+          eqDefPct += (sp.value || 0) / 100;
+        }
+      }
+    }
+    const resObj = RES_MAP.get(Number(b.resonanceId));
+    let res2Pct = 0;
+    let res4Pct = 0;
+    if (resObj) {
+      for (const p of (resObj.props2 || [])) {
+        if (p.prop_code === mulCode1 || p.prop_code === mulCode2) res2Pct += (p.value || 0) / 100;
+      }
+      if (b.resonanceActive && resObj.name === "滿月") res4Pct += 10;
+    }
+    const enPct = Number(isMdf ? ds.mdfPct : ds.dfPct) || 0;
+    const enFlat = Number(isMdf ? ds.mdfFlat : ds.dfFlat) || 0;
+    const enTotal = Math.round(white * ((enPct + res2Pct) / 100)) + enFlat;
+    const zhKey = isMdf ? "魔防" : "防禦";
+    const castVal = (state.profile.castAutoMax && hero && hero.casting && hero.casting.flat && hero.casting.flat[zhKey] != null)
+      ? Number(hero.casting.flat[zhKey] || 0)
+      : Number(isMdf ? ds.castMdf : ds.castDf) || 0;
+    const masteryVal = Number(isMdf ? ds.masteryMdf : ds.masteryDf) || 0;
+    const covObj = COV_MAP.get(Number(state.profile.covId));
+    const covFlat = (covObj && covObj.flat && covObj.flat[zhKey]) ? Number(covObj.flat[zhKey]) : 0;
+    const dawnBase = (GAME && GAME.dawn_shared && GAME.dawn_shared[zhKey]) ? Number(GAME.dawn_shared[zhKey]) : 0;
+    const dawnVal = Math.round(dawnBase * (Number(state.profile.dawnScale ?? 90) / 100));
+    const mirrorVal = Number(isMdf ? ds.mirrorMdf : ds.mirrorDf) || 0;
+    const green = eqFlat + enTotal + castVal + masteryVal + covFlat + dawnVal + mirrorVal;
+    const sm = getActiveSummon(b);
+    const rawEntry = white + green;
+    const entry = (sm && sm.inheritPct && sm.inheritPct !== 100) ? Math.round(rawEntry * (sm.inheritPct / 100) * 10) / 10 : rawEntry;
+
+    // In-battle DF / MDEF % buffs: 超絕 (+20% DF / +30% MagicDF) + equip/resonance + allStat(dexPct) + manual convBuffPct
+    const cb = b.commonBuffs || {};
+    const fbDefPct = cb.fb ? (isMdf ? 30 : 20) : 0;
+    const allStatPct = Number(bn.dexPct || 0);
+    const manualConvPct = Number(b.convBuffPct || 0);
+    const boostPct = Math.round((fbDefPct + eqDefPct + res4Pct + allStatPct + manualConvPct) * 10) / 10;
+    const arenaAdd = state.arenaMode ? Number(isMdf ? ds.arenaMdf : ds.arenaDf) || 0 : 0;
+    const finalVal = entry * (1 + boostPct / 100) + arenaAdd;
+    const bParts = [];
+    if (fbDefPct) bParts.push(`超絕+${fbDefPct}%`);
+    if (eqDefPct) bParts.push(`裝備+${Math.round(eqDefPct * 10) / 10}%`);
+    if (res4Pct) bParts.push(`共鳴+${res4Pct}%`);
+    if (allStatPct) bParts.push(`全屬+${allStatPct}%`);
+    if (manualConvPct) bParts.push(`手填${manualConvPct > 0 ? "+" : ""}${manualConvPct}%`);
+    return {
+      statKey, white, green, entry, boostPct, arenaAdd, final: finalVal,
+      boostDesc: bParts.length ? bParts.join("+") : "0%",
+    };
+  }
+
   function getEntryWhite(b) {
     if (b.overrideBase) return Number(b.entryWhite || 0);
     const green = b.useProfile ? computeProfileGreenForBuild(b) : Number(b.greenStat || 0);
@@ -2436,11 +2695,29 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     return base;
   }
 
-  function getFinalStat(b, bonus = null) {
+  function getFinalStatDetail(b, bonus = null) {
     const bn = bonus || getBonusFromChecklists(b);
     const entry = getEntryWhite(b);
     const mult = 1 + 0.01 * (Number(b.equipPct || 0) + Number(b.buffPct || 0) + bn.buffPct);
-    return entry * mult + getArenaMasteryAdd(b);
+    const baseFinal = entry * mult + getArenaMasteryAdd(b);
+    const convs = getActiveStatConversions(b);
+    if (!convs.length) {
+      return { final: baseFinal, baseFinal, convs: [], hasReplace: false, items: [] };
+    }
+    const hasReplace = convs.some(c => c.replace);
+    const items = convs.map(c => {
+      const aux = computeAuxStat(b, c.src, bn);
+      const contrib = aux.final * c.ratio;
+      return { conv: c, aux, contrib };
+    });
+    const repSum = items.filter(it => it.conv.replace).reduce((s, it) => s + it.contrib, 0);
+    const addSum = items.filter(it => !it.conv.replace).reduce((s, it) => s + it.contrib, 0);
+    const finalVal = hasReplace ? (repSum + addSum) : (baseFinal + addSum);
+    return { final: finalVal, baseFinal, convs, hasReplace, items };
+  }
+
+  function getFinalStat(b, bonus = null) {
+    return getFinalStatDetail(b, bonus).final;
   }
 
   function getEffectiveAtk(b, bonus = null) {
@@ -3055,8 +3332,21 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
 
     const erDef = bn.enemyRestrainDef || 0;
     const erSrc = joinSrc(srcs.enemyRestrainDef, 0);
+    const fsDet = getFinalStatDetail(b, bn);
+    let step1Html = `進場白字 ${fmt(entryW)} × (1 + ${totalBoost}% [<span class="f-src">${escapeHtml(boostSrc)}</span>])${arenaAdd ? ` + 競技精通 ${arenaAdd}` : ""} = <b>${fmt(res.finalStat, 1)}</b>`;
+    if (fsDet.convs.length) {
+      const convExprs = fsDet.items.map(it => {
+        const sLbl = STAT_LABEL_ZH[it.conv.src] || it.conv.src;
+        return `${sLbl} ${fmt(it.aux.entry, 0)}×(1+${it.aux.boostPct}% [${escapeHtml(it.aux.boostDesc)}])${it.aux.arenaAdd ? `+競技${it.aux.arenaAdd}` : ""} = ${fmt(it.aux.final, 1)} × ${it.conv.ratio}`;
+      }).join(" + ");
+      if (fsDet.hasReplace) {
+        step1Html = `<span class="f-src">【屬性替換】</span> ${convExprs} = <b>${fmt(res.finalStat, 1)}</b>（取代原${statLabel} ${fmt(fsDet.baseFinal, 1)}）`;
+      } else {
+        step1Html = `基礎${statLabel} ${fmt(fsDet.baseFinal, 1)} + <span class="f-src">【屬性附加】</span> (${convExprs}) = <b>${fmt(res.finalStat, 1)}</b>`;
+      }
+    }
     const detailHtml = `
-      <div class="f-row"><span class="f-lbl">① 有效${statLabel}</span><span>進場白字 ${fmt(entryW)} × (1 + ${totalBoost}% [<span class="f-src">${escapeHtml(boostSrc)}</span>])${arenaAdd ? ` + 競技精通 ${arenaAdd}` : ""} = <b>${fmt(res.finalStat, 1)}</b>${cntTotal ? ` × (1 + 克制 ${cntTotal}%) = <b>${fmt(res.effAtk, 1)}</b>` : ""}</span></div>
+      <div class="f-row"><span class="f-lbl">① 有效${statLabel}</span><span>${step1Html}${cntTotal ? ` × (1 + 克制 ${cntTotal}%) = <b>${fmt(res.effAtk, 1)}</b>` : ""}</span></div>
       <div class="f-row"><span class="f-lbl">② 有效敵${defLabel}</span><span>基礎 ${fmt(defBase)} × (1 + 防Buff ${defBuff}% − 破防 ${defDebuffTotal}%${defDebuffTotal ? ` [<span class="f-neg">${escapeHtml(debuffSrc)}</span>]` : ""}) × 地形(1+${terr}%)${erDef ? ` × 逆克制(1−${erDef}% [<span class="f-neg">${escapeHtml(erSrc)}</span>])` : ""} × (1 − 無視防 ${res.defIgnPct}%${res.defIgnPct ? ` [<span class="f-src">${escapeHtml(ignSrc)}</span>]` : ""}) = <b>${fmt(res.effDef, 1)}</b> → 攻防差 <b>${fmt(diff, 1)}</b></span></div>
       <div class="f-row"><span class="f-lbl">③ 一般增減傷</span><span>1 + (<span class="f-src">${escapeHtml(genSrc)}</span>${Number(defObj.drGen) ? ` − <span class="f-neg">敵一般減傷 ${defObj.drGen}%</span>` : ""}) = <b>×${mGen.toFixed(2)}</b></span></div>
       <div class="f-row"><span class="f-lbl">④ 技能增傷區</span><span>1 + (<span class="f-src">${escapeHtml(skSrc)}</span>) = <b>×${mSk1.toFixed(2)}</b>${!b.isAoe && bn.dmgSkillAoe ? `（AOE限定 +${bn.dmgSkillAoe}% 單體不套用）` : ""}${Number(defObj.drMul) ? `　｜　獨立減傷：1 − <span class="f-neg">${defObj.drMul}%</span> = <b>×${mMulDr.toFixed(2)}</b>` : ""}</span></div>
@@ -3334,13 +3624,17 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         ? hero.jobs.map(j => `<option value="${j.conn_id}" ${j.conn_id === Number(b.jobConnId) ? "selected" : ""}>${j.name} (${j.army_name})</option>`).join("")
         : `<option value="0">— 先選英雄 —</option>`;
 
+      const curPassives = new Set((b.passiveSkillIds || []).map(Number));
       const skillIdList = (activeSm && !activeSm.inheritHeroSkills)
         ? (activeSm.skillIds || [])
         : (hero ? hero.skills : []);
-      const skOpts = [`<option value="0">${activeSm && !activeSm.inheritHeroSkills ? "— 普攻 (1.0x) —" : "— 選擇技能 —"}</option>`]
+      const lockedSkillNotes = [];
+      const skOpts = [`<option value="0">${activeSm && !activeSm.inheritHeroSkills ? "— 普攻 (1.0x) —" : "— 普通攻擊 (1.0x) —"}</option>`]
         .concat(skillIdList.map(sid => {
           const s = SKILL_MAP.get(sid);
           if (!s) return "";
+          const isAtkSkill = s.is_attack != null ? !!s.is_attack : (!!s.mult && s.mult > 0);
+          if (!isAtkSkill) return "";
           const segs = s.segments || [];
           let tag = s.is_aoe ? "AOE" : "單體";
           let mStr = s.mult ? ` ${s.mult}x` : "";
@@ -3350,8 +3644,25 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
           } else if (segs.length === 1 && !segs[0].is_aoe && segs[0].hits && segs[0].hits !== 20) {
             mStr = ` ${segs[0].mult}x·${segs[0].hits}段`;
           }
-          return `<option value="${s.id}" ${s.id === Number(b.skillId) ? "selected" : ""}>[${tag}${mStr}] ${s.name}</option>`;
+          if (s.parent_skill_id) {
+            tag += s.is_magic ? " 魔法" : " 物理";
+          }
+          const parentSuffix = (s.parent_skill_name && !s.name.includes(s.parent_skill_name)) ? `（${s.parent_skill_name}）` : "";
+          const req = s.requires_state;
+          if (req) {
+            const unlocked = curPassives.has(Number(req.skill_id));
+            if (!unlocked) {
+              const condText = `需先於下方「被動／狀態技能」勾選【${req.skill_name}】解放`;
+              lockedSkillNotes.push(`${s.name}：${condText}`);
+              return `<option value="${s.id}" disabled title="🔒 ${escapeHtml(condText)}">🔒 [${tag}${mStr}] ${escapeHtml(s.name)}（需開啟：${escapeHtml(req.skill_name)}）</option>`;
+            }
+            return `<option value="${s.id}" ${s.id === Number(b.skillId) ? "selected" : ""} title="🔓 已由【${escapeHtml(req.skill_name)}】解放">🔓 [${tag}${mStr}] ${escapeHtml(s.name)}${escapeHtml(parentSuffix)}</option>`;
+          }
+          return `<option value="${s.id}" ${s.id === Number(b.skillId) ? "selected" : ""}>[${tag}${mStr}] ${escapeHtml(s.name)}${escapeHtml(parentSuffix)}</option>`;
         })).join("");
+      const skillLockHintHtml = lockedSkillNotes.length
+        ? `<div class="skill-lock-hint" title="${escapeHtml(lockedSkillNotes.join("\n"))}">🔒 ${lockedSkillNotes.length} 個變身／條件技待解放（滑鼠移上檢視解放條件，勾選下方狀態技開啟）</div>`
+        : "";
 
       const makeEqOpts = (slot, curId) => {
         const exSet = new Set(hero ? hero.exclusive_equips : []);
@@ -3433,29 +3744,39 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       const ALLY_ONLY_PASSIVE_RE = /^(?:攻擊|防禦|魔防|技巧|加速|全能)?大?應援$/;
       const passiveCandidates = hero ? (hero.skills || []).map(sid => SKILL_MAP.get(sid)).filter(s => {
         if (!s || ALLY_ONLY_PASSIVE_RE.test(s.name || "")) return false;
+        if (s.parent_skill_id || s.requires_state) return false;
         const desc = s.desc || "";
         if (/行動結束時[，,]使相鄰的\d+個友軍/.test(desc) && !desc.includes("自身")) return false;
         const sm = GAME.mechanics && GAME.mechanics.skills && GAME.mechanics.skills[String(s.id)];
         const po = sm && sm.passive_only;
         const hasPassiveMech = !!(po && ((po.passives && po.passives.length) || (po.conditions && po.conditions.length) || (po.sliders && po.sliders.length)));
+        const hasAnyMech = !!(sm && ((sm.passives && sm.passives.length) || (sm.conditions && sm.conditions.length) || (sm.sliders && sm.sliders.length)));
         const hasPassiveRestr = Array.isArray(s.restrain) && s.restrain.some(r => r.is_passive);
-        return hasPassiveMech || hasPassiveRestr;
+        const hasStatConv = Array.isArray(s.stat_conversions) && s.stat_conversions.length > 0 && !s.is_attack;
+        const hasUnlocks = Array.isArray(s.unlocks_skills) && s.unlocks_skills.length > 0;
+        const hasStatusMech = !!s.is_status_skill && hasAnyMech;
+        return hasPassiveMech || hasPassiveRestr || hasStatConv || hasUnlocks || hasStatusMech;
       }) : [];
-      const curPassives = new Set((b.passiveSkillIds || []).map(Number));
       const passivePickerHtml = passiveCandidates.length ? `
         <div class="field">
-          <label>被動技能（可複選，含 3C 等主被動複合技的 [被動] 段）</label>
+          <label>被動／狀態技能（可複選，含防轉攻、變身解鎖、3C 被動段）</label>
           <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:2px">
             ${passiveCandidates.map(ps => {
               const on = curPassives.has(ps.id);
               const isSameAsAct = ps.id === Number(b.skillId);
-              const tagTxt = ps.id === (hero && hero.awaken_skill) ? "3C" : (ps.is_hybrid ? "複合" : "被動");
+              const hasUnl = Array.isArray(ps.unlocks_skills) && ps.unlocks_skills.length > 0;
+              const hasConv = Array.isArray(ps.stat_conversions) && ps.stat_conversions.length > 0;
+              let tagTxt = ps.id === (hero && hero.awaken_skill) ? "3C" : (ps.is_hybrid ? "複合" : (ps.is_status_skill ? "狀態" : "被動"));
+              let toneCls = ps.id === (hero && hero.awaken_skill) ? "tone-amber" : "tone-blue";
+              if (hasUnl) { tagTxt = "變身/解鎖"; toneCls = "tone-amber"; }
+              else if (hasConv) { tagTxt = formatConvShort(ps.stat_conversions); toneCls = "tone-green"; }
+              const unlTip = hasUnl ? `\n🔓 勾選後解鎖：${ps.unlocks_skills.map(id => (SKILL_MAP.get(id) || {}).name || id).join("、")}` : "";
               const ico = ps.icon ? `<img src="${ICON_BASE}${encodeURIComponent(ps.icon)}.webp" alt="" loading="lazy" onerror="this.remove()">` : UI_SVG.skill;
-              return `<button type="button" class="status-pill ${ps.id === (hero && hero.awaken_skill) ? "tone-amber" : "tone-blue"} ${on ? "on" : ""}" data-passive-skill="${ps.id}" title="${escapeHtml((ps.desc || "").slice(0, 140))}${isSameAsAct ? "（已為主技能，勾選不重複計算）" : ""}">
+              return `<button type="button" class="status-pill ${toneCls} ${on ? "on" : ""}" data-passive-skill="${ps.id}" title="${escapeHtml((ps.desc || "").slice(0, 140) + unlTip)}${isSameAsAct ? "（已為主技能，勾選不重複計算）" : ""}">
                 <span class="sp-check">✓</span>
                 <span class="sp-ico">${ico}</span>
                 <span>${escapeHtml(ps.name)}</span>
-                <span style="font-size:10px;opacity:.75">[${tagTxt}]</span>
+                <span style="font-size:10px;opacity:.8">[${escapeHtml(tagTxt)}]</span>
               </button>`;
             }).join("")}
           </div>
@@ -3509,6 +3830,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
                 ${iconSlotHtml(skill && skill.icon, "", "skill", skill ? skill.name : "技能")}
                 <select data-field="skillId">${skOpts}</select>
               </div>
+              ${skillLockHintHtml}
             </div>
             <div class="field">
               <label>附魔共鳴 <span class="hint"><label style="cursor:pointer"><input type="checkbox" data-field="resonanceActive" ${b.resonanceActive?"checked":""}> 4件</label></span></label>
@@ -3793,6 +4115,20 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         </div>
       </div>`;
 
+    const fsDetCard = getFinalStatDetail(b, bn);
+    const convBarHtml = fsDetCard.convs.length ? `
+      <div class="conv-bar">
+        <span class="conv-tag">${fsDetCard.hasReplace ? "🔄 屬性替換" : "➕ 屬性附加"}：${escapeHtml(formatConvShort(fsDetCard.convs))}</span>
+        <span>${fsDetCard.items.map(it => {
+          const sLbl = STAT_LABEL_ZH[it.conv.src] || it.conv.src;
+          return `${sLbl} <b>${fmt(it.aux.entry, 0)}</b> × (1+${it.aux.boostPct}%) = <b>${fmt(it.aux.final, 0)}</b> × ${it.conv.ratio}`;
+        }).join(" + ")} → <b>${fmt(fsDetCard.final, 1)}</b></span>
+        <label style="display:inline-flex;align-items:center;gap:4px;margin-left:auto" title="額外調整防禦／魔防／來源屬性的戰鬥強化%（超絕防+20%/魔防+30%已自動計入）">
+          <span>來源強化%</span>
+          <input type="number" data-field="convBuffPct" value="${b.convBuffPct || 0}" step="5">
+        </label>
+      </div>` : "";
+
     card.innerHTML = `
       <div class="build-top">
         <div class="build-name-wrap">
@@ -3813,6 +4149,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
 
       ${inlineKpiHtml}
       <div class="stat-breakdown" data-role="statBreakdown">${breakdownHtml}</div>
+      ${convBarHtml}
 
       ${pickerHtml}
       ${qbuffBarHtml}
@@ -3990,7 +4327,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
           renderAll();
         } else if (field === "skillId") {
           const sk = SKILL_MAP.get(b.skillId);
-          if (sk) {
+          if (sk && (sk.is_attack != null ? sk.is_attack : !!sk.mult)) {
             const segs = sk.segments || [];
             if (segs.length >= 2) {
               b.skillMult = segs[0].mult; b.isAoe = !!segs[0].is_aoe; b.hits = segs[0].hits;
@@ -4000,12 +4337,23 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
               b.skillMult = segs[0].mult; b.isAoe = !!segs[0].is_aoe; b.hits = segs[0].hits;
               b.subEnabled = false;
             } else {
-              if (sk.mult) b.skillMult = sk.mult;
+              b.skillMult = sk.mult || 1.0;
               b.isAoe = !!sk.is_aoe;
               b.hits = sk.is_aoe ? 10 : 20;
               b.subEnabled = false;
             }
-            if (sk.is_magic) b.dmgType = "magic";
+            const nextDmgType = sk.is_magic ? "magic" : "phys";
+            if (b.dmgType !== nextDmgType) {
+              b.dmgType = nextDmgType;
+              applyGameDataToBuild(b, { keepManualBuffs: true });
+            }
+            syncCountersForBuild(b);
+          } else {
+            b.skillId = 0;
+            b.skillMult = 1.0;
+            b.isAoe = false;
+            b.hits = 20;
+            b.subEnabled = false;
             syncCountersForBuild(b);
           }
           renderAll();
@@ -4152,8 +4500,19 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         const sid = Number(btn.dataset.passiveSkill);
         if (!Array.isArray(b.passiveSkillIds)) b.passiveSkillIds = [];
         const i = b.passiveSkillIds.indexOf(sid);
-        if (i >= 0) b.passiveSkillIds.splice(i, 1);
-        else b.passiveSkillIds.push(sid);
+        if (i >= 0) {
+          b.passiveSkillIds.splice(i, 1);
+          const curSk = b.skillId ? SKILL_MAP.get(Number(b.skillId)) : null;
+          if (curSk && curSk.requires_state && Number(curSk.requires_state.skill_id) === sid) {
+            b.skillId = 0;
+            b.skillMult = 1.0;
+            b.isAoe = false;
+            b.hits = 20;
+            b.subEnabled = false;
+          }
+        } else {
+          b.passiveSkillIds.push(sid);
+        }
         syncCountersForBuild(b);
         renderAll();
       });
@@ -5328,6 +5687,20 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     if (mDexEl) mDexEl.value = p.masteryDex ?? 50;
     document.getElementById("profArenaAtk").value = p.arenaAtk;
     document.getElementById("profArenaMag").value = p.arenaMag;
+    const ds = getDefStatsProfile();
+    const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    setV("profDefEnPct", ds.dfPct);
+    setV("profDefEnFlat", ds.dfFlat);
+    setV("profMdefEnPct", ds.mdfPct);
+    setV("profMdefEnFlat", ds.mdfFlat);
+    setV("profMasteryDf", ds.masteryDf);
+    setV("profMasteryMdf", ds.masteryMdf);
+    setV("profArenaDf", ds.arenaDf);
+    setV("profArenaMdf", ds.arenaMdf);
+    setV("profMirrorDf", ds.mirrorDf);
+    setV("profMirrorMdf", ds.mirrorMdf);
+    setV("profCastDf", ds.castDf);
+    setV("profCastMdf", ds.castMdf);
 
     const dcBody = document.getElementById("dawnCenterBody");
     if (dcBody && GAME && GAME.covenants) {
@@ -5534,6 +5907,28 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     syncProfileUI();
     renderAll();
   });
+  ["profDefEnPct:dfPct", "profDefEnFlat:dfFlat", "profMdefEnPct:mdfPct", "profMdefEnFlat:mdfFlat",
+   "profMasteryDf:masteryDf", "profMasteryMdf:masteryMdf",
+   "profArenaDf:arenaDf", "profArenaMdf:arenaMdf",
+   "profMirrorDf:mirrorDf", "profMirrorMdf:mirrorMdf",
+   "profCastDf:castDf", "profCastMdf:castMdf"].forEach(pair => {
+    const [id, key] = pair.split(":");
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener("input", e => {
+      getDefStatsProfile()[key] = parseFloat(e.target.value) || 0;
+      syncProfileUI();
+      updateKPIsAndCharts();
+    });
+  });
+  const btnDefProfMax = document.getElementById("btnDefProfileMax");
+  if (btnDefProfMax) {
+    btnDefProfMax.addEventListener("click", () => {
+      state.profile.defStats = defaultProfile().defStats;
+      syncProfileUI();
+      renderAll();
+    });
+  }
   document.getElementById("btnProfileAllMax").addEventListener("click", () => {
     applyEnchantScale(100);
     state.profile.dawnScale = 90;

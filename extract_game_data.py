@@ -984,6 +984,127 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                 out.append(r)
         return out
 
+    EXCHANGE_PROP_MAP = {1: "AT", 2: "Magic", 3: "DF", 4: "MagicDF", 5: "DEX", 7: "HP"}
+    NESTED_BUFF_TYPES = (40, 34, 73, 7, 52, 27, 125, 145)
+
+    def collect_stat_conversions_from_buff_ids(buff_ids, depth=0, visited=None):
+        if visited is None:
+            visited = set()
+        if depth > 4:
+            return []
+        out = []
+        for bid in buff_ids:
+            if not bid or bid in visited:
+                continue
+            visited.add(bid)
+            bobj = buffs_by_id.get(bid)
+            if not bobj:
+                continue
+            bt = bobj.get("BuffType")
+            if bt == 32:  # BuffType_PropertiesExchange
+                src = EXCHANGE_PROP_MAP.get(bobj.get("BuffTypeParam1"))
+                dst = EXCHANGE_PROP_MAP.get(bobj.get("BuffTypeParam2"))
+                ratio = round((bobj.get("BuffTypeParam3") or 0) / 10000.0, 4)
+                if src and dst and src != dst and dst in ("AT", "Magic") and ratio > 0:
+                    is_rep = False
+                    for k in (1, 2, 3, 4):
+                        pid = bobj.get(f"Property{k}_ID")
+                        pval = bobj.get(f"Property{k}_Value", 0) or 0
+                        pcode = pmt_enum.get(pid, "") if pid else ""
+                        if (dst == "AT" and pcode == "PropertyModifyType_Hero2_ATMul" and pval <= -20000) or (
+                            dst == "Magic" and pcode == "PropertyModifyType_Hero2_MagicMul" and pval <= -20000
+                        ):
+                            is_rep = True
+                    out.append({
+                        "src": src,
+                        "dst": dst,
+                        "ratio": ratio,
+                        "replace": is_rep,
+                        "buff_name": bobj.get("Name", ""),
+                    })
+            if bt in NESTED_BUFF_TYPES:
+                nested = []
+                for fk in ("BuffTypeParam2", "BuffTypeParam4", "BuffTypeParam5", "BuffTypeParam6"):
+                    for nv in as_list(bobj.get(fk)):
+                        if isinstance(nv, int) and nv in buffs_by_id:
+                            nested.append(nv)
+                if nested:
+                    out.extend(collect_stat_conversions_from_buff_ids(nested, depth + 1, visited))
+        return out
+
+    def normalize_stat_conversions(convs):
+        if not convs:
+            return []
+        # If any conversion for a given dst has replace=True (e.g. 神衛 DF->AT has ATMul=-50000, MagicDF->AT doesn't),
+        # mark all conversions targeting that dst in the same skill/talent as replace=True.
+        rep_dsts = {c["dst"] for c in convs if c.get("replace")}
+        seen = set()
+        out = []
+        for c in convs:
+            rep = bool(c.get("replace") or (c["dst"] in rep_dsts))
+            k = (c["src"], c["dst"], c["ratio"], rep)
+            if k not in seen:
+                seen.add(k)
+                out.append({**c, "replace": rep})
+        return out
+
+    def fallback_parse_stat_conversions(desc, label=""):
+        """Fallback text parser only when buff walking didn't find BuffType_PropertiesExchange."""
+        if not desc:
+            return []
+        out = []
+        stat_zh = {"防禦": "DF", "魔防": "MagicDF", "生命": "HP", "攻擊": "AT", "智力": "Magic"}
+        # Pattern 1: 用"魔防"+"防禦"的1倍來代替"攻擊"
+        m_dual = re.search(r'[「"\'“‘]?(魔防|防禦)[」"\'”’]?\s*\+\s*[「"\'“‘]?(魔防|防禦)[」"\'”’]?的\s*([0-9.]+)\s*(倍|%)?(?:來)?(?:代替|替換)[「"\'“‘]?(攻擊|智力)[」"\'”’]?', desc)
+        if m_dual:
+            r = float(m_dual.group(3))
+            if m_dual.group(4) == "%":
+                r = round(r / 100.0, 4)
+            dst = stat_zh[m_dual.group(5)]
+            for s_zh in (m_dual.group(1), m_dual.group(2)):
+                out.append({"src": stat_zh[s_zh], "dst": dst, "ratio": r, "replace": True, "buff_name": label})
+            return normalize_stat_conversions(out)
+        # Pattern 2: 將自身(的)"魔防/防禦"的1.5倍(或150%)代替"攻擊/智力"
+        for m in re.finditer(r'[「"\'“‘]?(防禦|魔防|生命)[」"\'”’]?的\s*([0-9.]+)\s*(倍|%)(?:來)?(?:代替|替換)[「"\'“‘]?(攻擊|智力)[」"\'”’]?', desc):
+            r = float(m.group(2))
+            if m.group(3) == "%":
+                r = round(r / 100.0, 4)
+            out.append({"src": stat_zh[m.group(1)], "dst": stat_zh[m.group(4)], "ratio": r, "replace": True, "buff_name": label})
+        return normalize_stat_conversions(out)
+
+    def collect_skill_changes_from_buff_ids(buff_ids, depth=0, visited=None):
+        if visited is None:
+            visited = set()
+        if depth > 4:
+            return []
+        out = []
+        for bid in buff_ids:
+            if not bid or bid in visited:
+                continue
+            visited.add(bid)
+            bobj = buffs_by_id.get(bid)
+            if not bobj:
+                continue
+            bt = bobj.get("BuffType")
+            if bt == 71:  # BuffType_SkillChange
+                old_sid = bobj.get("BuffTypeParam1")
+                new_sid = bobj.get("BuffTypeParam2")
+                if isinstance(new_sid, int) and new_sid in skills_by_id:
+                    out.append({
+                        "old_sid": old_sid,
+                        "new_sid": new_sid,
+                        "buff_name": bobj.get("Name", ""),
+                    })
+            if bt in NESTED_BUFF_TYPES:
+                nested = []
+                for fk in ("BuffTypeParam2", "BuffTypeParam4", "BuffTypeParam5", "BuffTypeParam6"):
+                    for nv in as_list(bobj.get(fk)):
+                        if isinstance(nv, int) and nv in buffs_by_id:
+                            nested.append(nv)
+                if nested:
+                    out.extend(collect_skill_changes_from_buff_ids(nested, depth + 1, visited))
+        return out
+
     # Heart Fetter milestones (Lv4 / Lv7 battle triggers from UnlockSkills_ID)
     heart_by_hero = {}
     for r in T.get("ConfigDataHeroHeartFetterInfo", []):
@@ -1290,24 +1411,40 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
             r_list.extend(collect_restrain_from_buff_ids(as_list(s.get("PassiveBuffs_ID")), is_passive=True))
             r_list.extend(collect_restrain_from_buff_ids(as_list(s.get("SelfBuffs_ID")) + as_list(s.get("TargetBuffs_ID")), is_passive=False))
             r_list = dedup_restrain_list(r_list)
+            all_b_ids = as_list(s.get("PassiveBuffs_ID")) + as_list(s.get("SelfBuffs_ID")) + as_list(s.get("Buffs_ID")) + as_list(s.get("TargetBuffs_ID"))
+            clean_desc = strip_tags(s.get("Desc", ""))
+            stat_convs = normalize_stat_conversions(collect_stat_conversions_from_buff_ids(all_b_ids))
+            if not stat_convs and sid not in (12224, 12179, 12219):
+                stat_convs = fallback_parse_stat_conversions(clean_desc, s.get("Name", ""))
             aoe = is_aoe_skill(s)
             mag = is_magic_skill(s)
+            type_text = s.get("TypeText", "") or ""
             segments = parse_skill_segments(s)
             # 13125 影舞千瘡 (穆寧 3C): 0.6x extra attack is conditional 0..2x via multAdd slider, not a fixed 2nd segment
             if sid == 13125 and len(segments) >= 2:
                 segments = [segments[0]]
-            mult = segments[0]["mult"] if segments else parse_skill_multiplier(s.get("Desc", ""), s.get("Power"), s.get("SkillType", 0), s.get("TypeText") or "")
-            clean_desc = strip_tags(s.get("Desc", ""))
+            mult = segments[0]["mult"] if segments else parse_skill_multiplier(s.get("Desc", ""), s.get("Power"), s.get("SkillType", 0), type_text)
             is_act = bool(s.get("IsActiveSkill"))
             is_hyb = is_act and ("[被動]" in clean_desc or "[指揮]" in clean_desc)
+            is_attack = ("傷害" in type_text) and (mult is not None and mult > 0)
+            if not is_attack and type_text in ("支援", "治療", "超絕強化", "被動", "變身", "召喚"):
+                # Prevent non-damage support/passive/transform skills from leaking secondary multipliers
+                mult = None
+                segments = []
+            is_status_skill = (not is_attack) and (
+                bool(stat_convs)
+                or type_text in ("支援", "超絕強化", "變身", "主動")
+            )
             active_skills_map[sid] = {
                 "id": sid,
                 "name": s.get("Name", ""),
                 "icon": icon_stem(s.get("Icon")),
                 "desc": clean_desc,
                 "is_active": is_act,
+                "is_attack": is_attack,
+                "is_status_skill": is_status_skill,
                 "is_hybrid": is_hyb,
-                "type_text": s.get("TypeText", ""),
+                "type_text": type_text,
                 "cd": s.get("CDText", ""),
                 "distance": s.get("DistanceText", ""),
                 "range": s.get("RangeText", ""),
@@ -1317,6 +1454,7 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                 "is_magic": mag,
                 "segments": segments,
                 "restrain": r_list,
+                "stat_conversions": stat_convs,
             }
         return sid
 
@@ -1447,6 +1585,7 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
         talent_name = ""
         talent_icon = ""
         talent_restrain = []
+        talent_conversions = []
 
         for sid in as_list(h.get("Skills_ID")):
             if register_skill(sid) and sid not in hero_skill_ids:
@@ -1463,27 +1602,31 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                     hero_skill_ids.append(sid)
 
         def build_job_entry(cid, is_sp=False):
-            nonlocal talent_name, talent_desc, talent_icon, talent_restrain
+            nonlocal talent_name, talent_desc, talent_icon, talent_restrain, talent_conversions
             jc = jobconn_by_id.get(cid)
             if not jc:
                 return None
             j = jobs_by_id.get(jc.get("Job_ID"), {})
             jrank = j.get("Rank", 0)
             tids = as_list(jc.get("TalentSkill_IDs"))
-            j_tname, j_tdesc, j_ticon, j_trestrain = "", "", "", []
+            j_tname, j_tdesc, j_ticon, j_trestrain, j_tconvs = "", "", "", [], []
             if tids:
                 ts = skills_by_id.get(tids[-1], {})
                 j_tname = ts.get("Name", "")
                 j_tdesc = strip_tags(ts.get("Desc", ""))
                 j_ticon = icon_stem(ts.get("Icon"))
+                t_bids = as_list(ts.get("PassiveBuffs_ID")) + as_list(ts.get("SelfBuffs_ID")) + as_list(ts.get("Buffs_ID"))
                 j_trestrain = dedup_restrain_list(
                     collect_restrain_from_buff_ids(
                         as_list(ts.get("PassiveBuffs_ID")) + as_list(ts.get("SelfBuffs_ID")),
                         is_passive=True,
                     )
                 )
+                j_tconvs = normalize_stat_conversions(collect_stat_conversions_from_buff_ids(t_bids))
+                if not j_tconvs:
+                    j_tconvs = fallback_parse_stat_conversions(j_tdesc, j_tname)
                 if not is_sp and not talent_desc:
-                    talent_name, talent_desc, talent_icon, talent_restrain = j_tname, j_tdesc, j_ticon, j_trestrain
+                    talent_name, talent_desc, talent_icon, talent_restrain, talent_conversions = j_tname, j_tdesc, j_ticon, j_trestrain, j_tconvs
 
             jlv_ids = as_list(jc.get("JobLevels_ID"))
             for jlid in jlv_ids:
@@ -1530,6 +1673,7 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                 "talent_desc": j_tdesc if is_sp else "",
                 "talent_icon": j_ticon if is_sp else "",
                 "talent_restrain": j_trestrain if is_sp else [],
+                "talent_conversions": j_tconvs if is_sp else [],
             }
 
         for cid in conn_ids:
@@ -1580,6 +1724,52 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
             if sp_sid in soldiers_by_id_map:
                 usable_soldiers.add(sp_sid)
 
+        # Expand SkillType_SkillSelect (34) child attack skills & BuffType_SkillChange (71) state-gated skills
+        expanded_skill_ids = []
+        for sid in hero_skill_ids:
+            if sid not in expanded_skill_ids:
+                expanded_skill_ids.append(sid)
+            raw_sk = skills_by_id.get(sid)
+            if not raw_sk:
+                continue
+            parent_name = raw_sk.get("Name", "")
+            # 1) Multi-choice SkillType_SkillSelect (34)
+            if raw_sk.get("SkillType") == 34:
+                for csid in as_list(raw_sk.get("SkillTypeParam4")):
+                    if not isinstance(csid, int) or csid == sid:
+                        continue
+                    if register_skill(csid):
+                        cobj = active_skills_map[csid]
+                        if cobj.get("is_attack"):
+                            cobj["parent_skill_id"] = sid
+                            cobj["parent_skill_name"] = parent_name
+                            if csid not in expanded_skill_ids:
+                                expanded_skill_ids.append(csid)
+            # 2) Transform / Stance BuffType_SkillChange (71)
+            sc_bids = as_list(raw_sk.get("Buffs_ID")) + as_list(raw_sk.get("SelfBuffs_ID")) + as_list(raw_sk.get("PassiveBuffs_ID"))
+            sc_list = collect_skill_changes_from_buff_ids(sc_bids)
+            if sc_list:
+                unlocked = []
+                for sc in sc_list:
+                    nsid = sc["new_sid"]
+                    if nsid == sid:
+                        continue
+                    if register_skill(nsid):
+                        nobj = active_skills_map[nsid]
+                        if nobj.get("is_attack"):
+                            nobj.setdefault("requires_state", {
+                                "skill_id": sid,
+                                "skill_name": parent_name,
+                                "state_name": sc.get("buff_name") or parent_name,
+                            })
+                            unlocked.append(nsid)
+                            if nsid not in expanded_skill_ids:
+                                expanded_skill_ids.append(nsid)
+                if unlocked and sid in active_skills_map:
+                    active_skills_map[sid]["unlocks_skills"] = sorted(set(active_skills_map[sid].get("unlocks_skills", []) + unlocked))
+                    active_skills_map[sid]["is_status_skill"] = True
+        hero_skill_ids = expanded_skill_ids
+
         cimg = char_img_by_id.get(h.get("CharImage_ID"), {})
         hero_icon = icon_stem(cimg.get("RoundHeadImage") or cimg.get("SmallHeadImage") or cimg.get("CardHeadImage"))
         heroes.append({
@@ -1598,6 +1788,7 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
             "talent_desc": strip_tags(talent_desc),
             "talent_icon": talent_icon,
             "talent_restrain": talent_restrain,
+            "stat_conversions": talent_conversions,
             "jobs": hero_jobs,
             "skills": hero_skill_ids,
             "awaken_skill": aw_sid,
