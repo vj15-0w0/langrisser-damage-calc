@@ -2201,6 +2201,26 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
     return payload
 
 
+# 單檔輕便版不附 icons/，連同圖示外框一起隱藏，避免出現破圖。
+LITE_CSS = """
+/* 輕便版：無圖示 */
+img[src^="icons/"], .ico-slot, .saved-tile-img, .sp-ico:has(> img), .sp-ico:empty { display: none !important; }
+.lite-tag { font-size: 12px; font-weight: 600; padding: 2px 8px; margin-left: 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink-3); vertical-align: middle; white-space: nowrap; }
+"""
+
+
+def build_standalone(html_src: str, js_text: str) -> str | None:
+    """由主 HTML 產生單檔輕便版：內嵌資料、隱藏圖示並標註版本。"""
+    tag = '<script src="langrisser_calc_data.js"></script>'
+    if tag not in html_src:
+        return None
+    html = html_src.replace("</title>", "［輕便版・無圖示］</title>", 1)
+    html = html.replace("</style>", LITE_CSS + "</style>", 1)
+    html = html.replace("</h1>", ' <span class="lite-tag">輕便版・無圖示</span></h1>', 1)
+    safe_js = js_text.replace("</script>", "<\\/script>")
+    return html.replace(tag, f"<script>\n{safe_js}</script>", 1)
+
+
 def run_extract(game_dir: str | Path | None = None, out_dir: str | Path | None = None) -> dict:
     game_dir_str = str(game_dir) if game_dir else DEFAULT_GAME_DIR
     out_path = Path(out_dir).resolve() if out_dir else _default_app_dir()
@@ -2222,14 +2242,9 @@ def run_extract(game_dir: str | Path | None = None, out_dir: str | Path | None =
         base_html = out_path / "index.html"
     standalone_html = out_path / "langrisser_damage_calc_standalone.html"
     if base_html.exists():
-        html_src = base_html.read_text(encoding="utf-8")
-        tag = '<script src="langrisser_calc_data.js"></script>'
-        if tag in html_src:
-            safe_js = js_text.replace("</script>", "<\\/script>")
-            standalone_html.write_text(
-                html_src.replace(tag, f"<script>\n{safe_js}</script>", 1),
-                encoding="utf-8",
-            )
+        standalone = build_standalone(base_html.read_text(encoding="utf-8"), js_text)
+        if standalone:
+            standalone_html.write_text(standalone, encoding="utf-8")
             print(f"      Updated {standalone_html.name} ({standalone_html.stat().st_size / 1024:.1f} KB)")
     print(
         f"Done! Heroes: {payload['meta']['hero_count']}, "
