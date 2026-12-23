@@ -1356,6 +1356,10 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
     slot_cn = {
         0: "武器", 1: "防具", 2: "頭飾", 3: "飾品",
     }
+    # Special whitelisted SR equips kept for specific heroes (e.g. 169 橡樹外衣: +15% MagicDF for Luna [26])
+    WHITELIST_SR_EQUIPS = {
+        169: [26],  # 橡樹外衣 -> 露娜
+    }
     equips = []
     equip_by_hero = {}
     for r in T.get("ConfigDataEquipmentInfo", []):
@@ -1364,7 +1368,8 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
         rank = r.get("Rank", 0)
         # Protobuf omits default enum value 0 (EquipmentType_Weapon)!
         etype = r.get("EquipmentType", 0)
-        if not eid or not name or etype not in (0, 1, 2, 3) or rank < 4:
+        is_wl_sr = eid in WHITELIST_SR_EQUIPS
+        if not eid or not name or etype not in (0, 1, 2, 3) or (rank < 4 and not is_wl_sr):
             continue
         # Max level = 50 -> base + up * 49 / 10
         stats = {}
@@ -1382,14 +1387,16 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
         max_sk = skills_by_id.get(skill_ids[-1]) if skill_ids else None
         sk_props = extract_buff_props(max_sk) if max_sk else []
 
-        hero_ids = as_list(r.get("SkillHero"))
-        for hid in hero_ids:
-            equip_by_hero.setdefault(hid, []).append(eid)
+        hero_ids = list(WHITELIST_SR_EQUIPS[eid]) if is_wl_sr else as_list(r.get("SkillHero"))
+        if not is_wl_sr:
+            for hid in hero_ids:
+                equip_by_hero.setdefault(hid, []).append(eid)
 
         equips.append({
             "id": eid,
-            "name": name,
+            "name": f"[SR] {name}" if is_wl_sr else name,
             "rank": rank,  # 4=SSR, 3=SR
+            "whitelisted_sr": is_wl_sr,
             "slot": etype,
             "slot_name": slot_cn.get(etype, equip_type_enum.get(etype, str(etype))),
             "icon": icon_stem(r.get("Icon")),

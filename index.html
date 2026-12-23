@@ -3833,7 +3833,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
 
       const makeEqOpts = (slot, curId) => {
         const exSet = new Set(hero ? hero.exclusive_equips : []);
-        const list = GAME.equips.filter(e => e.slot === slot && (e.rank == null || e.rank >= 4) && (b.showAllEquips || canJobUseEquip(e, hero, curJob)));
+        const list = GAME.equips.filter(e => e.slot === slot && (e.rank == null || e.rank >= 4 || e.whitelisted_sr) && (b.showAllEquips || canJobUseEquip(e, hero, curJob)));
         list.sort((a, c) => (exSet.has(c.id) ? 1 : 0) - (exSet.has(a.id) ? 1 : 0) || c.rank - a.rank);
         return {
           count: list.length,
