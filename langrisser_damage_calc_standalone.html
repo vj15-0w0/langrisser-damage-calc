@@ -1169,7 +1169,8 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
   <div class="toolbar">
     <div class="page-nav" id="pageNav">
       <button class="active" data-page="pageCalc">⚔️ 傷害試算</button>
-      <button class="ghost" data-page="pageProfile">🛠️ 養成數值設定</button>
+      <button class="ghost" data-page="pageBuildConfig">✨ 附魔與配置數值</button>
+      <button class="ghost" data-page="pageProfile">🛠️ 帳號養成</button>
       <button class="ghost" data-page="pageSaved">📦 已儲存配置 <span id="savedBuildsBadge"></span></button>
     </div>
     <div class="seg" id="layoutModeSeg" title="切換版面配置：左右雙欄工作台 或 Simple/Pro 上下並排（配裝卡片並排、圖表在下方）">
@@ -1492,22 +1493,24 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
 </div>
 
 <!-- 獨立頁面：我的帳號養成數值設定 -->
-<div id="pageProfile" class="page-section">
+<!-- 裝備附魔與配置數值頁（隨個別方案與存檔儲存：附魔 / 精通 / 鑄紋 / 晨曦中詞條） -->
+<div id="pageBuildConfig" class="page-section">
   <section class="card">
     <div class="card-head">
-      <div class="card-title">🛠️ 我的帳號養成數值設定（鑄紋 / 附魔 / 神契 / 聖鏡）</div>
+      <div class="card-title">✨ 裝備附魔與配置數值（隨方案獨立調整並跟著配置儲存）</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="primary" id="btnProfileAllMax">一鍵全部預設滿</button>
-        <button id="btnApplyProfileAll">將養成數值套用到所有方案</button>
+        <button class="primary" id="btnGearCfgAllMax">本方案一鍵預設滿</button>
+        <button id="btnCopyGearCfgAll">複製此設定到全部方案</button>
       </div>
     </div>
-    <div id="profileSummaryBar" class="final-stat-bar" style="margin-bottom:14px"></div>
+    <div id="gearCfgBuildTabs" class="build-tabs-bar" style="margin-bottom:10px"></div>
+    <div id="gearCfgSummaryBar" class="final-stat-bar" style="margin-bottom:14px"></div>
 
     <div class="profile-grid">
-      <!-- 1. 附魔數值 -->
+      <!-- 1. 裝備附魔數值 -->
       <div class="card" style="background:var(--surface-2)">
         <div class="card-head" style="margin-bottom:8px">
-          <div class="card-title">✨ 附魔詞條（%數 與 +值）</div>
+          <div class="card-title">✨ 裝備附魔詞條（%數 與 +值）</div>
           <button class="sm primary" id="btnEnchantMax">預設滿（滿%無加值）</button>
         </div>
         <div class="field" style="margin-bottom:8px">
@@ -1538,7 +1541,152 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         </table>
       </div>
 
-      <!-- 2. 神契石板（預設滿） & 晨曦之祝共用數值 -->
+      <!-- 2. 鑄紋與精通石 -->
+      <div class="card" style="background:var(--surface-2)">
+        <div class="card-head" style="margin-bottom:8px">
+          <div class="card-title">🔰 鑄紋 &amp; 💎 精通石（一般／競技分開）</div>
+          <div style="display:flex;gap:4px">
+            <button class="sm primary" id="btnCastMax">鑄紋滿</button>
+            <button class="sm primary" id="btnMasteryMax">精通滿</button>
+          </div>
+        </div>
+        <label style="display:flex;align-items:center;gap:6px;margin-bottom:8px;cursor:pointer;font-size:12.5px">
+          <input type="checkbox" id="profCastAutoMax" checked>
+          <span>自動採用所選英雄拆包滿級鑄紋（物理／魔法輸出封頂皆為 +150）</span>
+        </label>
+        <div class="picker-row" style="margin-bottom:10px">
+          <div class="field">
+            <label>自訂鑄紋攻擊（關閉自動時用）</label>
+            <input type="number" id="profCastAtk" value="150" step="10">
+          </div>
+          <div class="field">
+            <label>自訂鑄紋智力</label>
+            <input type="number" id="profCastMag" value="150" step="10">
+          </div>
+        </div>
+        <div class="picker-row-3" style="margin-bottom:8px">
+          <div class="field">
+            <label>一般精通 攻擊 (+) <span class="hint">滿 80</span></label>
+            <input type="number" id="profMasteryAtk" value="80" step="5">
+          </div>
+          <div class="field">
+            <label>一般精通 智力 (+) <span class="hint">滿 80</span></label>
+            <input type="number" id="profMasteryMag" value="80" step="5">
+          </div>
+          <div class="field">
+            <label>一般精通 技巧 (+) <span class="hint">滿 50</span></label>
+            <input type="number" id="profMasteryDex" value="50" min="0" max="50" step="5">
+          </div>
+        </div>
+        <div class="picker-row">
+          <div class="field">
+            <label>競技精通 攻擊 (+) <span class="hint">乘完後加，滿 60</span></label>
+            <input type="number" id="profArenaAtk" value="60" step="5">
+          </div>
+          <div class="field">
+            <label>競技精通 智力 (+) <span class="hint">乘完後加，滿 60</span></label>
+            <input type="number" id="profArenaMag" value="60" step="5">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 防禦 / 魔防附魔、精通與鑄紋（預設收合，防轉攻/魔防轉攻/魔防轉智專用） -->
+    <details id="profDefDetails" class="picker" style="margin-top:14px">
+      <summary>
+        <span>🛡️ 防禦 / 魔防附魔、精通與鑄紋（防轉攻／魔防轉攻／魔防轉智專用，預設收合）</span>
+        <span style="font-size:11px;color:var(--ink-3)">點此展開調整</span>
+      </summary>
+      <div class="picker-body" style="padding:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px">
+          <span style="font-size:12px;color:var(--ink-3)">露娜（風神領域）、雷丁（神衛）、波贊魯（魔防轉智）、光頭／雅兒貝德（力突／防轉攻）等角色會自動讀取此處數值。</span>
+          <button class="sm primary" id="btnDefProfileMax" type="button">防/魔防一鍵預設滿</button>
+        </div>
+        <table class="enchant-table">
+          <thead>
+            <tr>
+              <th>項目（滿值上限）</th>
+              <th>🛡️ 防禦</th>
+              <th>🔮 魔防</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>附魔總 % <span class="hint">（武5+防15+頭15+飾10 = 45%）</span></td>
+              <td><input type="number" id="profDefEnPct" step="1" value="45"></td>
+              <td><input type="number" id="profMdefEnPct" step="1" value="45"></td>
+            </tr>
+            <tr>
+              <td>附魔 +值</td>
+              <td><input type="number" id="profDefEnFlat" step="5" value="0"></td>
+              <td><input type="number" id="profMdefEnFlat" step="5" value="0"></td>
+            </tr>
+            <tr>
+              <td>一般精通 <span class="hint">（4部位合計滿 60）</span></td>
+              <td><input type="number" id="profMasteryDf" step="5" value="60"></td>
+              <td><input type="number" id="profMasteryMdf" step="5" value="60"></td>
+            </tr>
+            <tr>
+              <td>競技精通 <span class="hint">（競技模式乘完後加，滿 45）</span></td>
+              <td><input type="number" id="profArenaDf" step="5" value="45"></td>
+              <td><input type="number" id="profArenaMdf" step="5" value="45"></td>
+            </tr>
+            <tr>
+              <td>自訂鑄紋 <span class="hint">（封頂 90，開啟自動滿級時讀拆包）</span></td>
+              <td><input type="number" id="profCastDf" step="5" value="90"></td>
+              <td><input type="number" id="profCastMdf" step="5" value="90"></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+
+    <!-- 晨曦之祝中間詞條（可更換，隨配置儲存） -->
+    <div class="card" style="background:var(--surface-2);margin-top:14px">
+      <div class="card-head" style="margin-bottom:8px">
+        <div class="card-title">🌟 晨曦之祝中間詞條（可更換 · 隨配置一併儲存）</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="sm primary" id="btnDawnBuffDefault">套用主流輸出滿值</button>
+          <button class="sm" id="btnDawnBuffClear">全部清空</button>
+        </div>
+      </div>
+      <div style="font-size:12px;color:var(--ink-3);margin-bottom:8px;line-height:1.5">
+        各神契中間格可依配裝或場合洗換詞條；攻擊向詞條會自動帶入本方案的「傷害試算」對應乘區（如 <b>索爾範圍傷／奧丁範圍3人</b> 進<code>技能增傷區</code>，<b>菲依雅／奧丁／提爾／洛基／海姆達爾</b> 進<code>一般增傷區</code>，<b>提爾暴傷</b> 進<code>暴傷</code>）。
+      </div>
+      <div style="overflow-x:auto">
+        <table class="enchant-table" id="dawnCenterTable" style="min-width:620px">
+          <thead>
+            <tr>
+              <th style="width:82px">神契</th>
+              <th>中間詞條選擇</th>
+              <th style="width:78px">數值 (%)</th>
+              <th style="width:185px">拆包乘區類別</th>
+            </tr>
+          </thead>
+          <tbody id="dawnCenterBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- 帳號養成數值設定頁（綁定帳號、所有方案共用：神契 / 晨曦共用屬性 / 聖鏡） -->
+<div id="pageProfile" class="page-section">
+  <section class="card">
+    <div class="card-head">
+      <div class="card-title">🛠️ 帳號共用養成數值（神契石板 / 晨曦共用 / 聖鏡）</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="primary" id="btnProfileAllMax">一鍵全部預設滿</button>
+        <button id="btnApplyProfileAll">將養成數值套用到所有方案</button>
+      </div>
+    </div>
+    <div style="font-size:12px;color:var(--ink-3);margin-bottom:10px;line-height:1.5">
+      此頁為<b>綁定帳號的固定養成</b>（所有方案與已儲存配置共用，匯入別的配置不會覆寫這裡）；裝備附魔、精通、鑄紋與可更換的晨曦中詞條請至「<b>✨ 附魔與配置數值</b>」分頁調整。
+    </div>
+    <div id="profileSummaryBar" class="final-stat-bar" style="margin-bottom:14px"></div>
+
+    <div class="profile-grid">
+      <!-- 1. 神契石板（預設滿） & 晨曦之祝共用數值 -->
       <div class="card" style="background:var(--surface-2)">
         <div class="card-head" style="margin-bottom:8px">
           <div class="card-title">⚡ 神契石板（預設滿）＆ 晨曦之祝（共用）</div>
@@ -1590,59 +1738,13 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         <div id="covTotalHint" style="font-size:11.5px;color:var(--ink-3);margin-top:6px"></div>
       </div>
 
-      <!-- 3. 鑄紋數值 -->
+      <!-- 2. 聖鏡數值（攻/智/防/魔防） -->
       <div class="card" style="background:var(--surface-2)">
         <div class="card-head" style="margin-bottom:8px">
-          <div class="card-title">🔰 鑄紋數值</div>
-          <button class="sm primary" id="btnCastMax">預設滿</button>
-        </div>
-        <label style="display:flex;align-items:center;gap:6px;margin-bottom:10px;cursor:pointer;font-size:12.5px">
-          <input type="checkbox" id="profCastAutoMax" checked>
-          <span>自動採用所選英雄拆包滿級鑄紋（物理／魔法輸出封頂皆為 +150）</span>
-        </label>
-        <div class="picker-row">
-          <div class="field">
-            <label>自訂鑄紋攻擊（未選英雄或關閉自動時用）</label>
-            <input type="number" id="profCastAtk" value="150" step="10">
-          </div>
-          <div class="field">
-            <label>自訂鑄紋智力</label>
-            <input type="number" id="profCastMag" value="150" step="10">
-          </div>
-        </div>
-      </div>
-
-      <!-- 4. 聖鏡 & 一般精通 & 競技精通 -->
-      <div class="card" style="background:var(--surface-2)">
-        <div class="card-head" style="margin-bottom:8px">
-          <div class="card-title">🪞 聖鏡 &amp; 精通石（一般／競技分開）</div>
-          <button class="sm primary" id="btnMirrorMax">預設滿</button>
-        </div>
-        <div class="picker-row-3" style="margin-bottom:8px">
-          <div class="field">
-            <label>一般精通 攻擊 (+) <span class="hint">進綠字，預設滿 80</span></label>
-            <input type="number" id="profMasteryAtk" value="80" step="5">
-          </div>
-          <div class="field">
-            <label>一般精通 智力 (+) <span class="hint">進綠字，預設滿 80</span></label>
-            <input type="number" id="profMasteryMag" value="80" step="5">
-          </div>
-          <div class="field">
-            <label>一般精通 技巧 (+) <span class="hint">4部位上限 50，進基礎暴率</span></label>
-            <input type="number" id="profMasteryDex" value="50" min="0" max="50" step="5">
-          </div>
+          <div class="card-title">🪞 聖鏡數值（帳號共用）</div>
+          <button class="sm primary" id="btnMirrorMax">聖鏡預設滿</button>
         </div>
         <div class="picker-row" style="margin-bottom:8px">
-          <div class="field">
-            <label>競技精通 攻擊 (+) <span class="hint">競技模式乘完後再加，滿 60</span></label>
-            <input type="number" id="profArenaAtk" value="60" step="5">
-          </div>
-          <div class="field">
-            <label>競技精通 智力 (+) <span class="hint">競技模式乘完後再加，滿 60</span></label>
-            <input type="number" id="profArenaMag" value="60" step="5">
-          </div>
-        </div>
-        <div class="picker-row">
           <div class="field">
             <label>聖鏡 攻擊 (+) <span class="hint">目前實裝滿 50</span></label>
             <input type="number" id="profMirrorAtk" value="50" step="5">
@@ -1652,94 +1754,22 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
             <input type="number" id="profMirrorMag" value="50" step="5">
           </div>
         </div>
-        <div style="font-size:11.5px;color:var(--ink-3);margin-top:10px;line-height:1.6">
+        <div class="picker-row">
+          <div class="field">
+            <label>聖鏡 防禦 (+) <span class="hint">防轉攻用，滿 50</span></label>
+            <input type="number" id="profMirrorDf" value="50" step="5">
+          </div>
+          <div class="field">
+            <label>聖鏡 魔防 (+) <span class="hint">魔防轉攻/智用，滿 50</span></label>
+            <input type="number" id="profMirrorMdf" value="50" step="5">
+          </div>
+        </div>
+        <div style="font-size:11.5px;color:var(--ink-3);margin-top:12px;line-height:1.6">
           <b>精確計算結構：</b><br>
           <code>白字 = Lv70(星數) × (1 + 5小心+大心30%) + 全職業精通獎勵</code><br>
-          <code>綠字 = 裝備白值 + 白字 × (附魔2件% + 4部位附魔%) + 附魔+值 + 鑄紋 + 一般精通(80) + 神契 + 聖鏡(50)</code><br>
-          <code>最終攻智 = (1 + 強化比率) × (白字 + 綠字) + [競技模式時 + 競技精通(60)]</code>
+          <code>綠字 = 裝備白值 + 白字 × (附魔2件% + 4部位附魔%) + 附魔+值 + 鑄紋 + 一般精通 + 神契 + 聖鏡</code><br>
+          <code>最終攻智 = (1 + 強化比率) × (白字 + 綠字) + [競技模式時 + 競技精通]</code>
         </div>
-      </div>
-    </div>
-
-    <!-- 4.5 防禦 / 魔防養成數值（預設收合，防轉攻/魔防轉攻/魔防轉智專用） -->
-    <details id="profDefDetails" class="picker" style="margin-top:14px">
-      <summary>
-        <span>🛡️ 防禦 / 魔防養成數值（防轉攻／魔防轉攻／魔防轉智專用，預設收合）</span>
-        <span style="font-size:11px;color:var(--ink-3)">點此展開調整</span>
-      </summary>
-      <div class="picker-body" style="padding:12px">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px">
-          <span style="font-size:12px;color:var(--ink-3)">露娜（風神領域）、雷丁（神衛）、波贊魯（魔防轉智）、光頭／雅兒貝德（力突／防轉攻）等角色會自動讀取此處數值。</span>
-          <button class="sm primary" id="btnDefProfileMax" type="button">防/魔防一鍵預設滿</button>
-        </div>
-        <table class="enchant-table">
-          <thead>
-            <tr>
-              <th>項目（滿值上限）</th>
-              <th>🛡️ 防禦</th>
-              <th>🔮 魔防</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>附魔總 % <span class="hint">（武5+防15+頭15+飾10 = 45%）</span></td>
-              <td><input type="number" id="profDefEnPct" step="1" value="45"></td>
-              <td><input type="number" id="profMdefEnPct" step="1" value="45"></td>
-            </tr>
-            <tr>
-              <td>附魔 +值</td>
-              <td><input type="number" id="profDefEnFlat" step="5" value="0"></td>
-              <td><input type="number" id="profMdefEnFlat" step="5" value="0"></td>
-            </tr>
-            <tr>
-              <td>一般精通 <span class="hint">（4部位合計滿 60）</span></td>
-              <td><input type="number" id="profMasteryDf" step="5" value="60"></td>
-              <td><input type="number" id="profMasteryMdf" step="5" value="60"></td>
-            </tr>
-            <tr>
-              <td>競技精通 <span class="hint">（競技模式乘完後加，滿 45）</span></td>
-              <td><input type="number" id="profArenaDf" step="5" value="45"></td>
-              <td><input type="number" id="profArenaMdf" step="5" value="45"></td>
-            </tr>
-            <tr>
-              <td>自訂鑄紋 <span class="hint">（封頂 90，開啟自動滿級時讀拆包）</span></td>
-              <td><input type="number" id="profCastDf" step="5" value="90"></td>
-              <td><input type="number" id="profCastMdf" step="5" value="90"></td>
-            </tr>
-            <tr>
-              <td>聖鏡 <span class="hint">（目前實裝 50）</span></td>
-              <td><input type="number" id="profMirrorDf" step="5" value="50"></td>
-              <td><input type="number" id="profMirrorMdf" step="5" value="50"></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </details>
-
-    <!-- 5. 晨曦之祝中間詞條（全 9 神契共用） -->
-    <div class="card" style="background:var(--surface-2);margin-top:14px">
-      <div class="card-head" style="margin-bottom:8px">
-        <div class="card-title">🌟 晨曦之祝中間詞條（全 9 神契共用 · 含拆包增減傷類別）</div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="sm primary" id="btnDawnBuffDefault">套用主流輸出滿值</button>
-          <button class="sm" id="btnDawnBuffClear">全部清空</button>
-        </div>
-      </div>
-      <div style="font-size:12px;color:var(--ink-3);margin-bottom:8px;line-height:1.5">
-        各神契中間格可洗出 1 條詞條並全帳號共用；攻擊向詞條會自動帶入「傷害試算」頁對應的乘區（如 <b>索爾範圍傷／奧丁範圍3人</b> 進<code>技能增傷區</code>，<b>菲依雅／奧丁／提爾／洛基／海姆達爾</b> 進<code>一般增傷區</code>，<b>提爾暴傷</b> 進<code>暴傷</code>）。
-      </div>
-      <div style="overflow-x:auto">
-        <table class="enchant-table" id="dawnCenterTable" style="min-width:620px">
-          <thead>
-            <tr>
-              <th style="width:82px">神契</th>
-              <th>中間詞條選擇</th>
-              <th style="width:78px">數值 (%)</th>
-              <th style="width:185px">拆包乘區類別</th>
-            </tr>
-          </thead>
-          <tbody id="dawnCenterBody"></tbody>
-        </table>
       </div>
     </div>
   </section>
@@ -1842,6 +1872,48 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
 
   function defaultProfile() {
     return {
+      covId: 0,
+      covAtk: 45,
+      covMag: 45,
+      dawnScale: 90,
+      dawnAtk: 68,
+      dawnMag: 68,
+      mirrorAtk: 50,
+      mirrorMag: 50,
+      mirrorDf: 50,
+      mirrorMdf: 50,
+    };
+  }
+
+  function buildDefaultDawnBuffs(applyPopular = false) {
+    const out = {};
+    const popular = { 1: 1, 2: 1, 5: 2, 7: 3, 8: 1 };
+    for (const c of (GAME && GAME.covenants) || []) {
+      const slot = applyPopular ? (popular[c.id] || 0) : 0;
+      const cb = (c.center_buffs || []).find(x => x.slot === slot);
+      out[c.id] = { slot, val: cb ? cb.max : 0 };
+    }
+    return out;
+  }
+
+  function defaultDefGear(src = null) {
+    const base = {
+      dfPct: 45, dfFlat: 0,
+      mdfPct: 45, mdfFlat: 0,
+      masteryDf: 60, masteryMdf: 60,
+      arenaDf: 45, arenaMdf: 45,
+      castDf: 90, castMdf: 90,
+    };
+    if (src && typeof src === "object") {
+      for (const k of Object.keys(base)) {
+        if (src[k] != null) base[k] = Number(src[k]) || 0;
+      }
+    }
+    return base;
+  }
+
+  function defaultBuildGearCfg(src = null) {
+    const base = {
       enchantScale: "100",
       enchant: {
         w: { pct: 15, flat: 0 },
@@ -1849,39 +1921,61 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
         h: { pct: 5, flat: 0 },
         o: { pct: 10, flat: 0, crit: 0 },
       },
-      covId: 0,
-      covAtk: 45,
-      covMag: 45,
-      dawnScale: 90,
-      dawnAtk: 68,
-      dawnMag: 68,
-      dawnBuffs: {},
       castAutoMax: true,
       castAtk: 150,
       castMag: 150,
-      mirrorAtk: 50,
-      mirrorMag: 50,
       masteryAtk: 80,
       masteryMag: 80,
       masteryDex: 50,
       arenaAtk: 60,
       arenaMag: 60,
-      defStats: {
-        dfPct: 45, dfFlat: 0,
-        mdfPct: 45, mdfFlat: 0,
-        masteryDf: 60, masteryMdf: 60,
-        arenaDf: 45, arenaMdf: 45,
-        castDf: 90, castMdf: 90,
-        mirrorDf: 50, mirrorMdf: 50,
-      },
+      defGear: defaultDefGear(),
+      dawnBuffs: buildDefaultDawnBuffs(false),
     };
+    if (!src || typeof src !== "object") return base;
+    if (src.enchantScale != null) base.enchantScale = String(src.enchantScale);
+    if (src.enchant && typeof src.enchant === "object") {
+      ["w", "a", "h", "o"].forEach(k => {
+        if (src.enchant[k] && typeof src.enchant[k] === "object") {
+          base.enchant[k] = Object.assign({}, base.enchant[k], src.enchant[k]);
+        }
+      });
+    }
+    if (src.castAutoMax != null) base.castAutoMax = !!src.castAutoMax;
+    ["castAtk", "castMag", "masteryAtk", "masteryMag", "masteryDex", "arenaAtk", "arenaMag"].forEach(k => {
+      if (src[k] != null) base[k] = Number(src[k]) || 0;
+    });
+    const rawDef = src.defGear || src.defStats;
+    if (rawDef && typeof rawDef === "object") {
+      base.defGear = defaultDefGear(rawDef);
+    }
+    if (src.dawnBuffs && typeof src.dawnBuffs === "object" && Object.keys(src.dawnBuffs).length) {
+      base.dawnBuffs = JSON.parse(JSON.stringify(src.dawnBuffs));
+    }
+    return base;
   }
 
-  function getDefStatsProfile() {
-    if (!state.profile.defStats) {
-      state.profile.defStats = defaultProfile().defStats;
+  function getBuildGearCfg(b) {
+    if (!b) return defaultBuildGearCfg();
+    if (!b.gearCfg || typeof b.gearCfg !== "object") {
+      b.gearCfg = defaultBuildGearCfg();
+    } else {
+      if (!b.gearCfg.enchant) b.gearCfg.enchant = defaultBuildGearCfg().enchant;
+      ["w", "a", "h", "o"].forEach(k => {
+        if (!b.gearCfg.enchant[k]) b.gearCfg.enchant[k] = defaultBuildGearCfg().enchant[k];
+      });
+      if (!b.gearCfg.defGear) b.gearCfg.defGear = defaultDefGear();
+      if (!b.gearCfg.dawnBuffs || (!Object.keys(b.gearCfg.dawnBuffs).length && GAME && GAME.covenants)) {
+        b.gearCfg.dawnBuffs = buildDefaultDawnBuffs(false);
+      }
     }
-    return state.profile.defStats;
+    return b.gearCfg;
+  }
+
+  function getActiveGearBuild() {
+    if (!state.builds.length) return null;
+    const idx = Math.max(0, Math.min(Number(state.activeBuildIdx) || 0, state.builds.length - 1));
+    return state.builds[idx];
   }
 
   const state = {
@@ -1978,13 +2072,10 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       covSel.value = String(state.profile.covId || 0);
     }
     if (state.profile.dawnScale != null) recalcProfileDawn();
-    if (!state.profile.dawnBuffs || !Object.keys(state.profile.dawnBuffs).length) {
-      initDefaultDawnBuffs(false);
-    }
   }
 
   function makeBuild(overrides = {}) {
-    return Object.assign({
+    const b = Object.assign({
       id: Math.random().toString(36).slice(2, 9),
       name: "新配裝",
       autoName: true,
@@ -2038,6 +2129,8 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       sliderVals: {},
       activeHearts: {},
     }, overrides);
+    b.gearCfg = defaultBuildGearCfg(overrides.gearCfg || null);
+    return b;
   }
 
   // ---------------- Account Profile Helpers ----------------
@@ -2056,19 +2149,8 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     state.profile.dawnMag = Math.round((ds["智力"] || 75) * sc);
   }
 
-  function initDefaultDawnBuffs(applyPopular = true) {
-    const out = {};
-    const popular = { 1: 1, 2: 1, 5: 2, 7: 3, 8: 1 };
-    for (const c of (GAME && GAME.covenants) || []) {
-      const slot = applyPopular ? (popular[c.id] || 0) : 0;
-      const cb = (c.center_buffs || []).find(x => x.slot === slot);
-      out[c.id] = { slot, val: cb ? cb.max : 0 };
-    }
-    state.profile.dawnBuffs = out;
-  }
-
-  function getProfileEnchantTotals() {
-    const en = state.profile.enchant;
+  function getBuildEnchantTotals(b) {
+    const en = getBuildGearCfg(b).enchant;
     const pct = ["w", "a", "h", "o"].reduce((s, k) => s + (Number(en[k]?.pct) || 0), 0);
     const flat = ["w", "a", "h", "o"].reduce((s, k) => s + (Number(en[k]?.flat) || 0), 0);
     return { pct, flat };
@@ -2098,20 +2180,21 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
 
   function computeProfileGreenDetail(b) {
     const p = state.profile;
+    const g = getBuildGearCfg(b);
     const isMag = b.dmgType === "magic";
-    const en = getProfileEnchantTotals();
+    const en = getBuildEnchantTotals(b);
     const res2Pct = getResonance2Pct(b);
     const enPctTotal = en.pct + res2Pct;
     const enFromPct = Math.round((Number(b.baseWhite) || 0) * enPctTotal / 100);
     const eqFlat = getEquipFlatForBuild(b);
     const hero = HERO_MAP.get(Number(b.heroId));
-    let castVal = isMag ? Number(p.castMag || 0) : Number(p.castAtk || 0);
-    if (p.castAutoMax && hero && hero.casting && hero.casting.flat) {
+    let castVal = isMag ? Number(g.castMag || 0) : Number(g.castAtk || 0);
+    if (g.castAutoMax && hero && hero.casting && hero.casting.flat) {
       castVal = hero.casting.flat[isMag ? "智力" : "攻擊"] || 0;
     }
     const covVal = (isMag ? Number(p.covMag || 0) : Number(p.covAtk || 0)) + (isMag ? Number(p.dawnMag || 0) : Number(p.dawnAtk || 0));
     const mirVal = isMag ? Number(p.mirrorMag || 0) : Number(p.mirrorAtk || 0);
-    const masVal = isMag ? Number(p.masteryMag || 0) : Number(p.masteryAtk || 0);
+    const masVal = isMag ? Number(g.masteryMag || 0) : Number(g.masteryAtk || 0);
     const total = eqFlat + enFromPct + en.flat + castVal + masVal + covVal + mirVal;
     return { total, eqFlat, res2Pct, enPctTotal, enFromPct, enFlat: en.flat, castVal, masVal, covVal, mirVal };
   }
@@ -2122,7 +2205,8 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
 
   function getArenaMasteryAdd(b) {
     if (!state.arenaMode) return 0;
-    return b.dmgType === "magic" ? Number(state.profile.arenaMag || 0) : Number(state.profile.arenaAtk || 0);
+    const g = getBuildGearCfg(b);
+    return b.dmgType === "magic" ? Number(g.arenaMag || 0) : Number(g.arenaAtk || 0);
   }
 
   // ---------------- Trigger & Heart Fetter Auto-Parser ----------------
@@ -2292,8 +2376,9 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     }
     const resForDex = RES_MAP.get(Number(b.resonanceId));
     if (resForDex && b.resonanceActive && resForDex.name === "滿月") dexMul += 10;
-    const dexCast = (b.useProfile && state.profile.castAutoMax && hero.casting && hero.casting.flat) ? (hero.casting.flat["技巧"] || 0) : 0;
-    const dexMastery = b.useProfile ? Math.min(50, Math.max(0, Number(state.profile.masteryDex ?? 50))) : 0;
+    const g = getBuildGearCfg(b);
+    const dexCast = (b.useProfile && g.castAutoMax && hero.casting && hero.casting.flat) ? (hero.casting.flat["技巧"] || 0) : 0;
+    const dexMastery = b.useProfile ? Math.min(50, Math.max(0, Number(g.masteryDex ?? 50))) : 0;
     const covForDex = b.useProfile ? COV_MAP.get(Number(state.profile.covId)) : null;
     const dexCov = (covForDex && covForDex.flat) ? (covForDex.flat["技巧"] || 0) : 0;
     const sm = getActiveSummon(b);
@@ -2468,7 +2553,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
         }
       }
 
-      const dbMap = state.profile.dawnBuffs || {};
+      const dbMap = getBuildGearCfg(b).dawnBuffs || {};
       for (const cov of GAME.covenants || []) {
         const sel = dbMap[cov.id] || dbMap[String(cov.id)];
         if (!sel || !sel.slot || !(Number(sel.val) > 0)) continue;
@@ -2558,8 +2643,9 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       applyTypedStatEffect(bonus, "critRate", 25, b.dmgType, "斷翼易暴");
       applyTypedStatEffect(bonus, "critDmg", 25, b.dmgType, "斷翼易暴");
     }
-    if (b.useProfile && state.profile && state.profile.enchant && state.profile.enchant.o) {
-      const accCrit = Math.min(15, Math.max(0, Number(state.profile.enchant.o.crit || 0)));
+    const gCfg = getBuildGearCfg(b);
+    if (b.useProfile && gCfg.enchant && gCfg.enchant.o) {
+      const accCrit = Math.min(15, Math.max(0, Number(gCfg.enchant.o.crit || 0)));
       if (accCrit > 0) applyTypedStatEffect(bonus, "critRate", accCrit, b.dmgType, "飾品附魔");
     }
     for (const p of mech.passives) {
@@ -2747,7 +2833,8 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       const entry = isOv ? Number(ov.entry ?? (white + green)) : (white + green);
       const cb = b.commonBuffs || {};
       const boostPct = (cb.fb ? 20 : 0) + Number(b.equipPct || 0) + Number(b.convBuffPct || 0);
-      const arenaAdd = state.arenaMode ? Number(statKey === "Magic" ? state.profile.arenaMag : state.profile.arenaAtk || 0) : 0;
+      const gCfg = getBuildGearCfg(b);
+      const arenaAdd = state.arenaMode ? Number(statKey === "Magic" ? gCfg.arenaMag : gCfg.arenaAtk || 0) : 0;
       const finalVal = entry * (1 + boostPct / 100) + arenaAdd;
       return {
         statKey, white, green, entry, boostPct, arenaAdd, final: finalVal,
@@ -2757,7 +2844,8 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     }
     // DF or MagicDF
     const isMdf = statKey === "MagicDF";
-    const ds = getDefStatsProfile();
+    const gCfg = getBuildGearCfg(b);
+    const ds = gCfg.defGear;
     const autoWhite = (hero && job) ? computeHeroMaxWhite(hero, job, statKey, b.star) : 0;
     const white = (ov && ov.white != null) ? Number(ov.white) : autoWhite;
     let eqFlat = 0;
@@ -2791,7 +2879,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     const enFromPct = Math.round(white * enPctTotal / 100);
     const enTotal = enFromPct + enFlat;
     const zhKey = isMdf ? "魔防" : "防禦";
-    const castVal = (state.profile.castAutoMax && hero && hero.casting && hero.casting.flat && hero.casting.flat[zhKey] != null)
+    const castVal = (gCfg.castAutoMax && hero && hero.casting && hero.casting.flat && hero.casting.flat[zhKey] != null)
       ? Number(hero.casting.flat[zhKey] || 0)
       : Number(isMdf ? ds.castMdf : ds.castDf) || 0;
     const masteryVal = Number(isMdf ? ds.masteryMdf : ds.masteryDf) || 0;
@@ -2800,7 +2888,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     const dawnBase = (GAME && GAME.dawn_shared && GAME.dawn_shared[zhKey]) ? Number(GAME.dawn_shared[zhKey]) : 0;
     const dawnVal = Math.round(dawnBase * (Number(state.profile.dawnScale ?? 90) / 100));
     const covVal = covFlat + dawnVal;
-    const mirrorVal = Number(isMdf ? ds.mirrorMdf : ds.mirrorDf) || 0;
+    const mirrorVal = Number(isMdf ? (state.profile.mirrorMdf ?? 50) : (state.profile.mirrorDf ?? 50)) || 0;
     const autoGreen = eqFlat + enTotal + castVal + masteryVal + covVal + mirrorVal;
     const green = useProf ? autoGreen : Number(ov.green ?? autoGreen);
     const sm = getActiveSummon(b);
@@ -5857,20 +5945,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     return tags.length ? `${hLabel} · ${tags.join(" / ")}` : hLabel;
   }
 
-  function restoreSavedProfile(prof) {
-    if (!prof || typeof prof !== "object") return;
-    const def = defaultProfile();
-    state.profile = Object.assign({}, def, JSON.parse(JSON.stringify(prof)));
-    state.profile.enchant = Object.assign({}, def.enchant, state.profile.enchant || {});
-    ["w", "a", "h", "o"].forEach(k => {
-      state.profile.enchant[k] = Object.assign({}, def.enchant[k], state.profile.enchant[k] || {});
-    });
-    state.profile.defStats = Object.assign({}, def.defStats, state.profile.defStats || {});
-    state.profile.dawnBuffs = Object.assign({}, state.profile.dawnBuffs || {});
-    syncProfileUI();
-  }
-
-  function buildFingerprint(b, prof = null) {
+  function buildFingerprint(b, legacyProf = null) {
     if (!b) return "";
     const normObj = (o) => {
       if (!o || typeof o !== "object") return {};
@@ -5881,6 +5956,12 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       }
       return out;
     };
+    const g = b.gearCfg ? defaultBuildGearCfg(b.gearCfg) : (legacyProf ? defaultBuildGearCfg(legacyProf) : defaultBuildGearCfg());
+    const normDawn = {};
+    for (const k of Object.keys(g.dawnBuffs || {}).sort()) {
+      const v = g.dawnBuffs[k];
+      if (v && Number(v.slot) > 0 && Number(v.val) > 0) normDawn[k] = { slot: Number(v.slot), val: Number(v.val) };
+    }
     return JSON.stringify({
       dmgType: b.dmgType || "magic",
       heroId: Number(b.heroId || 0),
@@ -5927,16 +6008,28 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       sliderVals: normObj(b.sliderVals),
       activeHearts: normObj(b.activeHearts),
       heartSliders: normObj(b.heartSliders),
-      profile: prof || null,
+      gearCfg: {
+        enchant: g.enchant,
+        castAutoMax: !!g.castAutoMax,
+        castAtk: Number(g.castAtk || 0),
+        castMag: Number(g.castMag || 0),
+        masteryAtk: Number(g.masteryAtk || 0),
+        masteryMag: Number(g.masteryMag || 0),
+        masteryDex: Number(g.masteryDex || 0),
+        arenaAtk: Number(g.arenaAtk || 0),
+        arenaMag: Number(g.arenaMag || 0),
+        defGear: g.defGear,
+        dawnBuffs: normDawn,
+      },
     });
   }
 
   function saveBuildToLibrary(b) {
     if (!b) return false;
+    getBuildGearCfg(b);
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
     const list = loadSavedBuilds();
-    const profSnap = JSON.parse(JSON.stringify(state.profile));
-    const fp = buildFingerprint(b, profSnap);
+    const fp = buildFingerprint(b);
     const dup = list.find(item => item && item.build && buildFingerprint(item.build, item.profile || null) === fp);
     if (dup) {
       renderSavedBuildsPage();
@@ -5948,7 +6041,6 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       title: formatSavedBuildTitle(b),
       savedAt: new Date().toLocaleString("zh-TW", { hour12: false }),
       build: snapshot,
-      profile: profSnap,
     };
     list.unshift(entry);
     persistSavedBuilds(list);
@@ -5966,6 +6058,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       sec.classList.toggle("active", sec.id === pageId);
     });
     if (pageId === "pageProfile") syncProfileUI();
+    else if (pageId === "pageBuildConfig") syncGearCfgUI();
     else if (pageId === "pageSaved") renderSavedBuildsPage();
     else renderAll();
   }
@@ -6090,8 +6183,9 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
         const cur = loadSavedBuilds();
         const hit = cur.find(x => x.savedId === btn.dataset.svLoad);
         if (!hit || !hit.build) return;
-        if (hit.profile) restoreSavedProfile(hit.profile);
-        const imported = makeBuild(JSON.parse(JSON.stringify(hit.build)));
+        const rawBuild = JSON.parse(JSON.stringify(hit.build));
+        if (!rawBuild.gearCfg && hit.profile) rawBuild.gearCfg = defaultBuildGearCfg(hit.profile);
+        const imported = makeBuild(rawBuild);
         imported.id = Math.random().toString(36).slice(2, 9);
         if (!state.builds.length) state.builds.push(imported);
         else state.builds[state.activeBuildIdx] = imported;
@@ -6105,8 +6199,9 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
         const cur = loadSavedBuilds();
         const hit = cur.find(x => x.savedId === btn.dataset.svAdd);
         if (!hit || !hit.build) return;
-        if (hit.profile) restoreSavedProfile(hit.profile);
-        const imported = makeBuild(JSON.parse(JSON.stringify(hit.build)));
+        const rawBuild = JSON.parse(JSON.stringify(hit.build));
+        if (!rawBuild.gearCfg && hit.profile) rawBuild.gearCfg = defaultBuildGearCfg(hit.profile);
+        const imported = makeBuild(rawBuild);
         imported.id = Math.random().toString(36).slice(2, 9);
         state.builds.push(imported);
         state.activeBuildIdx = state.builds.length - 1;
@@ -6193,17 +6288,9 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
   attachChartHover(document.getElementById("chartDr"), document.getElementById("ttDr"), renderDrChart);
   window.addEventListener("resize", () => renderActiveAnalytics());
 
-  // ---------------- Page Switcher & Account Profile Wiring ----------------
+  // ---------------- Page Switcher, Account Profile & Per-Build Gear Config Wiring ----------------
   function syncProfileUI() {
     const p = state.profile;
-    document.getElementById("profEnchantPctScale").value = p.enchantScale || "custom";
-    ["w", "a", "h", "o"].forEach(k => {
-      const cap = k.toUpperCase();
-      document.getElementById(`en${cap}_pct`).value = p.enchant[k].pct;
-      document.getElementById(`en${cap}_flat`).value = p.enchant[k].flat;
-    });
-    const enOCritEl = document.getElementById("enO_crit");
-    if (enOCritEl) enOCritEl.value = p.enchant.o.crit || 0;
     document.getElementById("profCovId").value = String(p.covId || 0);
     document.getElementById("profCovAtk").value = p.covAtk;
     document.getElementById("profCovMag").value = p.covMag;
@@ -6216,18 +6303,61 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     if (covHintEl) {
       covHintEl.innerHTML = `神契合計（石板 + 晨曦共用）：<b>攻 +${covTotAtk} ／ 智 +${covTotMag}</b>`;
     }
-    document.getElementById("profCastAutoMax").checked = !!p.castAutoMax;
-    document.getElementById("profCastAtk").value = p.castAtk;
-    document.getElementById("profCastMag").value = p.castMag;
-    document.getElementById("profMirrorAtk").value = p.mirrorAtk;
-    document.getElementById("profMirrorMag").value = p.mirrorMag;
-    document.getElementById("profMasteryAtk").value = p.masteryAtk;
-    document.getElementById("profMasteryMag").value = p.masteryMag;
+    document.getElementById("profMirrorAtk").value = p.mirrorAtk ?? 50;
+    document.getElementById("profMirrorMag").value = p.mirrorMag ?? 50;
+    const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    setV("profMirrorDf", p.mirrorDf ?? 50);
+    setV("profMirrorMdf", p.mirrorMdf ?? 50);
+
+    const accAtk = covTotAtk + Number(p.mirrorAtk || 0);
+    const accMag = covTotMag + Number(p.mirrorMag || 0);
+    document.getElementById("profileSummaryBar").innerHTML = `
+      <span>帳號共用（神契石板 + 晨曦共用 + 聖鏡）：<strong>攻 +${accAtk} ／ 智 +${accMag}</strong></span>
+      <span>聖鏡防／魔防：<strong>防 +${p.mirrorDf ?? 50} ／ 魔防 +${p.mirrorMdf ?? 50}</strong>（全方案共用）</span>
+    `;
+  }
+
+  function syncGearCfgUI() {
+    const b = getActiveGearBuild();
+    const tabsEl = document.getElementById("gearCfgBuildTabs");
+    if (tabsEl) {
+      tabsEl.innerHTML = state.builds.map((sb, i) => {
+        const h = HERO_MAP.get(Number(sb.heroId));
+        const active = i === state.activeBuildIdx;
+        const ico = h && h.icon
+          ? `<img src="${ICON_BASE}${encodeURIComponent(h.icon)}.webp" style="width:20px;height:20px;border-radius:50%;object-fit:cover" alt="" onerror="this.remove()">`
+          : `<span class="dot" style="background:${COLORS[i % COLORS.length]}"></span>`;
+        return `<button type="button" class="build-tab ${active ? "active" : ""}" data-gear-tab="${i}">
+          ${ico}<span class="tab-label">${escapeHtml(sb.name || `方案 ${GREEK[i % 4]}`)}</span>
+        </button>`;
+      }).join("");
+      tabsEl.querySelectorAll("[data-gear-tab]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.activeBuildIdx = Number(btn.dataset.gearTab) || 0;
+          syncGearCfgUI();
+        });
+      });
+    }
+    if (!b) return;
+    const g = getBuildGearCfg(b);
+    document.getElementById("profEnchantPctScale").value = g.enchantScale || "custom";
+    ["w", "a", "h", "o"].forEach(k => {
+      const cap = k.toUpperCase();
+      document.getElementById(`en${cap}_pct`).value = g.enchant[k].pct;
+      document.getElementById(`en${cap}_flat`).value = g.enchant[k].flat;
+    });
+    const enOCritEl = document.getElementById("enO_crit");
+    if (enOCritEl) enOCritEl.value = g.enchant.o.crit || 0;
+    document.getElementById("profCastAutoMax").checked = !!g.castAutoMax;
+    document.getElementById("profCastAtk").value = g.castAtk;
+    document.getElementById("profCastMag").value = g.castMag;
+    document.getElementById("profMasteryAtk").value = g.masteryAtk;
+    document.getElementById("profMasteryMag").value = g.masteryMag;
     const mDexEl = document.getElementById("profMasteryDex");
-    if (mDexEl) mDexEl.value = p.masteryDex ?? 50;
-    document.getElementById("profArenaAtk").value = p.arenaAtk;
-    document.getElementById("profArenaMag").value = p.arenaMag;
-    const ds = getDefStatsProfile();
+    if (mDexEl) mDexEl.value = g.masteryDex ?? 50;
+    document.getElementById("profArenaAtk").value = g.arenaAtk;
+    document.getElementById("profArenaMag").value = g.arenaMag;
+    const ds = g.defGear;
     const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
     setV("profDefEnPct", ds.dfPct);
     setV("profDefEnFlat", ds.dfFlat);
@@ -6237,14 +6367,12 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     setV("profMasteryMdf", ds.masteryMdf);
     setV("profArenaDf", ds.arenaDf);
     setV("profArenaMdf", ds.arenaMdf);
-    setV("profMirrorDf", ds.mirrorDf);
-    setV("profMirrorMdf", ds.mirrorMdf);
     setV("profCastDf", ds.castDf);
     setV("profCastMdf", ds.castMdf);
 
     const dcBody = document.getElementById("dawnCenterBody");
     if (dcBody && GAME && GAME.covenants) {
-      const dbMap = p.dawnBuffs || {};
+      const dbMap = g.dawnBuffs || {};
       dcBody.innerHTML = GAME.covenants.map(c => {
         const cur = dbMap[c.id] || dbMap[String(c.id)] || { slot: 0, val: 0 };
         const selCb = (c.center_buffs || []).find(x => x.slot === Number(cur.slot));
@@ -6264,35 +6392,45 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       }).join("");
       dcBody.querySelectorAll("select[data-dc-cov]").forEach(sel => {
         sel.addEventListener("change", e => {
+          const curB = getActiveGearBuild();
+          if (!curB) return;
+          const cg = getBuildGearCfg(curB);
           const cid = Number(e.target.dataset.dcCov);
           const slot = Number(e.target.value) || 0;
           const cov = COV_MAP.get(cid);
           const cb = cov && (cov.center_buffs || []).find(x => x.slot === slot);
-          state.profile.dawnBuffs = state.profile.dawnBuffs || {};
-          state.profile.dawnBuffs[cid] = { slot, val: cb ? cb.max : 0 };
-          syncProfileUI();
+          cg.dawnBuffs = cg.dawnBuffs || {};
+          cg.dawnBuffs[cid] = { slot, val: cb ? cb.max : 0 };
+          syncGearCfgUI();
           renderAll();
         });
       });
       dcBody.querySelectorAll("input[data-dc-val]").forEach(inp => {
         inp.addEventListener("input", e => {
+          const curB = getActiveGearBuild();
+          if (!curB) return;
+          const cg = getBuildGearCfg(curB);
           const cid = Number(e.target.dataset.dcVal);
-          state.profile.dawnBuffs = state.profile.dawnBuffs || {};
-          const cur = state.profile.dawnBuffs[cid] || { slot: 0, val: 0 };
+          cg.dawnBuffs = cg.dawnBuffs || {};
+          const cur = cg.dawnBuffs[cid] || { slot: 0, val: 0 };
           cur.val = parseFloat(e.target.value) || 0;
-          state.profile.dawnBuffs[cid] = cur;
+          cg.dawnBuffs[cid] = cur;
           updateKPIsAndCharts();
         });
       });
     }
 
-    const en = getProfileEnchantTotals();
-    const flatAtk = en.flat + covTotAtk + Number(p.castAtk || 0) + Number(p.mirrorAtk || 0) + Number(p.masteryAtk || 0);
-    const flatMag = en.flat + covTotMag + Number(p.castMag || 0) + Number(p.mirrorMag || 0) + Number(p.masteryMag || 0);
-    document.getElementById("profileSummaryBar").innerHTML = `
-      <span>附魔4部位 <b>+${en.pct.toFixed(1)}%</b>（紅2件再+5%）／ <b>+${en.flat}</b></span>
-      <span>綠字平添（鑄紋+一般精通+神契石板&amp;晨曦+聖鏡）：<strong>攻+${flatAtk} ／ 智+${flatMag}</strong>　｜　競技精通：<strong>攻+${p.arenaAtk} ／ 智+${p.arenaMag}</strong></span>
-    `;
+    const en = getBuildEnchantTotals(b);
+    const activeDawnCnt = Object.values(g.dawnBuffs || {}).filter(x => x && Number(x.slot) > 0 && Number(x.val) > 0).length;
+    const flatAtk = en.flat + Number(g.castAtk || 0) + Number(g.masteryAtk || 0);
+    const flatMag = en.flat + Number(g.castMag || 0) + Number(g.masteryMag || 0);
+    const sumEl = document.getElementById("gearCfgSummaryBar");
+    if (sumEl) {
+      sumEl.innerHTML = `
+        <span>目前編輯：<b>${escapeHtml(b.name || "")}</b> ｜ 附魔 <b>+${en.pct.toFixed(1)}%</b> / <b>+${en.flat}</b>（飾品暴 +${g.enchant.o.crit || 0}%）</span>
+        <span>鑄紋+一般精通：<strong>攻+${flatAtk} ／ 智+${flatMag}</strong> ｜ 競技精通：<strong>攻+${g.arenaAtk} ／ 智+${g.arenaMag}</strong> ｜ 晨曦中詞條：<strong>${activeDawnCnt} 條</strong></span>
+      `;
+    }
   }
 
   document.querySelectorAll("#pageNav button").forEach(btn => {
@@ -6339,13 +6477,16 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
   updateSavedBuildsBadge(loadSavedBuilds().length);
 
   function applyEnchantScale(scaleVal) {
+    const b = getActiveGearBuild();
+    if (!b) return;
+    const g = getBuildGearCfg(b);
     const sc = Number(scaleVal) / 100;
-    state.profile.enchantScale = String(scaleVal);
+    g.enchantScale = String(scaleVal);
     ["w", "a", "h", "o"].forEach(k => {
-      state.profile.enchant[k].pct = Math.round(ENCHANT_MAX_PCT[k] * sc * 10) / 10;
-      state.profile.enchant[k].flat = 0;
+      g.enchant[k].pct = Math.round(ENCHANT_MAX_PCT[k] * sc * 10) / 10;
+      g.enchant[k].flat = 0;
     });
-    syncProfileUI();
+    syncGearCfgUI();
     renderAll();
   }
 
@@ -6353,8 +6494,10 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
   const enOCritInp = document.getElementById("enO_crit");
   if (enOCritInp) {
     enOCritInp.addEventListener("input", e => {
-      state.profile.enchant.o.crit = Math.min(15, Math.max(0, parseFloat(e.target.value) || 0));
-      syncProfileUI();
+      const b = getActiveGearBuild();
+      if (!b) return;
+      getBuildGearCfg(b).enchant.o.crit = Math.min(15, Math.max(0, parseFloat(e.target.value) || 0));
+      syncGearCfgUI();
       renderAll();
     });
   }
@@ -6364,15 +6507,21 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
   ["w", "a", "h", "o"].forEach(k => {
     const cap = k.toUpperCase();
     document.getElementById(`en${cap}_pct`).addEventListener("input", e => {
-      state.profile.enchant[k].pct = parseFloat(e.target.value) || 0;
-      state.profile.enchantScale = "custom";
-      syncProfileUI();
+      const b = getActiveGearBuild();
+      if (!b) return;
+      const g = getBuildGearCfg(b);
+      g.enchant[k].pct = parseFloat(e.target.value) || 0;
+      g.enchantScale = "custom";
+      syncGearCfgUI();
       updateKPIsAndCharts();
     });
     document.getElementById(`en${cap}_flat`).addEventListener("input", e => {
-      state.profile.enchant[k].flat = parseFloat(e.target.value) || 0;
-      state.profile.enchantScale = "custom";
-      syncProfileUI();
+      const b = getActiveGearBuild();
+      if (!b) return;
+      const g = getBuildGearCfg(b);
+      g.enchant[k].flat = parseFloat(e.target.value) || 0;
+      g.enchantScale = "custom";
+      syncGearCfgUI();
       updateKPIsAndCharts();
     });
   });
@@ -6404,87 +6553,137 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     renderAll();
   });
   document.getElementById("btnDawnBuffDefault").addEventListener("click", () => {
-    initDefaultDawnBuffs(true);
-    syncProfileUI();
+    const b = getActiveGearBuild();
+    if (!b) return;
+    getBuildGearCfg(b).dawnBuffs = buildDefaultDawnBuffs(true);
+    syncGearCfgUI();
     renderAll();
   });
   document.getElementById("btnDawnBuffClear").addEventListener("click", () => {
-    initDefaultDawnBuffs(false);
-    syncProfileUI();
+    const b = getActiveGearBuild();
+    if (!b) return;
+    getBuildGearCfg(b).dawnBuffs = buildDefaultDawnBuffs(false);
+    syncGearCfgUI();
     renderAll();
   });
   ["profCovAtk:covAtk", "profCovMag:covMag", "profDawnAtk:dawnAtk", "profDawnMag:dawnMag",
-   "profCastAtk:castAtk", "profCastMag:castMag",
-   "profMirrorAtk:mirrorAtk", "profMirrorMag:mirrorMag", "profMasteryAtk:masteryAtk", "profMasteryMag:masteryMag", "profMasteryDex:masteryDex",
-   "profArenaAtk:arenaAtk", "profArenaMag:arenaMag"].forEach(pair => {
+   "profMirrorAtk:mirrorAtk", "profMirrorMag:mirrorMag", "profMirrorDf:mirrorDf", "profMirrorMdf:mirrorMdf"].forEach(pair => {
     const [id, key] = pair.split(":");
-    document.getElementById(id).addEventListener("input", e => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener("input", e => {
       state.profile[key] = parseFloat(e.target.value) || 0;
       syncProfileUI();
       updateKPIsAndCharts();
     });
   });
+  ["profCastAtk:castAtk", "profCastMag:castMag",
+   "profMasteryAtk:masteryAtk", "profMasteryMag:masteryMag", "profMasteryDex:masteryDex",
+   "profArenaAtk:arenaAtk", "profArenaMag:arenaMag"].forEach(pair => {
+    const [id, key] = pair.split(":");
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener("input", e => {
+      const b = getActiveGearBuild();
+      if (!b) return;
+      getBuildGearCfg(b)[key] = parseFloat(e.target.value) || 0;
+      syncGearCfgUI();
+      updateKPIsAndCharts();
+    });
+  });
   document.getElementById("profCastAutoMax").addEventListener("change", e => {
-    state.profile.castAutoMax = e.target.checked;
-    syncProfileUI();
+    const b = getActiveGearBuild();
+    if (!b) return;
+    getBuildGearCfg(b).castAutoMax = e.target.checked;
+    syncGearCfgUI();
     renderAll();
   });
   document.getElementById("btnCastMax").addEventListener("click", () => {
-    state.profile.castAutoMax = true;
-    state.profile.castAtk = 150;
-    state.profile.castMag = 150;
-    syncProfileUI();
+    const b = getActiveGearBuild();
+    if (!b) return;
+    const g = getBuildGearCfg(b);
+    g.castAutoMax = true;
+    g.castAtk = 150;
+    g.castMag = 150;
+    syncGearCfgUI();
+    renderAll();
+  });
+  document.getElementById("btnMasteryMax").addEventListener("click", () => {
+    const b = getActiveGearBuild();
+    if (!b) return;
+    const g = getBuildGearCfg(b);
+    g.masteryAtk = 80;
+    g.masteryMag = 80;
+    g.masteryDex = 50;
+    g.arenaAtk = 60;
+    g.arenaMag = 60;
+    syncGearCfgUI();
     renderAll();
   });
   document.getElementById("btnMirrorMax").addEventListener("click", () => {
     state.profile.mirrorAtk = 50;
     state.profile.mirrorMag = 50;
-    state.profile.masteryAtk = 80;
-    state.profile.masteryMag = 80;
-    state.profile.masteryDex = 50;
-    state.profile.arenaAtk = 60;
-    state.profile.arenaMag = 60;
+    state.profile.mirrorDf = 50;
+    state.profile.mirrorMdf = 50;
     syncProfileUI();
     renderAll();
   });
   ["profDefEnPct:dfPct", "profDefEnFlat:dfFlat", "profMdefEnPct:mdfPct", "profMdefEnFlat:mdfFlat",
    "profMasteryDf:masteryDf", "profMasteryMdf:masteryMdf",
    "profArenaDf:arenaDf", "profArenaMdf:arenaMdf",
-   "profMirrorDf:mirrorDf", "profMirrorMdf:mirrorMdf",
    "profCastDf:castDf", "profCastMdf:castMdf"].forEach(pair => {
     const [id, key] = pair.split(":");
     const el = document.getElementById(id);
     if (!el) return;
     el.addEventListener("input", e => {
-      getDefStatsProfile()[key] = parseFloat(e.target.value) || 0;
-      syncProfileUI();
+      const b = getActiveGearBuild();
+      if (!b) return;
+      getBuildGearCfg(b).defGear[key] = parseFloat(e.target.value) || 0;
+      syncGearCfgUI();
       updateKPIsAndCharts();
     });
   });
   const btnDefProfMax = document.getElementById("btnDefProfileMax");
   if (btnDefProfMax) {
     btnDefProfMax.addEventListener("click", () => {
-      state.profile.defStats = defaultProfile().defStats;
-      syncProfileUI();
+      const b = getActiveGearBuild();
+      if (!b) return;
+      getBuildGearCfg(b).defGear = defaultDefGear();
+      syncGearCfgUI();
       renderAll();
     });
   }
+  document.getElementById("btnGearCfgAllMax").addEventListener("click", () => {
+    const b = getActiveGearBuild();
+    if (!b) return;
+    const curDawn = getBuildGearCfg(b).dawnBuffs;
+    b.gearCfg = defaultBuildGearCfg();
+    b.gearCfg.dawnBuffs = curDawn || buildDefaultDawnBuffs(false);
+    syncGearCfgUI();
+    renderAll();
+  });
+  document.getElementById("btnCopyGearCfgAll").addEventListener("click", () => {
+    const srcB = getActiveGearBuild();
+    if (!srcB) return;
+    const snap = JSON.parse(JSON.stringify(getBuildGearCfg(srcB)));
+    for (const b of state.builds) {
+      b.gearCfg = JSON.parse(JSON.stringify(snap));
+      b.overrideBase = false;
+      b.useProfile = true;
+      b.greenStat = computeProfileGreenForBuild(b);
+    }
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+    alert("已將此方案的附魔、精通、鑄紋與晨曦中詞條複製到全部方案！");
+    renderAll();
+  });
   document.getElementById("btnProfileAllMax").addEventListener("click", () => {
-    state.profile.defStats = defaultProfile().defStats;
-    applyEnchantScale(100);
     state.profile.dawnScale = 90;
     recalcProfileCov();
     recalcProfileDawn();
-    state.profile.castAutoMax = true;
-    state.profile.castAtk = 150;
-    state.profile.castMag = 150;
     state.profile.mirrorAtk = 50;
     state.profile.mirrorMag = 50;
-    state.profile.masteryAtk = 80;
-    state.profile.masteryMag = 80;
-    state.profile.masteryDex = 50;
-    state.profile.arenaAtk = 60;
-    state.profile.arenaMag = 60;
+    state.profile.mirrorDf = 50;
+    state.profile.mirrorMdf = 50;
     syncProfileUI();
     renderAll();
   });
@@ -6495,7 +6694,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       b.greenStat = computeProfileGreenForBuild(b);
     }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    alert("已將養成數值套用到所有配裝方案並儲存！");
+    alert("已將帳號養成數值套用到所有配裝方案並儲存！");
     renderAll();
   });
 
@@ -6506,12 +6705,32 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     try {
       const parsed = JSON.parse(saved);
       if (parsed && Array.isArray(parsed.builds) && parsed.builds.length) {
-        if (parsed.profile) state.profile = Object.assign(defaultProfile(), parsed.profile);
+        const legacyProf = parsed.profile || null;
+        if (legacyProf) {
+          const defP = defaultProfile();
+          state.profile = {
+            covId: legacyProf.covId ?? defP.covId,
+            covAtk: legacyProf.covAtk ?? defP.covAtk,
+            covMag: legacyProf.covMag ?? defP.covMag,
+            dawnScale: legacyProf.dawnScale ?? defP.dawnScale,
+            dawnAtk: legacyProf.dawnAtk ?? defP.dawnAtk,
+            dawnMag: legacyProf.dawnMag ?? defP.dawnMag,
+            mirrorAtk: legacyProf.mirrorAtk ?? defP.mirrorAtk,
+            mirrorMag: legacyProf.mirrorMag ?? defP.mirrorMag,
+            mirrorDf: legacyProf.mirrorDf ?? (legacyProf.defStats && legacyProf.defStats.mirrorDf) ?? defP.mirrorDf,
+            mirrorMdf: legacyProf.mirrorMdf ?? (legacyProf.defStats && legacyProf.defStats.mirrorMdf) ?? defP.mirrorMdf,
+          };
+        }
         state.dmgMode = parsed.dmgMode || "normal";
         state.activeBuildIdx = Math.max(0, Math.min(Number(parsed.activeBuildIdx) || 0, parsed.builds.length - 1));
         syncDmgModeUI();
         if (parsed.defender) Object.assign(state.defender, parsed.defender);
-        state.builds = parsed.builds.map(b => makeBuild(b));
+        state.builds = parsed.builds.map(rawB => {
+          if (rawB && !rawB.gearCfg && legacyProf) {
+            rawB.gearCfg = defaultBuildGearCfg(legacyProf);
+          }
+          return makeBuild(rawB);
+        });
         state.schemaVersion = 3;
         for (const b of state.builds) {
           if (b.heroId && !(Number(b.critRate) > 0)) b.critRate = computeDexBaseCrit(b);
