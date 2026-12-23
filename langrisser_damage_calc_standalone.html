@@ -2369,7 +2369,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
 
     if (GAME) {
       const hero = HERO_MAP.get(Number(b.heroId));
-      const scanExtra = (srcTag, srcId, text) => {
+      const scanExtra = (srcTag, srcId, text, extraProps = null) => {
         if (!text) return;
         const clauses = text.split(/[。；;\n]+/).map(s => s.trim()).filter(Boolean);
         clauses.forEach((cl, ci) => {
@@ -2378,15 +2378,17 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
             && !/自身[^，。；]{0,12}(?:傷害|攻擊|智力|暴擊|屬性)[^，。；]{0,8}(?:提升|提高|增加|\+)/.test(cl)) return;
           const effs = parseEffectsFromClause(cl, b.dmgType);
           if (!effs.length) return;
-          conditions.push({
+          conditions.push(Object.assign({
             id: `${srcId}_${ci}`,
             src: srcTag,
             desc: cl,
             effects: effs.map(e => ({ stat: e.kind, val: e.val, label: e.label })),
-          });
+          }, extraProps || {}));
         });
       };
-      if (hero && hero.casting && hero.casting.skill_desc) scanExtra("鑄紋技", `c_${hero.id}`, hero.casting.skill_desc);
+      if (hero && hero.casting && hero.casting.skill_desc) {
+        scanExtra("鑄紋技", `c_${hero.id}`, hero.casting.skill_desc, { lockedStar6: Number(b.star || 6) < 6 });
+      }
       const COND_RX = /時|如果|若|無視|主動|進入戰鬥|被攻擊|行動結束|觸發|處於|低於|高於|大於|小於|以上|以下|周圍|附近|格|反擊/;
       const activeSm = getActiveSummon(b);
       const inheritEqTraits = !activeSm || activeSm.inheritEquip !== false;
@@ -2546,6 +2548,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       }
     }
     for (const c of mech.conditions) {
+      if (c.lockedStar6) continue;
       if (b.activeTriggers && b.activeTriggers[c.id]) {
         const cAllDex = isAllStatOrDex(c.desc);
         const cSrcLabel = c.fbGroup ? "超絕特效" : shortSrc(c.src || "條件");
@@ -3899,7 +3902,8 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
         infoParts.push(`<div class="info-line"><div><span class="tag" style="background:rgba(168,85,247,.2);color:#d8b4fe">召喚物</span><b>${escapeHtml(activeSm.name)}</b>（${activeSm.armyName} · 繼承${activeSm.inheritPct}%）：${escapeHtml(activeSm.note || "")}</div></div>`);
       }
       if (hero && hero.casting && hero.casting.skill_desc) {
-        infoParts.push(`<div class="info-line"><div><span class="tag">鑄紋技</span><b>${hero.casting.skill_name}</b>：${hero.casting.skill_desc}</div></div>`);
+        const castLockTag = Number(b.star || 6) < 6 ? ` <span style="color:var(--ink-3);font-size:11px">（🔒 需 6★ 解鎖）</span>` : "";
+        infoParts.push(`<div class="info-line"><div><span class="tag">鑄紋技</span><b>${hero.casting.skill_name}</b>${castLockTag}：${hero.casting.skill_desc}</div></div>`);
       }
 
       const ALLY_ONLY_PASSIVE_RE = /^(?:攻擊|防禦|魔防|技巧|加速|全能)?大?應援$/;
@@ -4123,17 +4127,19 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
           ${bnSummary ? `<span class="bonus-summary">${bnSummary}</span>` : ""}
         </div>
         ${mech.conditions.map(c => {
-          const on = !!(b.activeTriggers && b.activeTriggers[c.id]);
+          const locked6 = !!c.lockedStar6;
+          const on = !locked6 && !!(b.activeTriggers && b.activeTriggers[c.id]);
           const badges = (c.effects || []).map(e => `<span class="trig-badge">${escapeHtml(e.label)}</span>`).join("");
           const tIco = resolveSrcIcon(c.src);
           const icoHtml = tIco ? `<img class="trig-ico" src="${ICON_BASE}${encodeURIComponent(tIco)}.webp" alt="" loading="lazy" onerror="this.remove()">` : "";
           const fbTag = c.fbGroup ? `<span class="trig-badge" style="color:var(--accent-b);background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.3)" title="超絕強化特效為唯一效果，勾選時會自動取消通用超絕特效或其他超絕">超絕特效·唯一</span>` : "";
           const nonFbSts = (c.buffSubTypes || []).filter(st => st !== 11800);
           const stTag = nonFbSts.length ? `<span class="trig-badge" style="color:#f59e0b;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3)" title="與同類 Buff 互斥，不可同時生效（勾選時會自動取消同類常用 Buff 或其他同類項目）">互斥·${escapeHtml(nonFbSts.map(getBuffSubTypeName).join("/"))}</span>` : "";
-          return `<label class="trig-item ${on ? "on" : ""}">
-            <input type="checkbox" data-trig="${escapeHtml(c.id)}" ${on ? "checked" : ""}>
+          const lockTag = locked6 ? `<span class="trig-badge" style="color:var(--ink-3);background:rgba(148,163,184,.12);border:1px solid rgba(148,163,184,.25)">🔒 需 6★ 解鎖</span>` : "";
+          return `<label class="trig-item ${on ? "on" : ""}" ${locked6 ? 'style="opacity:.55;cursor:not-allowed" title="鑄紋技能需英雄達 6★ 才可解鎖"' : ""}>
+            <input type="checkbox" data-trig="${escapeHtml(c.id)}" ${on ? "checked" : ""} ${locked6 ? "disabled" : ""}>
             ${icoHtml}
-            <div><span class="trig-src">${escapeHtml(c.src)}</span>${fbTag}${stTag}${badges}<span>${escapeHtml(c.desc)}</span></div>
+            <div><span class="trig-src">${escapeHtml(c.src)}</span>${lockTag}${fbTag}${stTag}${badges}<span>${escapeHtml(c.desc)}</span></div>
           </label>`;
         }).join("")}
       </div>` : "";
@@ -4177,7 +4183,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     const effGreen = b.useProfile ? computeProfileGreenForBuild(b) : Number(b.greenStat || 0);
     const breakdownHtml = buildStatBreakdownHtml(b, res, bn);
 
-    const activeTrigCount = mech.conditions.filter(c => b.activeTriggers && b.activeTriggers[c.id]).length
+    const activeTrigCount = mech.conditions.filter(c => !c.lockedStar6 && b.activeTriggers && b.activeTriggers[c.id]).length
       + hearts.filter(m => b.activeHearts && b.activeHearts[m.key]).length;
     const totalCheckItems = hearts.length + mech.conditions.length;
     const checksDrawerHtml = (totalCheckItems || mech.sliders.length || mech.passives.length) ? `
@@ -4575,6 +4581,11 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
           renderAll();
         } else if (["jobConnId", "star", "dmgType", "eqWeapon", "eqArmor", "eqHelm", "eqAcc", "resonanceId", "soldierId"].includes(field)) {
           if (field === "jobConnId") pruneInvalidEquips(b);
+          if (field === "star" && Number(b.star || 6) < 6 && b.activeTriggers) {
+            for (const k of Object.keys(b.activeTriggers)) {
+              if (k.startsWith("c_")) delete b.activeTriggers[k];
+            }
+          }
           if (field !== "soldierId") applyGameDataToBuild(b, { keepManualBuffs: true });
           const isLightningChange = field === "resonanceId" && (
             (RES_MAP.get(Number(prevVal)) || {}).name === "閃電" ||
