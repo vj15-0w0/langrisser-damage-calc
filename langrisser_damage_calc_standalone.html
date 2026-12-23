@@ -753,7 +753,8 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
 .profile-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
 .enchant-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
 .enchant-table th, .enchant-table td { padding: 6px 6px; border-bottom: 1px solid var(--line); text-align: left; }
-.enchant-table input[type="number"] { width: 72px; text-align: right; font-family: var(--mono); padding: 4px 6px; }
+.enchant-table.en-main input[type="number"]:not(#enO_crit) { width: 54px; }
+.enchant-table:not(.en-main) input, .enchant-table.en-main #enO_crit, .enchant-table input[type="number"] { width: 72px; text-align: right; font-family: var(--mono); padding: 4px 6px; }
 
 /* Trigger & Heart Fetter Checklists */
 .trigger-box {
@@ -1659,13 +1660,13 @@ img[src^="icons/"], .ico-slot, .saved-tile-img, .sp-ico:has(> img), .sp-ico:empt
             <option value="10">10%（約 3.5%）</option>
           </select>
         </div>
-        <table class="enchant-table">
-          <thead><tr><th>部位（滿%上限）</th><th>攻/智 %</th><th>攻/智 +值</th></tr></thead>
+        <table class="enchant-table en-main">
+          <thead><tr><th>部位（滿%上限）</th><th id="enHeadPct">攻/智 %</th><th id="enHeadFlat">攻/智 +值</th><th class="en-alt" id="enHeadAltPct"></th><th class="en-alt" id="enHeadAltFlat"></th></tr></thead>
           <tbody>
-            <tr><td>武器 (15%)</td><td><input type="number" id="enW_pct" step="0.5"></td><td><input type="number" id="enW_flat" step="5"></td></tr>
-            <tr><td>防具 (5%)</td><td><input type="number" id="enA_pct" step="0.5"></td><td><input type="number" id="enA_flat" step="5"></td></tr>
-            <tr><td>頭飾 (5%)</td><td><input type="number" id="enH_pct" step="0.5"></td><td><input type="number" id="enH_flat" step="5"></td></tr>
-            <tr><td>飾品 (10%)</td><td><input type="number" id="enO_pct" step="0.5"></td><td><input type="number" id="enO_flat" step="5"></td></tr>
+            <tr><td>武器 (15%)<div id="enW_src"></div></td><td><input type="number" id="enW_pct" step="0.5"></td><td><input type="number" id="enW_flat" step="5"></td><td class="en-alt"><input type="number" data-en-alt="w" data-en-alt-field="pct" step="0.5"></td><td class="en-alt"><input type="number" data-en-alt="w" data-en-alt-field="flat" step="5"></td></tr>
+            <tr><td>防具 (5%)<div id="enA_src"></div></td><td><input type="number" id="enA_pct" step="0.5"></td><td><input type="number" id="enA_flat" step="5"></td><td class="en-alt"><input type="number" data-en-alt="a" data-en-alt-field="pct" step="0.5"></td><td class="en-alt"><input type="number" data-en-alt="a" data-en-alt-field="flat" step="5"></td></tr>
+            <tr><td>頭飾 (5%)<div id="enH_src"></div></td><td><input type="number" id="enH_pct" step="0.5"></td><td><input type="number" id="enH_flat" step="5"></td><td class="en-alt"><input type="number" data-en-alt="h" data-en-alt-field="pct" step="0.5"></td><td class="en-alt"><input type="number" data-en-alt="h" data-en-alt-field="flat" step="5"></td></tr>
+            <tr><td>飾品 (10%)<div id="enO_src"></div></td><td><input type="number" id="enO_pct" step="0.5"></td><td><input type="number" id="enO_flat" step="5"></td><td class="en-alt"><input type="number" data-en-alt="o" data-en-alt-field="pct" step="0.5"></td><td class="en-alt"><input type="number" data-en-alt="o" data-en-alt-field="flat" step="5"></td></tr>
             <tr><td>飾品 暴擊 (上限15%)</td><td colspan="2"><input type="number" id="enO_crit" min="0" max="15" step="1" placeholder="0~15%"></td></tr>
           </tbody>
         </table>
@@ -2519,15 +2520,24 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     h: { field: "eqHelm", slot: 2, icon: "helm" }, o: { field: "eqAcc", slot: 3, icon: "acc" },
   };
 
+  // 另一種攻智屬性的附魔：手動值優先，其次是裝備庫那件的詞條，都沒有才沿用目前數值
+  function getAltEnchant(b, k, from = b.dmgType) {
+    const to = from === "magic" ? "phys" : "magic";
+    const cur = getBuildGearCfg(b).enchant[k];
+    if (cur.alt && cur.alt.type === to) return { pct: Number(cur.alt.pct) || 0, flat: Number(cur.alt.flat) || 0 };
+    const it = resolveOwnItem(b, k, acctCache.data ? accountInventory(acctCache.data) : [], from);
+    const src = it ? projectEnchant(it.enchant, k, to) : cur;
+    return { pct: Number(src.pct) || 0, flat: Number(src.flat) || 0 };
+  }
+
+  function isHybridBuild(b) {
+    return hasHybridAddConversion(HERO_MAP.get(Number(b.heroId)));
+  }
+
   function getBuildEnchantTotals(b) {
     let en = getBuildGearCfg(b).enchant;
     if (b.enchantFrom && b.enchantFrom !== b.dmgType) {
-      // 物魔轉換的來源屬性：能對應到裝備庫的部位，改讀該件裝備的另一種攻智附魔
-      const inv = acctCache.data ? accountInventory(acctCache.data) : [];
-      en = Object.fromEntries(["w", "a", "h", "o"].map(k => {
-        const it = resolveOwnItem(b, k, inv, b.enchantFrom);
-        return [k, it ? projectEnchant(it.enchant, k, b.dmgType) : en[k]];
-      }));
+      en = Object.fromEntries(["w", "a", "h", "o"].map(k => [k, getAltEnchant(b, k, b.enchantFrom)]));
     }
     const pct = ["w", "a", "h", "o"].reduce((s, k) => s + (Number(en[k]?.pct) || 0), 0);
     const flat = ["w", "a", "h", "o"].reduce((s, k) => s + (Number(en[k]?.flat) || 0), 0);
@@ -3404,8 +3414,15 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     const mainStat = b.overrideBase
       ? `進場白字 <b>${fmt(entryW)}</b> × (1 + ${totalBoostPct}%)${arenaAdd ? ` + 競技精通 <b>${arenaAdd}</b>` : ""}`
       : `白字 <b>${fmt(b.baseWhite)}</b> + 綠字 <b>${fmt(effGreen)}</b>${detTag(gDetail)}${smInheritTag} → ×${(1 + totalBoostPct / 100).toFixed(2)}${arenaAdd ? ` + 競技<b>${arenaAdd}</b>` : ""}`;
-    if (!hasAddConv) return `${mainStat} = <span class="hl">${fmt(res.finalStat, 1)}</span>`;
-    return `<div>${statTag(dstLbl)} ${mainStat} = <b>${fmt(fsDet.baseFinal, 1)}</b></div>${srcLines.join("")}`
+    const altKey = b.dmgType === "magic" ? "AT" : "Magic";
+    const idle = isHybridBuild(b) && !fsDet.items.some(it => it.conv.src === altKey) ? computeAuxStat(b, altKey, bn) : null;
+    const idleLine = idle
+      ? `<div>${statTag(STAT_LABEL_ZH[altKey])} ${idle.isOverride ? `進場 <b>${fmt(idle.entry)}</b> <span style="color:var(--ink-3)">(手填覆寫)</span>` : `白字 <b>${fmt(idle.white)}</b> + 綠字 <b>${fmt(idle.green)}</b>${detTag(idle.detail)}`} → ×${(1 + idle.boostPct / 100).toFixed(2)}${idle.arenaAdd ? ` + 競技<b>${idle.arenaAdd}</b>` : ""} = <b>${fmt(idle.final, 1)}</b> <span style="color:var(--ink-3)">（目前技能不轉換，未計入傷害）</span></div>` : "";
+    if (!hasAddConv) {
+      const only = `${mainStat} = <span class="hl">${fmt(res.finalStat, 1)}</span>`;
+      return idle ? `<div>${statTag(dstLbl)} ${only}</div>${idleLine}` : only;
+    }
+    return `<div>${statTag(dstLbl)} ${mainStat} = <b>${fmt(fsDet.baseFinal, 1)}</b></div>${srcLines.join("")}${idleLine}`
       + `<div style="margin-top:2px;color:var(--ink-2)">最終${dstLbl} = ${dstLbl} <b>${fmt(fsDet.baseFinal, 1)}</b>${fsDet.items.map(it => ` + ${STAT_LABEL_ZH[it.conv.src] || it.conv.src}轉換 <b>${fmt(it.contrib, 1)}</b>`).join("")} = <span class="hl">${fmt(res.finalStat, 1)}</span></div>`;
   }
 
@@ -4607,12 +4624,12 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
             <label style="cursor:pointer"><input type="checkbox" data-field="showAllEquips" ${b.showAllEquips?"checked":""}> 顯示全裝備</label>
           </div>
           <div class="picker-row">
-            <div class="field"><label>武器 <span class="hint">(${wEq.count})</span></label><div class="picker-with-ico">${iconSlotHtml(curW && curW.icon, "", "weapon", curW ? curW.name : "武器")}<select data-field="eqWeapon">${wEq.html}</select>${ownBtn("w")}</div></div>
-            <div class="field"><label>飾品 <span class="hint">(${oEq.count})</span></label><div class="picker-with-ico">${iconSlotHtml(curAcc && curAcc.icon, "", "acc", curAcc ? curAcc.name : "飾品")}<select data-field="eqAcc">${oEq.html}</select>${ownBtn("o")}</div></div>
+            <div class="field"><label>武器 <span class="hint">(${wEq.count})</span></label><div class="picker-with-ico">${iconSlotHtml(curW && curW.icon, "", "weapon", curW ? curW.name : "武器")}<select data-field="eqWeapon">${wEq.html}</select>${ownBtn("w")}</div>${hasOwnGear ? ownGearNoteHtml(b, "w") : ""}</div>
+            <div class="field"><label>飾品 <span class="hint">(${oEq.count})</span></label><div class="picker-with-ico">${iconSlotHtml(curAcc && curAcc.icon, "", "acc", curAcc ? curAcc.name : "飾品")}<select data-field="eqAcc">${oEq.html}</select>${ownBtn("o")}</div>${hasOwnGear ? ownGearNoteHtml(b, "o") : ""}</div>
           </div>
           <div class="picker-row">
-            <div class="field"><label>防具 <span class="hint">(${aEq.count})</span></label><div class="picker-with-ico">${iconSlotHtml(curArm && curArm.icon, "", "armor", curArm ? curArm.name : "防具")}<select data-field="eqArmor">${aEq.html}</select>${ownBtn("a")}</div></div>
-            <div class="field"><label>頭飾 <span class="hint">(${hEq.count})</span></label><div class="picker-with-ico">${iconSlotHtml(curHlm && curHlm.icon, "", "helm", curHlm ? curHlm.name : "頭飾")}<select data-field="eqHelm">${hEq.html}</select>${ownBtn("h")}</div></div>
+            <div class="field"><label>防具 <span class="hint">(${aEq.count})</span></label><div class="picker-with-ico">${iconSlotHtml(curArm && curArm.icon, "", "armor", curArm ? curArm.name : "防具")}<select data-field="eqArmor">${aEq.html}</select>${ownBtn("a")}</div>${hasOwnGear ? ownGearNoteHtml(b, "a") : ""}</div>
+            <div class="field"><label>頭飾 <span class="hint">(${hEq.count})</span></label><div class="picker-with-ico">${iconSlotHtml(curHlm && curHlm.icon, "", "helm", curHlm ? curHlm.name : "頭飾")}<select data-field="eqHelm">${hEq.html}</select>${ownBtn("h")}</div>${hasOwnGear ? ownGearNoteHtml(b, "h") : ""}</div>
           </div>
           <div class="field">
             <label>攜帶士兵 <span class="hint">(${solList.length}；⭐ 具輸出/破防/易傷效果)</span></label>
@@ -4917,14 +4934,17 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
         }).join(" + ")} → <b>${fmt(fsDetCard.final, 1)}</b></span>
       </div>` : "";
 
-    const auxStatFieldsHtml = uniqConvItems.map(it => {
+    const idleKey = b.dmgType === "magic" ? "AT" : "Magic";
+    const shownAux = isHybridBuild(b) && !uniqConvItems.some(it => it.conv.src === idleKey)
+      ? [...uniqConvItems, { conv: { src: idleKey, idle: true }, aux: computeAuxStat(b, idleKey, bn) }] : uniqConvItems;
+    const auxStatFieldsHtml = shownAux.map(it => {
           const sk = it.conv.src;
           const sLbl = STAT_LABEL_ZH[sk] || sk;
           const isOv = !!it.aux.isOverride;
           const useProf = it.aux.useProfile !== false;
           return `
             <div class="field ${isOv ? "is-locked" : ""}">
-              <label>${sLbl}白字 <span class="hint">${isOv ? "已鎖定" : (it.conv.replace ? "屬性替換來源" : "屬性附加來源")}</span></label>
+              <label>${sLbl}白字 <span class="hint">${isOv ? "已鎖定" : (it.conv.idle ? "目前技能不轉換" : it.conv.replace ? "屬性替換來源" : "屬性附加來源")}</span></label>
               <input type="number" data-aux-stat="${sk}" data-aux-field="white" value="${it.aux.white}" step="10" ${isOv ? "disabled" : ""}>
             </div>
             <div class="field ${isOv ? "is-locked" : ""}">
@@ -4936,7 +4956,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
               <input type="number" data-aux-stat="${sk}" data-aux-field="entry" value="${it.aux.entry}" step="10" ${isOv ? "" : "disabled"}>
             </div>`;
         }).join("");
-    const mainLbl = uniqConvItems.length ? (b.dmgType === "magic" ? "智力" : "攻擊") : "";
+    const mainLbl = shownAux.length ? (b.dmgType === "magic" ? "智力" : "攻擊") : "";
     const mainStatFieldsHtml = `
             <div class="field ${b.overrideBase ? "is-locked" : ""}">
               <label>${mainLbl}白字 <span class="hint">${b.overrideBase ? "已鎖定" : "星數/羈絆/轉職"}</span></label>
@@ -5149,6 +5169,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
             b.jobConnId = defJob ? defJob.conn_id : 0;
             b.armyTagOverride = 0;
             b.auxOverrides = {};
+            switchOwnGearDmgType(b, b.dmgType, jobDmgType(defJob));
             b.dmgType = jobDmgType(defJob);
             b.name = `${GREEK[idx % 4]} ${h.name}${defJob && defJob.is_sp ? "(SP)" : ""}`;
             b.skillId = 0;
@@ -5573,7 +5594,10 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
         b.summonId = nextId;
         const sm = getActiveSummon(b);
         if (sm) {
-          if (sm.dmgType) b.dmgType = sm.dmgType;
+          if (sm.dmgType) {
+            switchOwnGearDmgType(b, b.dmgType, sm.dmgType);
+            b.dmgType = sm.dmgType;
+          }
           if (!sm.inheritHeroSkills) {
             const firstSid = (sm.skillIds && sm.skillIds[0]) || 0;
             b.skillId = firstSid;
@@ -6824,6 +6848,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
             b.jobConnId = defJob ? defJob.conn_id : 0;
             b.armyTagOverride = 0;
             b.summonId = "";
+            switchOwnGearDmgType(b, b.dmgType, jobDmgType(defJob));
             b.dmgType = jobDmgType(defJob);
             b.skillId = 0; b.passiveSkillIds = []; b.subEnabled = false;
             pruneInvalidEquips(b);
@@ -7081,6 +7106,15 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       document.getElementById(`en${cap}_pct`).value = g.enchant[k].pct;
       document.getElementById(`en${cap}_flat`).value = g.enchant[k].flat;
     });
+    const hybrid = isHybridBuild(b);
+    const mainLbl = b.dmgType === "magic" ? "智力" : "攻擊";
+    const altLbl = b.dmgType === "magic" ? "攻擊" : "智力";
+    document.getElementById("enHeadPct").textContent = hybrid ? `${mainLbl} %` : "攻/智 %";
+    document.getElementById("enHeadFlat").textContent = hybrid ? `${mainLbl} +值` : "攻/智 +值";
+    document.getElementById("enHeadAltPct").textContent = `${altLbl} %`;
+    document.getElementById("enHeadAltFlat").textContent = `${altLbl} +值`;
+    document.querySelectorAll(".en-alt").forEach(el => { el.style.display = hybrid ? "" : "none"; });
+    document.querySelectorAll("[data-en-alt]").forEach(el => { el.value = getAltEnchant(b, el.dataset.enAlt)[el.dataset.enAltField]; });
     const enOCritEl = document.getElementById("enO_crit");
     if (enOCritEl) enOCritEl.value = g.enchant.o.crit || 0;
     document.getElementById("profCastAutoMax").checked = !!g.castAutoMax;
@@ -7155,14 +7189,19 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       });
     }
 
+    ["w", "a", "h", "o"].forEach(k => {
+      const srcEl = document.getElementById(`en${k.toUpperCase()}_src`);
+      if (srcEl) srcEl.innerHTML = loadAccountImport() ? ownGearNoteHtml(b, k, true) : "";
+    });
     const en = getBuildEnchantTotals(b);
+    const enFor = t => getBuildEnchantTotals({ ...b, dmgType: t, enchantFrom: b.dmgType });
     const activeDawnCnt = Object.values(g.dawnBuffs || {}).filter(x => x && Number(x.slot) > 0 && Number(x.val) > 0).length;
-    const flatAtk = en.flat + Number(g.castAtk || 0) + Number(g.masteryAtk || 0);
-    const flatMag = en.flat + Number(g.castMag || 0) + Number(g.masteryMag || 0);
+    const flatAtk = enFor("phys").flat + Number(g.castAtk || 0) + Number(g.masteryAtk || 0);
+    const flatMag = enFor("magic").flat + Number(g.castMag || 0) + Number(g.masteryMag || 0);
     const sumEl = document.getElementById("gearCfgSummaryBar");
     if (sumEl) {
       sumEl.innerHTML = `
-        <span>目前編輯：<b>${escapeHtml(b.name || "")}</b> ｜ 附魔 <b>+${en.pct.toFixed(1)}%</b> / <b>+${en.flat}</b>（飾品暴 +${g.enchant.o.crit || 0}%）</span>
+        <span>目前編輯：<b>${escapeHtml(b.name || "")}</b> ｜ ${b.dmgType === "magic" ? "智力" : "攻擊"}附魔 <b>+${en.pct.toFixed(1)}%</b> / <b>+${en.flat}</b>${hybrid ? ` ｜ ${altLbl}附魔 <b>+${enFor(b.dmgType === "magic" ? "phys" : "magic").pct.toFixed(1)}%</b> / <b>+${enFor(b.dmgType === "magic" ? "phys" : "magic").flat}</b>` : ""}（飾品暴 +${g.enchant.o.crit || 0}%）</span>
         <span>鑄紋+一般精通：<strong>攻+${flatAtk} ／ 智+${flatMag}</strong> ｜ 競技精通：<strong>攻+${g.arenaAtk} ／ 智+${g.arenaMag}</strong> ｜ 晨曦中詞條：<strong>${activeDawnCnt} 條</strong></span>
       `;
     }
@@ -7220,10 +7259,27 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     ["w", "a", "h", "o"].forEach(k => {
       g.enchant[k].pct = Math.round(ENCHANT_MAX_PCT[k] * sc * 10) / 10;
       g.enchant[k].flat = 0;
+      delete g.enchant[k].alt;
     });
     syncGearCfgUI();
     renderAll();
   }
+
+  // 物魔附加角色改其中一種附魔時，把另一種固定下來，避免跟著變動
+  function keepAltEnchant(b, k, patch = {}) {
+    if (!isHybridBuild(b)) return;
+    getBuildGearCfg(b).enchant[k].alt = { type: b.dmgType === "magic" ? "phys" : "magic", ...getAltEnchant(b, k), ...patch };
+  }
+  document.querySelectorAll("[data-en-alt]").forEach(el => {
+    el.addEventListener("input", () => {
+      const b = getActiveGearBuild();
+      if (!b) return;
+      keepAltEnchant(b, el.dataset.enAlt, { [el.dataset.enAltField]: parseFloat(el.value) || 0 });
+      getBuildGearCfg(b).enchantScale = "custom";
+      syncGearCfgUI();
+      updateKPIsAndCharts();
+    });
+  });
 
   document.getElementById("btnEnchantMax").addEventListener("click", () => applyEnchantScale(100));
   const enOCritInp = document.getElementById("enO_crit");
@@ -7245,6 +7301,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       const b = getActiveGearBuild();
       if (!b) return;
       const g = getBuildGearCfg(b);
+      keepAltEnchant(b, k);
       g.enchant[k].pct = parseFloat(e.target.value) || 0;
       g.enchantScale = "custom";
       syncGearCfgUI();
@@ -7254,6 +7311,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       const b = getActiveGearBuild();
       if (!b) return;
       const g = getBuildGearCfg(b);
+      keepAltEnchant(b, k);
       g.enchant[k].flat = parseFloat(e.target.value) || 0;
       g.enchantScale = "custom";
       syncGearCfgUI();
@@ -8387,6 +8445,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
         const flat = parseFloat(document.getElementById("ocrEnFlat")?.value) || 0;
         g.enchant[slot].pct = pct;
         g.enchant[slot].flat = flat;
+        delete g.enchant[slot].alt;
         g.enchantScale = "custom";
         if (slot === "o") {
           const cr = parseFloat(document.getElementById("ocrEnCrit")?.value) || 0;
@@ -8687,20 +8746,46 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     const id = Number(b[OWN_SLOTS[k].field]) || 0;
     const cur = getBuildGearCfg(b).enchant[k];
     if (!id) return sameEnchant(cur, {}) ? null : undefined;
-    const fits = x => x && (Number(x.id) === id || Number(x.id) + 10000 === id || Number(x.id) + BLANK_ID_OFFSET === id) && sameEnchant(cur, projectEnchant(x.enchant, k, dmgType));
+    const fits = x => x && (Number(x.id) === id || Number(x.id) + 10000 === id || Number(x.id) + BLANK_ID_OFFSET === id) && sameEnchant(cur, projectEnchant(x.enchant, k, dmgType))
+      && (!cur.alt || cur.alt.type === dmgType || sameEnchant({ pct: cur.alt.pct, flat: cur.alt.flat }, { ...projectEnchant(x.enchant, k, cur.alt.type), crit: 0 }));
     const picked = (b.gearPick || {})[k];
     if (fits(picked)) return picked;
     return inv.find(x => Number(x.heroId) === Number(b.heroId) && fits(x));
   }
 
-  function switchOwnGearDmgType(b, from, to) {
+  // 部位目前的附魔來源說明：裝備庫的那一件（完整詞條），或頁面上手動設定的數值
+  function ownGearNoteHtml(b, k, withName = false) {
     const acct = loadAccountImport();
-    if (!acct || from === to) return;
-    const inv = accountInventory(acct);
+    const eq = EQUIP_MAP.get(Number(b[OWN_SLOTS[k].field]));
+    const it = acct ? resolveOwnItem(b, k, accountInventory(acct)) : undefined;
+    const name = withName && eq ? `<b>${escapeHtml(eq.name)}</b>　` : "";
+    let txt;
+    if (it) {
+      const set = RES_MAP.get(Number(it.resonance));
+      txt = `🎒 ${set ? escapeHtml(set.name) + "　" : ""}${gearEnchantText(it.enchant) || "無附魔"}`;
+    } else {
+      const en = getBuildGearCfg(b).enchant[k];
+      const lbl = b.dmgType === "magic" ? "智力" : "攻擊";
+      const altLbl = b.dmgType === "magic" ? "攻擊" : "智力";
+      const alt = isHybridBuild(b) ? getAltEnchant(b, k) : { pct: 0, flat: 0 };
+      const parts = [Number(en.pct) ? `${lbl}+${en.pct}%` : "", Number(en.flat) ? `${lbl}+${en.flat}` : "",
+        alt.pct ? `${altLbl}+${alt.pct}%` : "", alt.flat ? `${altLbl}+${alt.flat}` : "", k === "o" && Number(en.crit) ? `暴擊+${en.crit}%` : ""].filter(Boolean);
+      txt = `✏️ 手動附魔　${parts.join("　") || "無"}`;
+    }
+    return `<div class="hint" data-own-note="${k}" style="margin-top:3px;font-size:11.5px;line-height:1.5;${it ? "color:var(--accent-b)" : ""}">${name}${txt}</div>`;
+  }
+
+  function switchOwnGearDmgType(b, from, to) {
+    if (from === to) return;
+    const inv = accountInventory(loadAccountImport());
     const g = getBuildGearCfg(b);
     for (const k of Object.keys(OWN_SLOTS)) {
       const it = resolveOwnItem(b, k, inv, from);
+      const cur = g.enchant[k];
       if (it) g.enchant[k] = projectEnchant(it.enchant, k, to);
+      else if (cur.alt && cur.alt.type === to) {
+        g.enchant[k] = { ...cur, pct: cur.alt.pct, flat: cur.alt.flat, alt: { type: from, pct: cur.pct, flat: cur.flat } };
+      }
     }
   }
 
@@ -8853,6 +8938,9 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     const worn = {};
     Object.keys(OWN_SLOTS).forEach(x => { worn[x] = resolveOwnItem(b, x, inv); });
     putOwnItem(b, ownUi.slot, row.item, worn);
+    // 並排模式可能換的是其他方案，讓「附魔與配置數值」頁切到同一個方案
+    const bi = state.builds.indexOf(b);
+    if (bi >= 0) state.activeBuildIdx = bi;
     setOwnModal(false);
     finishAccountApply();
   });
