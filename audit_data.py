@@ -153,6 +153,55 @@ def run_audit(verbose: bool = True) -> int:
         if (gj1 & gj2) or (gj1 & gj3) or (gj2 & gj3):
             errors.append(f"Sentinel fail: 古巨拉 海衛/鋼鐵龍衛/巨龍屏障 have distinct Buff SubTypes and must NOT mutually exclude each other ({gj1}, {gj2}, {gj3})")
 
+    # 5e. Ally-only equips must NOT grant self-buff conditions/passives
+    mech = data.get("mechanics") or {}
+    eq_mech = mech.get("equips") or {}
+    for eid_str, ename in [("195", "王者之冠"), ("462", "風襲羽冠"), ("535", "無瑕的頌贊"), ("612", "天馬之輝耀")]:
+        em = eq_mech.get(eid_str)
+        if em and (em.get("conditions") or em.get("passives") or em.get("sliders")):
+            errors.append(f"Sentinel fail: Ally-only equip {eid_str} ({ename}) must not have self-buff mechanics: {em}")
+
+    # 5f. Universal Buff SubType mutual exclusivity sentinels
+    sk_mech = mech.get("skills") or {}
+    st_sentinels = [
+        ("skills", "10806", 2844, "神跡"),
+        ("skills", "10603", 2844, "瞄準"),
+        ("skills", "12092", 2844, "奇蹟之海"),
+        ("skills", "10328", 1100, "騎士精神"),
+        ("skills", "10309", 1100, "強襲"),
+        ("skills", "10305", 10001, "攻擊指揮"),
+        ("skills", "10832", 10832, "進擊的加護"),
+        ("skills", "12370", 10832, "進擊的頌歌"),
+        ("skills", "11705", 11705, "冷血"),
+        ("skills", "12236", 11705, "孤影疾襲"),
+        ("skills", "12331", 2888, "快速裝填"),
+        ("equips", "540", 10001, "煌焰永誓"),
+        ("equips", "522", 10832, "少女的希冀"),
+        ("equips", "560", 1100, "浩渺之謎"),
+        ("heroes", "53", 10001, "蘭芳特天賦"),
+    ]
+    for cat, kid, want_st, lbl in st_sentinels:
+        ent = (mech.get(cat) or {}).get(kid) or {}
+        found_sts = set()
+        for p in ent.get("passives") or []:
+            if p.get("buffSubType"):
+                found_sts.add(p["buffSubType"])
+        for c in ent.get("conditions") or []:
+            for e in c.get("effects") or []:
+                if e.get("buffSubType"):
+                    found_sts.add(e["buffSubType"])
+        for sl in ent.get("sliders") or []:
+            for e in sl.get("effects") or []:
+                if e.get("buffSubType"):
+                    found_sts.add(e["buffSubType"])
+        if want_st not in found_sts:
+            errors.append(f"Sentinel fail: {cat}:{kid} ({lbl}) missing buffSubType {want_st} (got {found_sts})")
+
+    # Hero 5 (克麗絲) innate 20% dmg passive must NOT be tagged with SubType 2844
+    h5 = (mech.get("heroes") or {}).get("5") or {}
+    if any(p.get("buffSubType") == 2844 for p in h5.get("passives") or []):
+        errors.append("Sentinel fail: Hero 5 (克麗絲) innate passive must NOT be tagged with SubType 2844")
+
     # 6. Hero job white stats completeness
     bad_jobs = []
     for h in heroes:

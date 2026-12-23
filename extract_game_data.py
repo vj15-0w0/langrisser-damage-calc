@@ -1549,6 +1549,7 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
         fetter_mul_by_hero[hid_f] = muls
 
     heroes = []
+    hero_talent_skill_ids = {}
     for h in T.get("ConfigDataHeroInfo", []):
         if not h.get("Useable"):
             continue
@@ -1671,6 +1672,10 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                     j_tconvs = fallback_parse_stat_conversions(j_tdesc, j_tname)
                 if not is_sp and not talent_desc:
                     talent_name, talent_desc, talent_icon, talent_restrain, talent_conversions = j_tname, j_tdesc, j_ticon, j_trestrain, j_tconvs
+                if is_sp:
+                    hero_talent_skill_ids[f"{hid}_sp"] = tids[-1]
+                elif str(hid) not in hero_talent_skill_ids:
+                    hero_talent_skill_ids[str(hid)] = tids[-1]
 
             jlv_ids = as_list(jc.get("JobLevels_ID"))
             for jlid in jlv_ids:
@@ -1994,6 +1999,178 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
         es_ov = json.loads(eq_sol_path.read_text(encoding="utf-8"))
         payload.setdefault("mechanics", {})["equips"] = es_ov.get("equips", {})
         payload["mechanics"]["soldiers"] = es_ov.get("soldiers", {})
+
+    # Annotate all mechanics effects with unpacked ConfigDataBuffInfo.SubType for universal mutual exclusivity
+    SHARED_BUFF_SUBTYPES = {
+        1100: "攻智強化",
+        10001: "攻智指揮",
+        1400: "技巧強化",
+        10004: "技巧指揮",
+        2844: "通用增傷",
+        10832: "進擊增傷",
+        11800: "超絕特效",
+        2888: "通用暴率",
+        11705: "冷血暴擊",
+        9511731: "魔劍增傷",
+        8812505: "聚元強化",
+        12284: "形態強化",
+    }
+    payload["buff_subtype_names"] = {str(k): v for k, v in SHARED_BUFF_SUBTYPES.items()}
+
+    BUFF_PROP_TO_STATS = {
+        "PropertyModifyType_Hero2_ATMul": ("buffPct", "buffPctPhys", "atkPct"),
+        "PropertyModifyType_Hero2_MagicMul": ("buffPct", "buffPctMag", "magPct"),
+        "PropertyModifyType_Hero2_AllMul": ("buffPct", "buffPctPhys", "buffPctMag", "dexPct"),
+        "PropertyModifyType_Hero2_DEXMul": ("dexPct",),
+        "PropertyModifyType_Hero2_PsyDmgMul": ("dmgGen",),
+        "PropertyModifyType_Hero2_MagicDmgMul": ("dmgGen",),
+        "PropertyModifyType_Hero2_BFSkillDmgMul": ("dmgSkill", "dmgSkillAoe"),
+        "PropertyModifyType_Hero2_SkillDmgMul": ("dmgSkill",),
+        "PropertyModifyType_Hero2_CriticalRateAdd": ("critRate",),
+        "PropertyModifyType_Hero2_CriticalDamageAdd": ("critDmg",),
+    }
+    SUBTYPE_NESTED_BTS = {40, 34, 73, 7, 52, 27, 125, 145, 23, 38, 8, 94}
+
+    def collect_stat_buff_subtypes(bids, depth=0, visited=None, pack_st=None):
+        """Returns (shared_list, innate_set):
+        - shared_list: [(stat, val_pct, subtype, from_aura)] for buffs in SHARED_BUFF_SUBTYPES
+        - innate_set: {(stat, val_pct)} for direct (non-shared) BuffType_PropertiesModify/CombatPropertiesModify
+        """
+        if visited is None:
+            visited = set()
+        if depth > 4:
+            return [], set()
+        shared = []
+        innate = set()
+        for bid in bids:
+            if not bid or bid in visited:
+                continue
+            visited.add(bid)
+            bobj = buffs_by_id.get(bid)
+            if not bobj:
+                continue
+            bt = bobj.get("BuffType")
+            if bt == 4 or bobj.get("IsDebuff"):  # Skip Immune & Debuffs
+                continue
+            st = bobj.get("SubType") or pack_st
+            for i in range(1, 6):
+                pid = bobj.get(f"Property{i}_ID")
+                pval = bobj.get(f"Property{i}_Value") or 0
+                if not pid or pval <= 0:
+                    continue
+                pname = pmt_enum.get(pid, "")
+                if pname in BUFF_PROP_TO_STATS:
+                    val_pct = round(pval / 100.0, 2)
+                    if st in SHARED_BUFF_SUBTYPES:
+                        for sname in BUFF_PROP_TO_STATS[pname]:
+                            shared.append((sname, val_pct, st, depth > 0))
+                    elif depth == 0 and bt in (1, 6):
+                        for sname in BUFF_PROP_TO_STATS[pname]:
+                            innate.add((sname, val_pct))
+            if bt in SUBTYPE_NESTED_BTS:
+                next_pack = st if (bt == 40 and st) else pack_st
+                nested = []
+                for fk in ("BuffTypeParam4", "BuffTypeParam5", "BuffTypeParam6"):
+                    for nv in as_list(bobj.get(fk)):
+                        if isinstance(nv, int) and nv in buffs_by_id:
+                            nested.append(nv)
+                if nested:
+                    sub_s, sub_i = collect_stat_buff_subtypes(nested, depth + 1, visited, next_pack)
+                    shared.extend(sub_s)
+                    innate.update(sub_i)
+        return shared, innate
+
+    def annotate_entry_subtypes(entry, found_subtypes, innate_set):
+        if not entry:
+            return
+        # Match passives (skip if an innate non-shared direct buff already provides this exact stat+val)
+        for p in entry.get("passives", []):
+            pstat = p.get("stat")
+            pval = round(float(p.get("val", 0) or 0), 2)
+            if (pstat, pval) in innate_set:
+                continue
+            st_hits = [st for (sn, vp, st, _fa) in found_subtypes if sn == pstat and st != 11800 and abs(vp - pval) < 0.5]
+            if st_hits:
+                p["buffSubType"] = st_hits[0]
+        # Match conditions
+        for c in entry.get("conditions", []):
+            c_sts = set()
+            is_fb = bool(c.get("fbGroup"))
+            for e in c.get("effects", []):
+                if is_fb:
+                    e["buffSubType"] = 11800
+                    c_sts.add(11800)
+                    continue
+                estat = e.get("stat")
+                eval_ = round(float(e.get("val", 0) or 0), 2)
+                st_hits = [st for (sn, vp, st, _fa) in found_subtypes if sn == estat and st != 11800 and abs(vp - eval_) < 0.5]
+                if st_hits:
+                    e["buffSubType"] = st_hits[0]
+                    c_sts.add(st_hits[0])
+            if c_sts:
+                c["buffSubTypes"] = sorted(c_sts)
+        # Match sliders (FB sliders -> 11800; command aura sliders -> 10001)
+        for sl in entry.get("sliders", []):
+            sl_sts = set()
+            if sl.get("fbGroup"):
+                for e in sl.get("effects", []):
+                    e["buffSubType"] = 11800
+                sl_sts.add(11800)
+            else:
+                sl_max = float(sl.get("max", 0) or 0)
+                for e in sl.get("effects", []):
+                    estat = e.get("stat")
+                    eper = float(e.get("per", 0) or 0)
+                    emax = round(eper * sl_max, 2)
+                    st_hits = [st for (sn, vp, st, _fa) in found_subtypes if sn == estat and st in (10001, 10004) and (abs(vp - eper) < 0.5 or abs(vp - emax) < 0.5)]
+                    if st_hits:
+                        e["buffSubType"] = st_hits[0]
+                        sl_sts.add(st_hits[0])
+            if sl_sts:
+                sl["buffSubTypes"] = sorted(sl_sts)
+        # Also annotate nested passive_only if present
+        if isinstance(entry.get("passive_only"), dict):
+            annotate_entry_subtypes(entry["passive_only"], found_subtypes, innate_set)
+
+    mech_data = payload.get("mechanics", {})
+    equips_by_id = idx("ConfigDataEquipmentInfo")
+    for sid_str, entry in mech_data.get("skills", {}).items():
+        sk = skills_by_id.get(int(sid_str)) if sid_str.isdigit() else None
+        if not sk:
+            continue
+        bids = as_list(sk.get("Buffs_ID")) + as_list(sk.get("PassiveBuffs_ID")) + as_list(sk.get("SelfBuffs_ID"))
+        found_s, innate_s = collect_stat_buff_subtypes(bids)
+        annotate_entry_subtypes(entry, found_s, innate_s)
+
+    for eid_str, entry in mech_data.get("equips", {}).items():
+        eq = equips_by_id.get(int(eid_str)) if eid_str.isdigit() else None
+        if not eq:
+            continue
+        sids = as_list(eq.get("SkillIds"))
+        if not sids:
+            continue
+        sk = skills_by_id.get(sids[-1])
+        if not sk:
+            continue
+        bids = as_list(sk.get("Buffs_ID")) + as_list(sk.get("PassiveBuffs_ID")) + as_list(sk.get("SelfBuffs_ID"))
+        found_s, innate_s = collect_stat_buff_subtypes(bids)
+        annotate_entry_subtypes(entry, found_s, innate_s)
+
+    for hkey, entry in mech_data.get("heroes", {}).items():
+        tsid = hero_talent_skill_ids.get(hkey)
+        sk = skills_by_id.get(tsid) if tsid else None
+        if sk:
+            bids = as_list(sk.get("Buffs_ID")) + as_list(sk.get("PassiveBuffs_ID")) + as_list(sk.get("SelfBuffs_ID"))
+            found_s, innate_s = collect_stat_buff_subtypes(bids)
+            annotate_entry_subtypes(entry, found_s, innate_s)
+        if isinstance(entry.get("sp"), dict):
+            sp_tsid = hero_talent_skill_ids.get(f"{hkey}_sp")
+            sp_sk = skills_by_id.get(sp_tsid) if sp_tsid else None
+            if sp_sk:
+                sp_bids = as_list(sp_sk.get("Buffs_ID")) + as_list(sp_sk.get("PassiveBuffs_ID")) + as_list(sp_sk.get("SelfBuffs_ID"))
+                sp_found, sp_innate = collect_stat_buff_subtypes(sp_bids)
+                annotate_entry_subtypes(entry["sp"], sp_found, sp_innate)
+
     return payload
 
 

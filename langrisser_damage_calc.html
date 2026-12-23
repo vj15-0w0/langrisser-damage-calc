@@ -1785,13 +1785,19 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
   const LAYOUT_MODE_KEY = "langrisser_dmg_layout_mode_v1";
   const UI_DETAIL_KEY = "langrisser_dmg_ui_detail_v1";
   const COMMON_BUFFS = [
-    { id: "fb", name: "超絕攻智", stat: "buffPct", val: 20, defaultOn: true, tone: "tone-amber", ico: "sword", gameIcon: "Buff_AtkUp", label: "超絕攻智 +20%" },
-    { id: "cmd", name: "攻擊指揮", stat: "buffPct", val: 10, defaultOn: false, tone: "tone-amber", ico: "horn", gameIcon: "Passive_AuraAtkUp", label: "攻擊指揮 +10%" },
-    { id: "spLanford", name: "SP蘭芳特光環", effects: [{ stat: "buffPct", val: 20 }, { stat: "dexPct", val: 20 }, { stat: "critDmg", val: 10 }], defaultOn: false, tone: "tone-amber", ico: "horn", gameIcon: "Gift_Ranford_SP_1", label: "SP蘭芳特 全屬+20%/暴傷+10%" },
-    { id: "fbDmg", name: "超絕特效", stat: "dmgGen", val: 15, defaultOn: false, tone: "tone-blue", ico: "sparkle", gameIcon: "SuperBuff_Light1", label: "超絕特效增傷 +15%" },
-    { id: "miracle", name: "神跡", stat: "dmgGen", val: 15, defaultOn: false, tone: "tone-green", ico: "star", gameIcon: "Skill_PalCrash", label: "神跡 +15%" },
-    { id: "atkBless", name: "進擊加護", stat: "dmgGen", val: 30, defaultOn: false, tone: "tone-red", ico: "flame", gameIcon: "Skill_ValBuff", label: "進擊加護 +30%" },
+    { id: "fb", name: "超絕攻智", stat: "buffPct", val: 20, buffSubType: 1100, buffSubTypes: [1100], defaultOn: true, tone: "tone-amber", ico: "sword", gameIcon: "Buff_AtkUp", label: "超絕攻智 +20%" },
+    { id: "cmd", name: "攻擊指揮", stat: "buffPct", val: 10, buffSubType: 10001, buffSubTypes: [10001], defaultOn: false, tone: "tone-amber", ico: "horn", gameIcon: "Passive_AuraAtkUp", label: "攻擊指揮 +10%" },
+    { id: "spLanford", name: "SP蘭芳特光環", effects: [{ stat: "buffPct", val: 20, buffSubType: 10001 }, { stat: "dexPct", val: 20, buffSubType: 10004 }, { stat: "critDmg", val: 10 }], buffSubTypes: [10001, 10004], defaultOn: false, tone: "tone-amber", ico: "horn", gameIcon: "Gift_Ranford_SP_1", label: "SP蘭芳特 全屬+20%/暴傷+10%" },
+    { id: "fbDmg", name: "超絕特效", stat: "dmgGen", val: 15, buffSubType: 11800, buffSubTypes: [11800], defaultOn: false, tone: "tone-blue", ico: "sparkle", gameIcon: "SuperBuff_Light1", label: "超絕特效增傷 +15%" },
+    { id: "miracle", name: "神跡", stat: "dmgGen", val: 15, buffSubType: 2844, buffSubTypes: [2844], defaultOn: false, tone: "tone-green", ico: "star", gameIcon: "Skill_PalCrash", label: "神跡 +15%" },
+    { id: "atkBless", name: "進擊加護", stat: "dmgGen", val: 30, buffSubType: 10832, buffSubTypes: [10832], defaultOn: false, tone: "tone-red", ico: "flame", gameIcon: "Skill_ValBuff", label: "進擊加護 +30%" },
   ];
+  function getBuffSubTypeName(st) {
+    if (!st) return "";
+    if (GAME && GAME.buff_subtype_names && GAME.buff_subtype_names[String(st)]) return GAME.buff_subtype_names[String(st)];
+    const fallback = { 1100: "攻智強化", 10001: "攻智指揮", 1400: "技巧強化", 10004: "技巧指揮", 2844: "通用增傷", 10832: "進擊增傷", 11800: "超絕特效", 2888: "通用暴率", 11705: "冷血暴擊", 9511731: "魔劍增傷", 8812505: "聚元強化", 12284: "形態強化" };
+    return fallback[Number(st)] || `同類Buff(${st})`;
+  }
 
   // Official game WebP icon path + crisp SVG fallbacks
   const ICON_BASE = "icons/";
@@ -2175,9 +2181,17 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     });
   }
 
-  function applyTypedStatEffect(bonus, stat, val, dmgType, srcLabel = "") {
+  function applyTypedStatEffect(bonus, stat, val, dmgType, srcLabel = "", buffSubType = 0) {
     if (!val) return;
     const add = (key) => {
+      if (buffSubType && bonus._stBuckets) {
+        const bKey = `${buffSubType}|${key}`;
+        const prev = bonus._stBuckets.get(bKey);
+        if (!prev || val > prev.val) {
+          bonus._stBuckets.set(bKey, { key, val, srcLabel, buffSubType });
+        }
+        return;
+      }
       bonus[key] += val;
       if (bonus.sources && bonus.sources[key] && srcLabel) {
         const vStr = `${val > 0 ? "+" : ""}${Math.round(val * 10) / 10}%`;
@@ -2266,12 +2280,14 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const addSlider = (sl) => {
       const slMax = sl.max || 5;
       const taggedEffects = (sl.effects || []).map(e => Object.assign({}, e, { maxSteps: e.maxSteps || slMax }));
+      const slSts = Array.isArray(sl.buffSubTypes) ? sl.buffSubTypes : [];
       if (!sliderMap.has(sl.name)) {
         sliderMap.set(sl.name, {
           name: sl.name,
           unit: sl.unit || "層",
           max: slMax,
           fbGroup: sl.fbGroup || null,
+          buffSubTypes: [...slSts],
           srcs: [sl.src].filter(Boolean),
           descs: [sl.desc].filter(Boolean),
           effects: taggedEffects,
@@ -2279,6 +2295,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       } else {
         const cur = sliderMap.get(sl.name);
         if (sl.fbGroup && !cur.fbGroup) cur.fbGroup = sl.fbGroup;
+        slSts.forEach(st => { if (!cur.buffSubTypes.includes(st)) cur.buffSubTypes.push(st); });
         cur.max = Math.max(cur.max, slMax);
         if (sl.src && !cur.srcs.includes(sl.src)) cur.srcs.push(sl.src);
         if (sl.desc && !cur.descs.includes(sl.desc)) cur.descs.push(sl.desc);
@@ -2326,6 +2343,9 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         if (!text) return;
         const clauses = text.split(/[。；;\n]+/).map(s => s.trim()).filter(Boolean);
         clauses.forEach((cl, ci) => {
+          // Skip ally-only buff clauses (e.g. 使其他友軍造成傷害提升15%, 相鄰的1名友軍)
+          if (/使[^，。；]{0,18}(?:其他友軍|相鄰的\d+[名個]友軍)[^。；]{0,24}(?:提升|提高|增加|\+)/.test(cl)
+            && !/自身[^，。；]{0,12}(?:傷害|攻擊|智力|暴擊|屬性)[^，。；]{0,8}(?:提升|提高|增加|\+)/.test(cl)) return;
           const effs = parseEffectsFromClause(cl, b.dmgType);
           if (!effs.length) return;
           conditions.push({
@@ -2458,8 +2478,10 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const bonus = {
       buffPct: 0, dexPct: 0, dmgGen: 0, dmgSkill: 0, dmgSkillAoe: 0, critDmg: 0, critRate: 0, defIgnore: 0, defDebuff: 0, specialDefDebuff: 0, enemyRestrainDef: 0, multAdd: 0, critOverflowCap: 0,
       sources: { buffPct: [], dexPct: [], dmgGen: [], dmgSkill: [], dmgSkillAoe: [], critDmg: [], critRate: [], defIgnore: [], defDebuff: [], specialDefDebuff: [], enemyRestrainDef: [], multAdd: [] },
+      _stBuckets: new Map(),
     };
     const isAllStatOrDex = (txt) => /全屬性|除生命外|技巧/.test(String(txt || "")) && !/士兵全屬性/.test(String(txt || ""));
+    const dexSubTypeFor = (st) => (st === 10001 ? 10004 : (st === 1100 ? 1400 : 0));
     const mech = getMechanicsForBuild(b);
     const shortSrc = (s) => String(s || "").replace(/^(裝備|士兵|共鳴|晨曦):/, "");
 
@@ -2473,9 +2495,9 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       if (!cbMap[cb.id]) continue;
       if (cb.id === "fbDmg" && hasActiveSkillFb) continue;
       if (Array.isArray(cb.effects)) {
-        for (const e of cb.effects) applyTypedStatEffect(bonus, e.stat, e.val, b.dmgType, cb.name);
+        for (const e of cb.effects) applyTypedStatEffect(bonus, e.stat, e.val, b.dmgType, cb.name, e.buffSubType || 0);
       } else {
-        applyTypedStatEffect(bonus, cb.stat, cb.val, b.dmgType, cb.name);
+        applyTypedStatEffect(bonus, cb.stat, cb.val, b.dmgType, cb.name, cb.buffSubType || 0);
       }
     }
     if (state.defender && state.defender.vulnCrit25) {
@@ -2487,9 +2509,10 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       if (accCrit > 0) applyTypedStatEffect(bonus, "critRate", accCrit, b.dmgType, "飾品附魔");
     }
     for (const p of mech.passives) {
-      applyTypedStatEffect(bonus, p.stat, p.val, b.dmgType, shortSrc(p.src || "常駐"));
+      const pSt = p.buffSubType || 0;
+      applyTypedStatEffect(bonus, p.stat, p.val, b.dmgType, shortSrc(p.src || "常駐"), pSt);
       if (p.stat === "buffPct" && isAllStatOrDex(`${p.label || ""} ${p.desc || ""}`)) {
-        applyTypedStatEffect(bonus, "dexPct", p.val, b.dmgType, shortSrc(p.src || "常駐"));
+        applyTypedStatEffect(bonus, "dexPct", p.val, b.dmgType, shortSrc(p.src || "常駐"), dexSubTypeFor(pSt));
       }
     }
     for (const c of mech.conditions) {
@@ -2497,9 +2520,10 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         const cAllDex = isAllStatOrDex(c.desc);
         const cSrcLabel = c.fbGroup ? "超絕特效" : shortSrc(c.src || "條件");
         for (const e of c.effects || []) {
-          applyTypedStatEffect(bonus, e.stat, e.val, b.dmgType, cSrcLabel);
+          const eSt = e.buffSubType || 0;
+          applyTypedStatEffect(bonus, e.stat, e.val, b.dmgType, cSrcLabel, eSt);
           if (e.stat === "buffPct" && (cAllDex || isAllStatOrDex(e.label))) {
-            applyTypedStatEffect(bonus, "dexPct", e.val, b.dmgType, cSrcLabel);
+            applyTypedStatEffect(bonus, "dexPct", e.val, b.dmgType, cSrcLabel, dexSubTypeFor(eSt));
           }
         }
       }
@@ -2513,13 +2537,23 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
           if (e.requiresCond && !(b.activeTriggers && b.activeTriggers[e.requiresCond])) continue;
           const effSteps = e.maxSteps ? Math.min(val, e.maxSteps) : val;
           const delta = e.per * effSteps;
-          applyTypedStatEffect(bonus, e.stat, delta, b.dmgType, slSrcLabel);
+          const eSt = e.buffSubType || 0;
+          applyTypedStatEffect(bonus, e.stat, delta, b.dmgType, slSrcLabel, eSt);
           if (e.stat === "buffPct" && (slAllDex || isAllStatOrDex(e.label))) {
-            applyTypedStatEffect(bonus, "dexPct", delta, b.dmgType, slSrcLabel);
+            applyTypedStatEffect(bonus, "dexPct", delta, b.dmgType, slSrcLabel, dexSubTypeFor(eSt));
           }
         }
       }
     }
+    // Commit deduplicated same-SubType buffs (strictly max value per SubType+stat, never stacked!)
+    for (const entry of bonus._stBuckets.values()) {
+      bonus[entry.key] += entry.val;
+      if (bonus.sources && bonus.sources[entry.key] && entry.srcLabel) {
+        const vStr = `${entry.val > 0 ? "+" : ""}${Math.round(entry.val * 10) / 10}%`;
+        bonus.sources[entry.key].push(`${entry.srcLabel}${vStr}`);
+      }
+    }
+    delete bonus._stBuckets;
     for (const m of getHeartMilestonesForBuild(b)) {
       if (m.slider) {
         const steps = Math.max(0, Math.min(m.slider.max, Number((b.heartSliders && b.heartSliders[m.key]) ?? 0)));
@@ -4018,10 +4052,12 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
           const tIco = resolveSrcIcon(c.src);
           const icoHtml = tIco ? `<img class="trig-ico" src="${ICON_BASE}${encodeURIComponent(tIco)}.webp" alt="" loading="lazy" onerror="this.remove()">` : "";
           const fbTag = c.fbGroup ? `<span class="trig-badge" style="color:var(--accent-b);background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.3)" title="超絕強化特效為唯一效果，勾選時會自動取消通用超絕特效或其他超絕">超絕特效·唯一</span>` : "";
+          const nonFbSts = (c.buffSubTypes || []).filter(st => st !== 11800);
+          const stTag = nonFbSts.length ? `<span class="trig-badge" style="color:#f59e0b;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3)" title="與同類 Buff 互斥，不可同時生效（勾選時會自動取消同類常用 Buff 或其他同類項目）">互斥·${escapeHtml(nonFbSts.map(getBuffSubTypeName).join("/"))}</span>` : "";
           return `<label class="trig-item ${on ? "on" : ""}">
             <input type="checkbox" data-trig="${escapeHtml(c.id)}" ${on ? "checked" : ""}>
             ${icoHtml}
-            <div><span class="trig-src">${escapeHtml(c.src)}</span>${fbTag}${badges}<span>${escapeHtml(c.desc)}</span></div>
+            <div><span class="trig-src">${escapeHtml(c.src)}</span>${fbTag}${stTag}${badges}<span>${escapeHtml(c.desc)}</span></div>
           </label>`;
         }).join("")}
       </div>` : "";
@@ -4099,7 +4135,9 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
           const icoHtml = cb.gameIcon
             ? `<img src="${ICON_BASE}${encodeURIComponent(cb.gameIcon)}.webp" alt="" loading="lazy" onerror="this.remove()">`
             : (UI_SVG[cb.ico] || UI_SVG.sparkle);
-          return `<button type="button" class="status-pill ${cb.tone || ""} ${on ? "on" : ""}" data-qbuff="${cb.id}" title="切換 ${cb.name} +${cb.val}%">
+          const cbCats = (cb.buffSubTypes || []).map(getBuffSubTypeName).filter(Boolean);
+          const cbTip = `切換 ${cb.label || `${cb.name} +${cb.val}%`}${cbCats.length ? `（同類互斥：${cbCats.join("、")}）` : ""}`;
+          return `<button type="button" class="status-pill ${cb.tone || ""} ${on ? "on" : ""}" data-qbuff="${cb.id}" title="${escapeHtml(cbTip)}">
             <span class="sp-check">✓</span>
             <span class="sp-ico">${icoHtml}</span>
             <span>${cb.label || `${cb.name} +${cb.val}%`}</span>
@@ -4519,12 +4557,39 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         }
       }
     };
+    const enforceBuffSubTypeExclusivity = (subTypes, opts = {}) => {
+      const sts = (subTypes || []).filter(Boolean);
+      if (!sts.length) return;
+      const hasOverlap = (arr) => Array.isArray(arr) && arr.some(st => sts.includes(st));
+      if (b.commonBuffs) {
+        for (const cb of COMMON_BUFFS) {
+          if (cb.id === opts.skipCommonId) continue;
+          if (hasOverlap(cb.buffSubTypes)) b.commonBuffs[cb.id] = false;
+        }
+      }
+      if (b.activeTriggers) {
+        for (const c of mech.conditions) {
+          if (c.id === opts.skipCondId) continue;
+          if (hasOverlap(c.buffSubTypes)) b.activeTriggers[c.id] = false;
+        }
+      }
+      if (b.sliderVals) {
+        for (const sl of mech.sliders) {
+          if (sl.name === opts.skipSliderName) continue;
+          if (hasOverlap(sl.buffSubTypes)) b.sliderVals[sl.name] = 0;
+        }
+      }
+    };
     card.querySelectorAll("[data-qbuff]").forEach(btn => {
       btn.addEventListener("click", () => {
         if (!b.commonBuffs) b.commonBuffs = {};
         const key = btn.dataset.qbuff;
         b.commonBuffs[key] = !b.commonBuffs[key];
-        if (key === "fbDmg" && b.commonBuffs[key]) enforceFbExclusivity("common");
+        if (b.commonBuffs[key]) {
+          if (key === "fbDmg") enforceFbExclusivity("common");
+          const cbDef = COMMON_BUFFS.find(x => x.id === key);
+          if (cbDef && cbDef.buffSubTypes) enforceBuffSubTypeExclusivity(cbDef.buffSubTypes, { skipCommonId: key });
+        }
         renderAll();
       });
     });
@@ -4549,7 +4614,10 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         const val = Number(sl.value) || 0;
         if (!b.sliderVals) b.sliderVals = {};
         b.sliderVals[slName] = val;
-        if (val > 0 && slDef && slDef.fbGroup) enforceFbExclusivity(slDef.fbGroup);
+        if (val > 0 && slDef) {
+          if (slDef.fbGroup) enforceFbExclusivity(slDef.fbGroup);
+          if (slDef.buffSubTypes && slDef.buffSubTypes.length) enforceBuffSubTypeExclusivity(slDef.buffSubTypes, { skipSliderName: slName });
+        }
         const itemEl = sl.closest(".slider-item");
         if (itemEl && slDef) {
           const valEl = itemEl.querySelector("[data-slider-val]");
@@ -4575,7 +4643,10 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         b.activeTriggers[tid] = chk.checked;
         if (chk.checked) {
           const cDef = mech.conditions.find(x => x.id === tid);
-          if (cDef && cDef.fbGroup) enforceFbExclusivity(cDef.fbGroup);
+          if (cDef) {
+            if (cDef.fbGroup) enforceFbExclusivity(cDef.fbGroup);
+            if (cDef.buffSubTypes && cDef.buffSubTypes.length) enforceBuffSubTypeExclusivity(cDef.buffSubTypes, { skipCondId: tid });
+          }
         }
         renderAll();
       });

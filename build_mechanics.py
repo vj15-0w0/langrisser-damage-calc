@@ -28,6 +28,13 @@ def extract_stat_effects(text: str, dmg_type: str = "both", per_mode: bool = Fal
     if not text:
         return effs
 
+    # Skip ally-only buff clauses (e.g. "使自身1格範圍內的2個其他友軍造成傷害提升15%" / "使相鄰的1名友軍攻擊提升15%")
+    if re.search(
+        r"使[^，。；]{0,18}(?:其他友軍|相鄰的\d+[名個]友軍)[^。；]{0,24}(?:提升|提高|增加|\+)",
+        text,
+    ) and not re.search(r"自身[^，。；]{0,12}(?:傷害|攻擊|智力|暴擊|屬性)[^，。；]{0,8}(?:提升|提高|增加|\+)", text):
+        return effs
+
     # Skip enemy debuffs / self defense-only / healing / fixed damage clauses
     # Note: we DO keep clauses that mention def ignore or offensive buffs!
     def_only_clause = (
