@@ -1074,13 +1074,50 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
 .summon-bar .sb-lbl { font-size: 11.5px; color: #d8b4fe; font-weight: 700; white-space: nowrap; }
 .summon-bar .sb-note { font-size: 11px; color: var(--ink-3); margin-left: auto; }
 .saved-list { display: flex; flex-direction: column; gap: 10px; }
-.saved-item {
+.saved-hero-group {
+  border-radius: 12px; background: var(--bg-soft); border: 1px solid var(--line);
+  overflow: hidden; transition: border-color .15s;
+}
+.saved-hero-group:hover { border-color: var(--line-2); }
+.saved-hero-group.open { border-color: rgba(56,189,248,.4); }
+.saved-hero-hd {
   display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center;
-  padding: 12px 14px; border-radius: 11px;
+  padding: 11px 14px; cursor: pointer; user-select: none;
+  background: rgba(255,255,255,.015);
+}
+.saved-hero-hd:hover { background: rgba(56,189,248,.05); }
+.saved-hero-info { min-width: 0; }
+.saved-hero-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.saved-hero-name { font-size: 14.5px; font-weight: 700; color: var(--ink); }
+.saved-hero-count {
+  font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px;
+  background: rgba(56,189,248,.14); color: var(--accent-b); border: 1px solid rgba(56,189,248,.32);
+}
+.saved-hero-preview {
+  font-size: 11.5px; color: var(--ink-3); margin-top: 4px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.saved-hero-chev {
+  font-size: 13px; color: var(--ink-3); transition: transform .15s; padding: 0 4px;
+}
+.saved-hero-group.open .saved-hero-chev { transform: rotate(90deg); color: var(--accent-b); }
+.saved-hero-body {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 10px 12px 12px; border-top: 1px solid var(--line);
+  background: rgba(8,12,20,.45);
+}
+.saved-item {
+  display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center;
+  padding: 10px 12px; border-radius: 9px;
   background: var(--bg-soft); border: 1px solid var(--line);
   transition: border-color .15s;
 }
 .saved-item:hover { border-color: var(--line-2); }
+.army-override-active {
+  border-color: rgba(245,158,11,.65) !important;
+  color: var(--accent) !important;
+  background: rgba(245,158,11,.1) !important;
+}
 .saved-title-input {
   width: 100%; background: var(--bg-input); border: 1px solid var(--line);
   border-radius: 7px; color: var(--ink); font-size: 13.5px; font-weight: 700;
@@ -1724,6 +1761,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     <div class="card-hd">
       <h2>📦 已儲存配置庫</h2>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="ghost sm" id="btnToggleAllSavedGroups">全部展開</button>
         <button class="primary sm" id="btnSaveCurrentFromSaved">+ 儲存目前配置</button>
         <button class="danger sm" id="btnClearSavedBuilds">全部清空</button>
       </div>
@@ -1916,6 +1954,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       dmgType: "magic",
       heroId: 0,
       jobConnId: 0,
+      armyTagOverride: 0,
       summonId: "",
       star: 6,
       skillId: 0,
@@ -1954,6 +1993,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       defIgnore: 0,
       classCounter: 0,
       skillCounter: 0,
+      gazeCounter10: false,
       useProfile: false,
       convBuffPct: 0,
       commonBuffs: { fb: true },
@@ -2722,8 +2762,14 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     return getFinalStatDetail(b, bonus).final;
   }
 
+  function getGazeCounterBonus(b) {
+    if (!b || !b.gazeCounter10) return 0;
+    const baseCnt = (Number(b.classCounter) || 0) + (Number(b.skillCounter) || 0);
+    return baseCnt > 0 ? 10 : 0;
+  }
+
   function getEffectiveAtk(b, bonus = null) {
-    return getFinalStat(b, bonus) * (1 + 0.01 * (Number(b.classCounter || 0) + Number(b.skillCounter || 0)));
+    return getFinalStat(b, bonus) * (1 + 0.01 * (Number(b.classCounter || 0) + Number(b.skillCounter || 0) + getGazeCounterBonus(b)));
   }
 
   function getTotalDefIgnore(b, bonus = null) {
@@ -2976,7 +3022,9 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const job = hero.jobs.find(j => j.conn_id === Number(b.jobConnId)) || hero.jobs[0];
     if (!job) return 0;
     const sm = getActiveSummon(b);
-    const atkArmyTag = (sm && sm.armyTag) ? sm.armyTag : job.army_tag;
+    const atkArmyTag = Number(b.armyTagOverride) > 0
+      ? Number(b.armyTagOverride)
+      : ((sm && sm.armyTag) ? sm.armyTag : job.army_tag);
     let base = RESTRAINT_MAP.get(`${atkArmyTag}_${Number(defArmyTag)}`) || 0;
     const rs = collectBuildRestraints(b);
     if (rs.some(r => r.kind === "reverse")) base = -base;
@@ -3299,7 +3347,8 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const totalBoost = Math.round(((Number(b.equipPct) || 0) + (Number(b.buffPct) || 0) + (bn.buffPct || 0)) * 10) / 10;
     const boostSrc = joinSrc(srcs.buffPct, Number(b.buffPct) || 0, Number(b.equipPct) ? [`裝備技能+${b.equipPct}%`] : []);
     const arenaAdd = getArenaMasteryAdd(b);
-    const cntTotal = (Number(b.classCounter) || 0) + (Number(b.skillCounter) || 0);
+    const gazeCnt = getGazeCounterBonus(b);
+    const cntTotal = (Number(b.classCounter) || 0) + (Number(b.skillCounter) || 0) + gazeCnt;
 
     const defBase = getTargetBaseDef(b, defObj);
     const defBuff = Number(defObj.defBuff || 0);
@@ -3348,7 +3397,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       }
     }
     const detailHtml = `
-      <div class="f-row"><span class="f-lbl">① 有效${statLabel}</span><span>${step1Html}${cntTotal ? ` × (1 + 克制 ${cntTotal}%) = <b>${fmt(res.effAtk, 1)}</b>` : ""}</span></div>
+      <div class="f-row"><span class="f-lbl">① 有效${statLabel}</span><span>${step1Html}${cntTotal ? ` × (1 + 克制 ${cntTotal}%${gazeCnt ? ` [<span class="f-src">含幽瞳+10%</span>]` : ""}) = <b>${fmt(res.effAtk, 1)}</b>` : ""}</span></div>
       <div class="f-row"><span class="f-lbl">② 有效敵${defLabel}</span><span>基礎 ${fmt(defBase)} × (1 + 防Buff ${defBuff}% − 破防 ${defDebuffTotal}%${defDebuffTotal ? ` [<span class="f-neg">${escapeHtml(debuffSrc)}</span>]` : ""}) × 地形(1+${terr}%)${erDef ? ` × 逆克制(1−${erDef}% [<span class="f-neg">${escapeHtml(erSrc)}</span>])` : ""} × (1 − 無視防 ${res.defIgnPct}%${res.defIgnPct ? ` [<span class="f-src">${escapeHtml(ignSrc)}</span>]` : ""}) = <b>${fmt(res.effDef, 1)}</b> → 攻防差 <b>${fmt(diff, 1)}</b></span></div>
       <div class="f-row"><span class="f-lbl">③ 一般增減傷</span><span>1 + (<span class="f-src">${escapeHtml(genSrc)}</span>${Number(defObj.drGen) ? ` − <span class="f-neg">敵一般減傷 ${defObj.drGen}%</span>` : ""}) = <b>×${mGen.toFixed(2)}</b></span></div>
       <div class="f-row"><span class="f-lbl">④ 技能增傷區</span><span>1 + (<span class="f-src">${escapeHtml(skSrc)}</span>) = <b>×${mSk1.toFixed(2)}</b>${!b.isAoe && bn.dmgSkillAoe ? `（AOE限定 +${bn.dmgSkillAoe}% 單體不套用）` : ""}${Number(defObj.drMul) ? `　｜　獨立減傷：1 − <span class="f-neg">${defObj.drMul}%</span> = <b>×${mMulDr.toFixed(2)}</b>` : ""}</span></div>
@@ -3812,8 +3861,18 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
                 </select>
               </div>
               <div class="picker-with-ico">
-                ${iconSlotHtml(curJob && getArmyIconStem(curJob.army_tag), "sm", "army", curJob ? curJob.army_name : "兵種")}
-                <select data-field="jobConnId">${jobOpts}</select>
+                ${(() => {
+                  const ovTag = Number(b.armyTagOverride) || 0;
+                  const effTag = ovTag > 0 ? ovTag : ((activeSm && activeSm.armyTag) ? activeSm.armyTag : (curJob ? curJob.army_tag : 0));
+                  const effName = (GAME && GAME.army_tags && GAME.army_tags[effTag]) || (curJob ? curJob.army_name : "兵種");
+                  const armyOpts = [`<option value="0" ${ovTag === 0 ? "selected" : ""}>兵種:預設</option>`]
+                    .concat(Object.entries((GAME && GAME.army_tags) || {}).map(([tag, nm]) =>
+                      `<option value="${tag}" ${ovTag === Number(tag) ? "selected" : ""}>${escapeHtml(nm)}</option>`
+                    )).join("");
+                  return `${iconSlotHtml(effTag && getArmyIconStem(effTag), "sm", "army", effName)}
+                    <select data-field="jobConnId" style="flex:1;min-width:0">${jobOpts}</select>
+                    <select data-field="armyTagOverride" class="${ovTag > 0 ? "army-override-active" : ""}" style="width:88px;flex-shrink:0" title="手動覆寫兵種（如幽瞳幻惑使互換兵種，僅影響克制關係，不影響白字與裝備限制）">${armyOpts}</select>`;
+                })()}
               </div>
             </div>
           </div>
@@ -4218,7 +4277,14 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
               ${renderSplitField("critRate", critAutoTotal, critManualDelta, dispCritRate, 1, dexBase)}
             </div>
             <div class="field">
-              <label>職業 / 技能克制 (%)</label>
+              <label style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+                <span>職業 / 技能克制 (%)</span>
+                <button type="button" class="status-pill tone-amber ${b.gazeCounter10 ? "on" : ""}" data-toggle-gaze10 style="padding:1px 7px;font-size:11px;line-height:1.3" title="幽瞳幻惑使 3C [指揮] 噬魂之凝視：全場友軍剋制效果提升 10%（僅於克制生效時 +10%）">
+                  <span class="sp-check">✓</span>
+                  <span class="sp-ico"><img src="${ICON_BASE}Skill_LLRFlakia_4.webp" alt="" loading="lazy" onerror="this.remove()"></span>
+                  <span>幽瞳+10%</span>
+                </button>
+              </label>
               <div style="display:flex;gap:4px">
                 <input type="number" data-field="classCounter" value="${b.classCounter}" step="10" placeholder="職業">
                 <input type="number" data-field="skillCounter" value="${b.skillCounter}" step="10" placeholder="技能">
@@ -4319,6 +4385,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
           if (h) {
             const defJob = h.jobs.find(j => j.conn_id === h.default_job_conn_id) || h.jobs[0];
             b.jobConnId = defJob ? defJob.conn_id : 0;
+            b.armyTagOverride = 0;
             b.dmgType = defJob && defJob.max_white_6star.Magic > defJob.max_white_6star.AT ? "magic" : "phys";
             b.name = `${GREEK[idx % 4]} ${h.name}${defJob && defJob.is_sp ? "(SP)" : ""}`;
             b.skillId = 0;
@@ -4364,6 +4431,9 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
             syncCountersForBuild(b);
           }
           renderAll();
+        } else if (field === "armyTagOverride") {
+          syncCountersForBuild(b);
+          renderAll();
         } else if (["jobConnId", "star", "dmgType", "eqWeapon", "eqArmor", "eqHelm", "eqAcc", "resonanceId", "soldierId"].includes(field)) {
           if (field === "jobConnId") pruneInvalidEquips(b);
           if (field !== "soldierId") applyGameDataToBuild(b, { keepManualBuffs: true });
@@ -4378,6 +4448,14 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         }
       });
     });
+
+    const gazeBtn = card.querySelector("[data-toggle-gaze10]");
+    if (gazeBtn) {
+      gazeBtn.addEventListener("click", () => {
+        b.gazeCounter10 = !b.gazeCounter10;
+        renderAll();
+      });
+    }
 
     card.querySelectorAll("[data-manual-field]").forEach(el => {
       el.addEventListener("input", () => {
@@ -5464,6 +5542,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       dmgType: b.dmgType || "magic",
       heroId: Number(b.heroId || 0),
       jobConnId: Number(b.jobConnId || 0),
+      armyTagOverride: Number(b.armyTagOverride || 0),
       summonId: String(b.summonId || ""),
       star: Number(b.star || 6),
       skillId: Number(b.skillId || 0),
@@ -5492,6 +5571,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       defIgnore: Number(b.defIgnore || 0),
       classCounter: Number(b.classCounter || 0),
       skillCounter: Number(b.skillCounter || 0),
+      gazeCounter10: !!b.gazeCounter10,
       subEnabled: !!b.subEnabled,
       subMult: b.subEnabled ? Number(b.subMult || 0) : 0,
       subHits: b.subEnabled ? Number(b.subHits || 0) : 0,
@@ -5541,46 +5621,103 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     else renderAll();
   }
 
+  const expandedSavedHeroKeys = new Set();
+
   function renderSavedBuildsPage() {
     const list = loadSavedBuilds();
     updateSavedBuildsBadge(list.length);
     const wrap = document.getElementById("savedBuildsList");
+    const toggleAllBtn = document.getElementById("btnToggleAllSavedGroups");
     if (!wrap) return;
     if (!list.length) {
+      if (toggleAllBtn) toggleAllBtn.style.display = "none";
       wrap.innerHTML = `<div style="padding:28px;text-align:center;color:var(--ink-3);border:1px dashed var(--line);border-radius:10px">目前還沒有已儲存的配置。回到「⚔️ 傷害試算」點擊「儲存」或「💾 存配置」即可加入。</div>`;
       return;
     }
-    wrap.innerHTML = list.map((item, i) => {
+
+    // Group saved builds by hero (preserving newest-first hero order)
+    const groupMap = new Map();
+    for (const item of list) {
       const b = item.build || {};
-      const hero = HERO_MAP.get(Number(b.heroId));
-      const sm = getActiveSummon(b);
-      const sk = SKILL_MAP.get(Number(b.skillId));
-      const res = RES_MAP.get(Number(b.resonanceId));
-      const w = EQUIP_MAP.get(Number(b.eqWeapon));
-      const o = EQUIP_MAP.get(Number(b.eqAcc));
-      const sol = SOLDIER_MAP.get(Number(b.soldierId));
-      const miniIcons = [res && res.icon, w && w.icon, o && o.icon, sk && sk.icon].filter(Boolean)
-        .map(ic => `<img src="${ICON_BASE}${encodeURIComponent(ic)}.webp" style="width:20px;height:20px;border-radius:4px;border:1px solid var(--line)" alt="" loading="lazy" onerror="this.remove()">`).join("");
-      const metaParts = [
-        hero ? `${hero.name}${sm ? `（召喚物：${sm.name}）` : ""}` : "自訂數值",
-        sk ? `技能：${sk.name}` : "",
-        sol ? `士兵：${sol.name}` : "",
-        item.savedAt ? `存於 ${item.savedAt}` : "",
-      ].filter(Boolean).join(" · ");
-      return `<div class="saved-item" data-sv-idx="${i}">
-        <div>${iconSlotHtml(hero && hero.icon, "lg", "hero", hero ? hero.name : "配置")}</div>
-        <div style="min-width:0">
-          <input type="text" class="saved-title-input" data-sv-title="${escapeHtml(item.savedId)}" value="${escapeHtml(item.title || "")}" placeholder="手動編輯配置名稱…">
-          <div class="saved-meta">${miniIcons}<span>${escapeHtml(metaParts)}</span></div>
+      const hid = Number(b.heroId) || 0;
+      const key = hid ? `h_${hid}` : "custom";
+      if (!groupMap.has(key)) {
+        const hero = hid ? HERO_MAP.get(hid) : null;
+        groupMap.set(key, {
+          key,
+          hero,
+          heroName: hero ? hero.name : "自訂數值",
+          items: [],
+        });
+      }
+      groupMap.get(key).items.push(item);
+    }
+    const groups = [...groupMap.values()];
+    if (toggleAllBtn) {
+      toggleAllBtn.style.display = "";
+      const allOpen = groups.every(g => expandedSavedHeroKeys.has(g.key));
+      toggleAllBtn.textContent = allOpen ? "全部收合" : "全部展開";
+    }
+
+    wrap.innerHTML = groups.map(g => {
+      const isOpen = expandedSavedHeroKeys.has(g.key);
+      const previewText = g.items.slice(0, 3).map(it => it.title || "未命名配置").join(" ／ ")
+        + (g.items.length > 3 ? ` 等 ${g.items.length} 組` : "");
+      const bodyHtml = isOpen ? `<div class="saved-hero-body">${g.items.map(item => {
+        const b = item.build || {};
+        const sm = getActiveSummon(b);
+        const sk = SKILL_MAP.get(Number(b.skillId));
+        const res = RES_MAP.get(Number(b.resonanceId));
+        const w = EQUIP_MAP.get(Number(b.eqWeapon));
+        const o = EQUIP_MAP.get(Number(b.eqAcc));
+        const sol = SOLDIER_MAP.get(Number(b.soldierId));
+        const ovArmy = Number(b.armyTagOverride) > 0 && GAME && GAME.army_tags && GAME.army_tags[b.armyTagOverride];
+        const miniIcons = [res && res.icon, w && w.icon, o && o.icon, sk && sk.icon].filter(Boolean)
+          .map(ic => `<img src="${ICON_BASE}${encodeURIComponent(ic)}.webp" style="width:20px;height:20px;border-radius:4px;border:1px solid var(--line)" alt="" loading="lazy" onerror="this.remove()">`).join("");
+        const metaParts = [
+          sm ? `召喚物：${sm.name}` : "",
+          ovArmy ? `兵種覆寫：${ovArmy}` : "",
+          b.gazeCounter10 ? "幽瞳+10%克制" : "",
+          sk ? `技能：${sk.name}` : "",
+          sol ? `士兵：${sol.name}` : "",
+          item.savedAt ? `存於 ${item.savedAt}` : "",
+        ].filter(Boolean).join(" · ");
+        return `<div class="saved-item">
+          <div style="min-width:0">
+            <input type="text" class="saved-title-input" data-sv-title="${escapeHtml(item.savedId)}" value="${escapeHtml(item.title || "")}" placeholder="手動編輯配置名稱…">
+            <div class="saved-meta">${miniIcons}<span>${escapeHtml(metaParts)}</span></div>
+          </div>
+          <div class="saved-actions">
+            <button class="primary sm" data-sv-load="${escapeHtml(item.savedId)}">套用到目前方案</button>
+            <button class="sm ghost" data-sv-add="${escapeHtml(item.savedId)}">+ 匯入為新方案</button>
+            <button class="sm danger" data-sv-del="${escapeHtml(item.savedId)}">刪除</button>
+          </div>
+        </div>`;
+      }).join("")}</div>` : "";
+      return `<div class="saved-hero-group ${isOpen ? "open" : ""}" data-sv-group="${escapeHtml(g.key)}">
+        <div class="saved-hero-hd" data-sv-toggle="${escapeHtml(g.key)}">
+          <div>${iconSlotHtml(g.hero && g.hero.icon, "lg", "hero", g.heroName)}</div>
+          <div class="saved-hero-info">
+            <div class="saved-hero-title-row">
+              <span class="saved-hero-name">${escapeHtml(g.heroName)}</span>
+              <span class="saved-hero-count">${g.items.length} 組配裝</span>
+            </div>
+            <div class="saved-hero-preview">${escapeHtml(previewText)}</div>
+          </div>
+          <span class="saved-hero-chev">▸</span>
         </div>
-        <div class="saved-actions">
-          <button class="primary sm" data-sv-load="${escapeHtml(item.savedId)}">套用到目前方案</button>
-          <button class="sm ghost" data-sv-add="${escapeHtml(item.savedId)}">+ 匯入為新方案</button>
-          <button class="sm danger" data-sv-del="${escapeHtml(item.savedId)}">刪除</button>
-        </div>
+        ${bodyHtml}
       </div>`;
     }).join("");
 
+    wrap.querySelectorAll("[data-sv-toggle]").forEach(hd => {
+      hd.addEventListener("click", () => {
+        const k = hd.dataset.svToggle;
+        if (expandedSavedHeroKeys.has(k)) expandedSavedHeroKeys.delete(k);
+        else expandedSavedHeroKeys.add(k);
+        renderSavedBuildsPage();
+      });
+    });
     wrap.querySelectorAll("[data-sv-title]").forEach(inp => {
       inp.addEventListener("input", () => {
         const cur = loadSavedBuilds();
@@ -5622,6 +5759,21 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         persistSavedBuilds(cur);
         renderSavedBuildsPage();
       });
+    });
+  }
+
+  const btnToggleAllSaved = document.getElementById("btnToggleAllSavedGroups");
+  if (btnToggleAllSaved) {
+    btnToggleAllSaved.addEventListener("click", () => {
+      const list = loadSavedBuilds();
+      const keys = [...new Set(list.map(it => {
+        const hid = Number((it.build || {}).heroId) || 0;
+        return hid ? `h_${hid}` : "custom";
+      }))];
+      const allOpen = keys.length > 0 && keys.every(k => expandedSavedHeroKeys.has(k));
+      if (allOpen) expandedSavedHeroKeys.clear();
+      else keys.forEach(k => expandedSavedHeroKeys.add(k));
+      renderSavedBuildsPage();
     });
   }
 
