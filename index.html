@@ -2017,6 +2017,26 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
   </div>
 </div>
 
+<div id="ownModal" class="ocr-backdrop" aria-hidden="true">
+  <div class="ocr-modal" role="dialog" aria-labelledby="ownTitle">
+    <div class="card-head" style="margin-bottom:10px">
+      <div class="card-title" id="ownTitle">🎒 從我的裝備選</div>
+      <button class="ghost sm" id="btnOwnClose" type="button">✕ 關閉</button>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+      <input type="text" id="ownSearch" placeholder="搜尋裝備或附魔套裝" aria-label="搜尋裝備" style="flex:1;min-width:180px">
+      <select id="ownMode" aria-label="比較方式" style="width:auto">
+        <option value="expected">依期望傷害</option>
+        <option value="normal">依無暴擊傷害</option>
+        <option value="crit">依暴擊傷害</option>
+      </select>
+      <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer"><input type="checkbox" id="ownOthers"> 包含其他英雄穿著的</label>
+    </div>
+    <div id="ownStatus" role="status" style="font-size:12px;line-height:1.6;color:var(--ink-2);margin-bottom:8px"></div>
+    <div id="ownList" style="display:flex;flex-direction:column;gap:6px"></div>
+  </div>
+</div>
+
 <div id="ocrModal" class="ocr-backdrop" aria-hidden="true">
   <div class="ocr-modal" role="dialog" aria-label="截圖辨識填入">
     <div class="card-head" style="margin-bottom:10px">
@@ -2455,8 +2475,22 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     state.profile.dawnMdf = Math.round((ds["魔防"] || 0) * sc);
   }
 
+  let acctCache = { raw: null, data: null };
+  const OWN_SLOTS = {
+    w: { field: "eqWeapon", slot: 0, icon: "weapon" }, a: { field: "eqArmor", slot: 1, icon: "armor" },
+    h: { field: "eqHelm", slot: 2, icon: "helm" }, o: { field: "eqAcc", slot: 3, icon: "acc" },
+  };
+
   function getBuildEnchantTotals(b) {
-    const en = getBuildGearCfg(b).enchant;
+    let en = getBuildGearCfg(b).enchant;
+    if (b.enchantFrom && b.enchantFrom !== b.dmgType) {
+      // 物魔轉換的來源屬性：能對應到裝備庫的部位，改讀該件裝備的另一種攻智附魔
+      const inv = acctCache.data ? accountInventory(acctCache.data) : [];
+      en = Object.fromEntries(["w", "a", "h", "o"].map(k => {
+        const it = resolveOwnItem(b, k, inv, b.enchantFrom);
+        return [k, it ? projectEnchant(it.enchant, k, b.dmgType) : en[k]];
+      }));
+    }
     const pct = ["w", "a", "h", "o"].reduce((s, k) => s + (Number(en[k]?.pct) || 0), 0);
     const flat = ["w", "a", "h", "o"].reduce((s, k) => s + (Number(en[k]?.flat) || 0), 0);
     return { pct, flat };
@@ -3129,23 +3163,45 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const useProf = !ov || ov.useProfile !== false;
     const isOv = !!(ov && ov.override);
     if (statKey === "AT" || statKey === "Magic") {
-      // Secondary offense stat (e.g., 梓 AT->Magic, 克洛泰爾 Magic->AT, 混沌螺旋)
+      // Secondary offense stat (e.g., 梓 AT->Magic, 萊莎琳/克洛泰爾 Magic->AT, 混沌螺旋)
       const autoWhite = (hero && job) ? computeHeroMaxWhite(hero, job, statKey, b.star) : 0;
       const white = (ov && ov.white != null) ? Number(ov.white) : autoWhite;
       const altDmg = statKey === "Magic" ? "magic" : "phys";
-      const altBuild = Object.assign({}, b, { dmgType: altDmg, baseWhite: white, overrideBase: false });
-      const autoGreen = computeProfileGreenForBuild(altBuild);
+      const altBuild = Object.assign({}, b, { dmgType: altDmg, enchantFrom: b.dmgType, baseWhite: white, overrideBase: false });
+      const greenDet = computeProfileGreenDetail(altBuild);
+      const autoGreen = greenDet.total;
       const green = useProf ? autoGreen : Number(ov.green ?? autoGreen);
-      const entry = isOv ? Number(ov.entry ?? (white + green)) : (white + green);
-      const cb = b.commonBuffs || {};
-      const boostPct = (cb.fb ? 20 : 0) + Number(b.equipPct || 0) + Number(b.convBuffPct || 0);
+      const sm = getActiveSummon(b);
+      const rawEntry = white + green;
+      const calcEntry = (sm && sm.inheritPct && sm.inheritPct !== 100) ? Math.round(rawEntry * (sm.inheritPct / 100) * 10) / 10 : rawEntry;
+      const entry = isOv ? Number(ov.entry ?? calcEntry) : calcEntry;
+      // Compute equipment + resonance + checklist buff % for the SOURCE offense stat (altDmg), not the target dmgType
+      const actSkill = b.skillId ? SKILL_MAP.get(Number(b.skillId)) : null;
+      const isAoeSkill = actSkill ? !!actSkill.is_aoe : (b.hits <= 10);
+      let altEqPct = 0;
+      for (const eid of [b.eqWeapon, b.eqArmor, b.eqHelm, b.eqAcc]) {
+        const eq = EQUIP_MAP.get(Number(eid));
+        if (!eq) continue;
+        altEqPct += parseEquipEffects(eq, altDmg, isAoeSkill).statPct;
+      }
+      const resObj = RES_MAP.get(Number(b.resonanceId));
+      const rEff = parseResonanceEffects(resObj, b.resonanceActive, isAoeSkill, altDmg);
+      const altEquipPct = Math.round((altEqPct + rEff.statPct) * 10) / 10;
+      const altBn = getBonusFromChecklists(altBuild);
+      const manualPct = Math.round((Number(b.buffPct || 0) + Number(b.convBuffPct || 0)) * 10) / 10;
+      const boostPct = Math.round((altEquipPct + (altBn.buffPct || 0) + manualPct) * 10) / 10;
       const gCfg = getBuildGearCfg(b);
       const arenaAdd = state.arenaMode ? Number(statKey === "Magic" ? gCfg.arenaMag : gCfg.arenaAtk || 0) : 0;
       const finalVal = entry * (1 + boostPct / 100) + arenaAdd;
+      const bParts = [];
+      if (altEquipPct) bParts.push(`裝備共鳴+${altEquipPct}%`);
+      if (altBn.buffPct) bParts.push(`狀態/天賦+${Math.round(altBn.buffPct * 10) / 10}%`);
+      if (manualPct) bParts.push(`手填${manualPct > 0 ? "+" : ""}${manualPct}%`);
       return {
         statKey, white, green, entry, boostPct, arenaAdd, final: finalVal,
         useProfile: useProf, isOverride: isOv,
-        boostDesc: `${cb.fb ? "超絕20%" : ""}${Number(b.equipPct) ? `+裝備${b.equipPct}%` : ""}${Number(b.convBuffPct) ? `+手填${b.convBuffPct}%` : ""}`.replace(/^\+/, "") || "0%",
+        detail: useProf ? greenDet : null,
+        boostDesc: bParts.length ? bParts.join("+") : "0%",
       };
     }
     // DF or MagicDF
@@ -3289,9 +3345,13 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const gDetail = b.useProfile ? computeProfileGreenDetail(b) : null;
     const totalBoostPct = Number(b.equipPct || 0) + Number(b.buffPct || 0) + (bn.buffPct || 0);
     const arenaAdd = getArenaMasteryAdd(b);
+    const hasAddConv = !fsDet.hasReplace && fsDet.items.length > 0;
+    const addSuffix = hasAddConv
+      ? ` = <b>${fmt(fsDet.baseFinal, 1)}</b> + ${fsDet.items.map(it => `<span style="color:var(--cyan)">${STAT_LABEL_ZH[it.conv.src] || it.conv.src}×${it.conv.ratio}</span> <b>${fmt(it.contrib, 1)}</b>`).join(" + ")} = <span class="hl">${fmt(res.finalStat, 1)}</span>`
+      : ` = <span class="hl">${fmt(res.finalStat, 1)}</span>`;
     return b.overrideBase
-      ? `進場白字 <b>${fmt(entryW)}</b> × (1 + ${totalBoostPct}%)${arenaAdd ? ` + 競技精通 <b>${arenaAdd}</b>` : ""} = <span class="hl">${fmt(res.finalStat, 1)}</span>`
-      : `白字 <b>${fmt(b.baseWhite)}</b> + 綠字 <b>${fmt(effGreen)}</b>${gDetail ? ` <span style="color:var(--ink-3)">(裝${gDetail.eqFlat}+附魔${gDetail.enPctTotal}%:${gDetail.enFromPct}${gDetail.enFlat ? "+" + gDetail.enFlat : ""}+鑄${gDetail.castVal}+精${gDetail.masVal}+契${gDetail.covVal}+鏡${gDetail.mirVal})</span>` : ""}${smInheritTag} → ×${(1 + totalBoostPct / 100).toFixed(2)}${arenaAdd ? ` + 競技<b>${arenaAdd}</b>` : ""} = <span class="hl">${fmt(res.finalStat, 1)}</span>`;
+      ? `進場白字 <b>${fmt(entryW)}</b> × (1 + ${totalBoostPct}%)${arenaAdd ? ` + 競技精通 <b>${arenaAdd}</b>` : ""}${addSuffix}`
+      : `白字 <b>${fmt(b.baseWhite)}</b> + 綠字 <b>${fmt(effGreen)}</b>${gDetail ? ` <span style="color:var(--ink-3)">(裝${gDetail.eqFlat}+附魔${gDetail.enPctTotal}%:${gDetail.enFromPct}${gDetail.enFlat ? "+" + gDetail.enFlat : ""}+鑄${gDetail.castVal}+精${gDetail.masVal}+契${gDetail.covVal}+鏡${gDetail.mirVal})</span>` : ""}${smInheritTag} → ×${(1 + totalBoostPct / 100).toFixed(2)}${arenaAdd ? ` + 競技<b>${arenaAdd}</b>` : ""}${addSuffix}`;
   }
 
   function getFinalStat(b, bonus = null) {
@@ -4228,6 +4288,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       const skillIdList = (activeSm && !activeSm.inheritHeroSkills)
         ? (activeSm.skillIds || [])
         : (hero ? hero.skills : []);
+      const heroSkillSet = new Set(skillIdList.map(Number));
       const lockedSkillNotes = [];
       const skOpts = [`<option value="0">${activeSm && !activeSm.inheritHeroSkills ? "— 普攻 (1.0x) —" : "— 普通攻擊 (1.0x) —"}</option>`]
         .concat(skillIdList.map(sid => {
@@ -4244,11 +4305,12 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
           } else if (segs.length === 1 && !segs[0].is_aoe && segs[0].hits && segs[0].hits !== 20) {
             mStr = ` ${segs[0].mult}x·${segs[0].hits}段`;
           }
-          if (s.parent_skill_id) {
+          const hasParentOnHero = !!(s.parent_skill_id && heroSkillSet.has(Number(s.parent_skill_id)));
+          if (hasParentOnHero) {
             tag += s.is_magic ? " 魔法" : " 物理";
           }
-          const parentSuffix = (s.parent_skill_name && !s.name.includes(s.parent_skill_name)) ? `（${s.parent_skill_name}）` : "";
-          const req = s.requires_state;
+          const parentSuffix = (hasParentOnHero && s.parent_skill_name && !s.name.includes(s.parent_skill_name)) ? `（${s.parent_skill_name}）` : "";
+          const req = (s.requires_state && heroSkillSet.has(Number(s.requires_state.skill_id))) ? s.requires_state : null;
           if (req) {
             const unlocked = curPassives.has(Number(req.skill_id));
             if (!unlocked) {
@@ -4276,6 +4338,8 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
           }).join(""),
         };
       };
+      const hasOwnGear = !!loadAccountImport();
+      const ownBtn = k => hasOwnGear ? `<button type="button" class="sm ghost" data-own-slot="${k}" title="從個人裝備庫挑選，並比較換上後的傷害" style="white-space:nowrap">🎒 我的</button>` : "";
       const wEq = makeEqOpts(0, b.eqWeapon);
       const aEq = makeEqOpts(1, b.eqArmor);
       const hEq = makeEqOpts(2, b.eqHelm);
@@ -4349,7 +4413,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       const ALLY_ONLY_PASSIVE_RE = /^(?:攻擊|防禦|魔防|技巧|加速|全能)?大?應援$/;
       const passiveCandidates = hero ? (hero.skills || []).map(sid => SKILL_MAP.get(sid)).filter(s => {
         if (!s || ALLY_ONLY_PASSIVE_RE.test(s.name || "")) return false;
-        if (s.parent_skill_id || s.requires_state) return false;
+        if ((s.parent_skill_id && heroSkillSet.has(Number(s.parent_skill_id))) || (s.requires_state && heroSkillSet.has(Number(s.requires_state.skill_id)))) return false;
         const desc = s.desc || "";
         if (/行動結束時[，,]使相鄰的\d+個友軍/.test(desc) && !desc.includes("自身")) return false;
         const sm = GAME.mechanics && GAME.mechanics.skills && GAME.mechanics.skills[String(s.id)];
@@ -4467,12 +4531,12 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
             <label style="cursor:pointer"><input type="checkbox" data-field="showAllEquips" ${b.showAllEquips?"checked":""}> 顯示全裝備</label>
           </div>
           <div class="picker-row">
-            <div class="field"><label>武器 <span class="hint">(${wEq.count})</span></label><div class="picker-with-ico">${iconSlotHtml(curW && curW.icon, "", "weapon", curW ? curW.name : "武器")}<select data-field="eqWeapon">${wEq.html}</select></div></div>
-            <div class="field"><label>飾品 <span class="hint">(${oEq.count})</span></label><div class="picker-with-ico">${iconSlotHtml(curAcc && curAcc.icon, "", "acc", curAcc ? curAcc.name : "飾品")}<select data-field="eqAcc">${oEq.html}</select></div></div>
+            <div class="field"><label>武器 <span class="hint">(${wEq.count})</span></label><div class="picker-with-ico">${iconSlotHtml(curW && curW.icon, "", "weapon", curW ? curW.name : "武器")}<select data-field="eqWeapon">${wEq.html}</select>${ownBtn("w")}</div></div>
+            <div class="field"><label>飾品 <span class="hint">(${oEq.count})</span></label><div class="picker-with-ico">${iconSlotHtml(curAcc && curAcc.icon, "", "acc", curAcc ? curAcc.name : "飾品")}<select data-field="eqAcc">${oEq.html}</select>${ownBtn("o")}</div></div>
           </div>
           <div class="picker-row">
-            <div class="field"><label>防具 <span class="hint">(${aEq.count})</span></label><div class="picker-with-ico">${iconSlotHtml(curArm && curArm.icon, "", "armor", curArm ? curArm.name : "防具")}<select data-field="eqArmor">${aEq.html}</select></div></div>
-            <div class="field"><label>頭飾 <span class="hint">(${hEq.count})</span></label><div class="picker-with-ico">${iconSlotHtml(curHlm && curHlm.icon, "", "helm", curHlm ? curHlm.name : "頭飾")}<select data-field="eqHelm">${hEq.html}</select></div></div>
+            <div class="field"><label>防具 <span class="hint">(${aEq.count})</span></label><div class="picker-with-ico">${iconSlotHtml(curArm && curArm.icon, "", "armor", curArm ? curArm.name : "防具")}<select data-field="eqArmor">${aEq.html}</select>${ownBtn("a")}</div></div>
+            <div class="field"><label>頭飾 <span class="hint">(${hEq.count})</span></label><div class="picker-with-ico">${iconSlotHtml(curHlm && curHlm.icon, "", "helm", curHlm ? curHlm.name : "頭飾")}<select data-field="eqHelm">${hEq.html}</select>${ownBtn("h")}</div></div>
           </div>
           <div class="field">
             <label>攜帶士兵 <span class="hint">(${solList.length}；⭐ 具輸出/破防/易傷效果)</span></label>
@@ -5039,6 +5103,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
             }
             const nextDmgType = sk.is_magic ? "magic" : "phys";
             if (b.dmgType !== nextDmgType) {
+              switchOwnGearDmgType(b, b.dmgType, nextDmgType);
               b.dmgType = nextDmgType;
               applyGameDataToBuild(b, { keepManualBuffs: true });
             }
@@ -5057,6 +5122,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
           renderAll();
         } else if (["jobConnId", "star", "dmgType", "eqWeapon", "eqArmor", "eqHelm", "eqAcc", "resonanceId", "soldierId"].includes(field)) {
           if (field === "jobConnId") pruneInvalidEquips(b);
+          if (field === "dmgType") switchOwnGearDmgType(b, b.dmgType === "magic" ? "phys" : "magic", b.dmgType);
           if (field === "star" && Number(b.star || 6) < 6 && b.activeTriggers) {
             for (const k of Object.keys(b.activeTriggers)) {
               if (k.startsWith("c_")) delete b.activeTriggers[k];
@@ -5073,6 +5139,10 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
           renderAll();
         }
       });
+    });
+
+    card.querySelectorAll("[data-own-slot]").forEach(btn => {
+      btn.addEventListener("click", () => openOwnGear(b, btn.dataset.ownSlot));
     });
 
     const gazeBtn = card.querySelector("[data-toggle-gaze10]");
@@ -8255,8 +8325,12 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
 
   function loadAccountImport() {
     try {
-      const a = JSON.parse(localStorage.getItem(ACCOUNT_KEY) || "null");
-      return a && a.format === "langrisser-account" && Array.isArray(a.heroes) ? a : null;
+      const raw = localStorage.getItem(ACCOUNT_KEY);
+      if (raw !== acctCache.raw) {
+        const a = JSON.parse(raw || "null");
+        acctCache = { raw, data: a && a.format === "langrisser-account" && Array.isArray(a.heroes) ? a : null };
+      }
+      return acctCache.data;
     } catch { return null; }
   }
 
@@ -8298,19 +8372,23 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     b.eqArmor = eq.a ? eq.a.id : 0;
     b.eqHelm = eq.h ? eq.h.id : 0;
     b.eqAcc = eq.o ? eq.o.id : 0;
-    b.resonanceId = Number(rec.resonanceId) || 0;
-    b.resonanceActive = !!b.resonanceId;
+    const worn = Object.values(eq);
+    const set = worn.length && worn.every(e => e.resonance != null)
+      ? resonanceFromPieces(worn.map(e => Number(e.resonance) || 0))
+      : { id: Number(rec.resonanceId) || 0, active: !!Number(rec.resonanceId) };
+    b.resonanceId = set.id;
+    b.resonanceActive = set.active;
+    b.gearPick = Object.fromEntries(Object.entries(eq).filter(([, e]) => e && e.id)
+      .map(([k, e]) => [k, { id: Number(e.id), level: e.level, resonance: e.resonance, enchant: e.enchant }]));
     b.overrideBase = false;
     b.auxOverrides = null;
     b.useProfile = true;
 
     const g = getBuildGearCfg(b);
-    const main = b.dmgType === "magic" ? "Magic" : "AT";
     const def = { dfPct: 0, dfFlat: 0, mdfPct: 0, mdfFlat: 0 };
     ["w", "a", "h", "o"].forEach(k => {
       const en = (eq[k] && eq[k].enchant) || {};
-      g.enchant[k] = { pct: Number(en[main + "_pct"]) || 0, flat: Number(en[main + "_flat"]) || 0 };
-      if (k === "o") g.enchant[k].crit = Math.min(15, Number(en.crit) || 0);
+      g.enchant[k] = projectEnchant(en, k, b.dmgType);
       def.dfPct += Number(en.DF_pct) || 0;
       def.dfFlat += Number(en.DF_flat) || 0;
       def.mdfPct += Number(en.MagicDF_pct) || 0;
@@ -8406,6 +8484,10 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
   ];
   const gearUi = { slot: -1, worn: "all", shown: GEAR_PAGE_SIZE };
 
+  function gearEnchantText(en) {
+    return GEAR_ENCHANTS.filter(([k]) => Number((en || {})[k])).map(([k, t, u]) => `${t}+${Number(en[k])}${u}`).join("　");
+  }
+
   function accountInventory(acct) {
     if (!acct) return [];
     if (Array.isArray(acct.inventory)) return acct.inventory;
@@ -8456,7 +8538,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       `符合 ${rows.length} 件（全部 ${all.length} 件：已穿戴 ${worn}、未穿戴 ${all.length - worn}；資料時間 ${acct.exportedAt || "不明"}）`;
     listEl.innerHTML = rows.slice(0, gearUi.shown).map(r => {
       const en = r.x.enchant || {};
-      const enTxt = GEAR_ENCHANTS.filter(([k]) => Number(en[k])).map(([k, t, u]) => `${t}+${Number(en[k])}${u}`).join("　");
+      const enTxt = gearEnchantText(en);
       return `<div class="gear-item">
         ${iconSlotHtml(r.eq && r.eq.icon, "", ["weapon", "armor", "helm", "acc"][r.slot], r.name)}
         <div>
@@ -8483,6 +8565,213 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
   });
   document.getElementById("btnGearMore").addEventListener("click", () => { gearUi.shown += GEAR_PAGE_SIZE; renderGearPage(); });
   document.getElementById("btnGearImport").addEventListener("click", () => setAccountModal(true));
+
+  // ---------------- 從個人裝備庫換裝 ----------------
+  const OWN_LIST_MAX = 150;
+  const ownUi = { build: null, slot: "w", rows: [] };
+
+  // 附魔原始詞條 → 計算用的攻或智數值
+  function projectEnchant(en, k, dmgType) {
+    const main = dmgType === "magic" ? "Magic" : "AT";
+    const out = { pct: Number((en || {})[main + "_pct"]) || 0, flat: Number((en || {})[main + "_flat"]) || 0 };
+    if (k === "o") out.crit = Math.min(15, Number((en || {}).crit) || 0);
+    return out;
+  }
+
+  // 依各件的附魔套裝判定效果。工具一次只能套一組，因此兩組 2 件套時取對傷害有用的那組。
+  function resonanceFromPieces(ids) {
+    const cnt = new Map();
+    ids.filter(Boolean).forEach(i => cnt.set(i, (cnt.get(i) || 0) + 1));
+    for (const [id, n] of cnt) if (n >= 4) return { id, active: true, extra: 0 };
+    const pairs = [...cnt].filter(([, n]) => n >= 2).map(([id]) => id);
+    const has = (id, code) => ((RES_MAP.get(id) || {}).props2 || []).some(p => (p.prop_code || "").endsWith(code));
+    if (pairs.length === 2) {
+      if (pairs.every(id => has(id, "Hero1_ATMul"))) return { id: 9001, active: true, extra: 0 };
+      if (pairs.every(id => has(id, "Hero1_DFMul"))) return { id: 9002, active: true, extra: 0 };
+    }
+    const id = pairs.find(x => has(x, "Hero1_ATMul")) || pairs.find(x => has(x, "CriticalRateAdd")) || pairs[0] || 0;
+    const other = pairs.find(x => x !== id) || 0;
+    return { id, active: false, extra: other && (has(other, "Hero1_ATMul") || has(other, "CriticalRateAdd")) ? other : 0 };
+  }
+
+  function sameEnchant(cur, want) {
+    return ["pct", "flat", "crit"].every(f => Math.abs((Number((cur || {})[f]) || 0) - (Number(want[f]) || 0)) < 0.01);
+  }
+
+  // 找出方案某部位實際對應裝備庫的哪一件。null = 空部位；undefined = 手動設定，無法對應
+  function resolveOwnItem(b, k, inv, dmgType = b.dmgType) {
+    const id = Number(b[OWN_SLOTS[k].field]) || 0;
+    const cur = getBuildGearCfg(b).enchant[k];
+    if (!id) return sameEnchant(cur, {}) ? null : undefined;
+    const fits = x => x && (Number(x.id) === id || Number(x.id) + 10000 === id) && sameEnchant(cur, projectEnchant(x.enchant, k, dmgType));
+    const picked = (b.gearPick || {})[k];
+    if (fits(picked)) return picked;
+    return inv.find(x => Number(x.heroId) === Number(b.heroId) && fits(x));
+  }
+
+  function switchOwnGearDmgType(b, from, to) {
+    const acct = loadAccountImport();
+    if (!acct || from === to) return;
+    const inv = accountInventory(acct);
+    const g = getBuildGearCfg(b);
+    for (const k of Object.keys(OWN_SLOTS)) {
+      const it = resolveOwnItem(b, k, inv, from);
+      if (it) g.enchant[k] = projectEnchant(it.enchant, k, to);
+    }
+  }
+
+  // 把方案 b 的部位 k 換成 item（直接修改 b）。worn 為換裝前四個部位的對應結果
+  function putOwnItem(b, k, item, worn) {
+    const g = getBuildGearCfg(b);
+    const manualCrit = Number(b.critRate || 0) - computeDexBaseCrit(b);
+    const next = { ...worn, [k]: item };
+    const keys = Object.keys(OWN_SLOTS);
+    const allKnown = keys.every(x => next[x] !== undefined);
+
+    const oldRes = Number(b.resonanceId) || 0;
+    if (allKnown || oldRes < 9000) {
+      // 手動設定的部位視為屬於目前選的 4 件套
+      const assumed = b.resonanceActive ? oldRes : 0;
+      const set = resonanceFromPieces(keys.map(x => next[x] === undefined ? assumed : Number((next[x] || {}).resonance) || 0));
+      b.resonanceId = set.id;
+      b.resonanceActive = set.active;
+    }
+    const DEF = { dfPct: "DF_pct", dfFlat: "DF_flat", mdfPct: "MagicDF_pct", mdfFlat: "MagicDF_flat" };
+    const num = (it, f) => Number(((it || {}).enchant || {})[f]) || 0;
+    for (const [to, from] of Object.entries(DEF)) {
+      g.defGear[to] = allKnown
+        ? keys.reduce((t, x) => t + num(next[x], from), 0)
+        : Math.max(0, (Number(g.defGear[to]) || 0) + num(item, from) - num(worn[k], from));
+    }
+    b[OWN_SLOTS[k].field] = Number(item.id);
+    g.enchant[k] = projectEnchant(item.enchant, k, b.dmgType);
+    g.enchantScale = "custom";
+    b.gearPick = { ...(b.gearPick || {}), [k]: { id: Number(item.id), level: item.level, resonance: item.resonance, enchant: item.enchant } };
+    applyGameDataToBuild(b, { keepManualBuffs: true });
+    b.critRate = Math.round((computeDexBaseCrit(b) + manualCrit) * 10) / 10;
+    const lightning = id => (RES_MAP.get(Number(id)) || {}).name === "閃電";
+    if (lightning(oldRes) !== lightning(b.resonanceId)) syncCountersForBuild(b);
+  }
+
+  function rankOwnGear(b, k, inv, mode) {
+    const { slot } = OWN_SLOTS[k];
+    const hero = HERO_MAP.get(Number(b.heroId));
+    const job = hero ? hero.jobs.find(j => j.conn_id === Number(b.jobConnId)) || hero.jobs[0] : null;
+    const worn = {};
+    Object.keys(OWN_SLOTS).forEach(x => { worn[x] = resolveOwnItem(b, x, inv); });
+    const base = calcDamage(b, state.defender, mode).shown;
+    const src = JSON.stringify(b);
+    const rows = [];
+    for (const item of inv) {
+      const eq = EQUIP_MAP.get(Number(item.id));
+      if (!eq || eq.slot !== slot) continue;
+      const cur = worn[k];
+      const current = !!cur && (cur === item || (cur.id === item.id && cur.level === item.level && cur.resonance === item.resonance && JSON.stringify(cur.enchant) === JSON.stringify(item.enchant)));
+      if (!current && !b.showAllEquips && !canJobUseEquip(eq, hero, job)) continue;
+      const c = JSON.parse(src);
+      putOwnItem(c, k, item, worn);
+      const dmg = calcDamage(c, state.defender, mode).shown;
+      // 這件裝備尚未勾選的條件效果：另外算出全部觸發時的傷害
+      const tag = `裝備:${eq.name}`;
+      const mech = getMechanicsForBuild(c);
+      const off = mech.conditions.filter(x => x.src === tag && !isTriggerOn(c, x.id));
+      const sliders = mech.sliders.filter(x => x.srcs.includes(tag) && !Number((c.sliderVals || {})[x.name]));
+      let full = dmg;
+      if (off.length || sliders.length) {
+        c.activeTriggers = { ...(c.activeTriggers || {}), ...Object.fromEntries(off.map(x => [x.id, true])) };
+        c.sliderVals = { ...(c.sliderVals || {}), ...Object.fromEntries(sliders.map(x => [x.name, x.max])) };
+        full = calcDamage(c, state.defender, mode).shown;
+      }
+      rows.push({ item, eq, dmg, full, resId: c.resonanceId, resOn: c.resonanceActive, current });
+    }
+    rows.sort((x, y) => y.dmg - x.dmg || y.full - x.full || Number(y.item.level) - Number(x.item.level));
+    return { rows, base, manual: Object.values(worn).filter(x => x === undefined).length };
+  }
+
+  function renderOwnGear() {
+    const b = ownUi.build, acct = loadAccountImport();
+    if (!b || !acct) return;
+    const val = id => document.getElementById(id).value;
+    const mode = val("ownMode"), q = val("ownSearch").trim();
+    const others = document.getElementById("ownOthers").checked;
+    const { rows, base, manual } = rankOwnGear(b, ownUi.slot, accountInventory(acct), mode);
+    const shown = rows.filter(r => (others || !r.item.heroId || Number(r.item.heroId) === Number(b.heroId) || r.current)
+      && (!q || normSearchStr(r.eq.name + " " + ((RES_MAP.get(Number(r.item.resonance)) || {}).name || "")).includes(normSearchStr(q))));
+    ownUi.rows = shown;
+    const diffHtml = v => {
+      if (base <= 0) return v > 0 ? "可破防" : "未破防";
+      const pct = (v / base - 1) * 100;
+      const col = pct > 0.005 ? "var(--good)" : pct < -0.005 ? "#f87171" : "var(--ink-3)";
+      return `<b style="color:${col}">${pct > 0.005 ? "+" : ""}${pct.toFixed(2)}%</b>`;
+    };
+    const setText = (id, on) => id ? `${(RES_MAP.get(Number(id)) || {}).name || id}${Number(id) >= 9000 ? "" : on ? " 4件" : " 2件"}` : "無套裝";
+    const skill = SKILL_MAP.get(Number(b.skillId));
+    const notes = [
+      `目前傷害 ${fmt(base)}（${skill ? "技能：" + skill.name : "尚未選技能，以普通攻擊計算"}；套裝：${setText(b.resonanceId, b.resonanceActive)}）`,
+      b.overrideBase ? "⚠️ 這個方案使用自填面板數值，換裝帶來的白字與綠字變化不會反映。" : "",
+      manual ? `⚠️ 有 ${manual} 個部位不是裝備庫裡的裝備，套裝與防禦類附魔為估計值。` : "",
+      `符合 ${shown.length} 件${shown.length > OWN_LIST_MAX ? `，只顯示前 ${OWN_LIST_MAX} 件` : ""}。只比較輸出，不含生命、坦度與功能性效果。`,
+    ].filter(Boolean);
+    document.getElementById("ownStatus").innerHTML = notes.map(t => `<div>${escapeHtml(t)}</div>`).join("");
+    document.getElementById("ownList").innerHTML = shown.slice(0, OWN_LIST_MAX).map((r, i) => {
+      const wearer = HERO_MAP.get(Number(r.item.heroId));
+      const res = RES_MAP.get(Number(r.item.resonance));
+      const setChanged = Number(r.resId) !== Number(b.resonanceId) || !!r.resOn !== !!b.resonanceActive;
+      const tips = [
+        setChanged ? `套裝變為：${setText(r.resId, r.resOn)}` : "",
+        Number(r.item.level) < 50 ? `目前 Lv${Number(r.item.level) || 0}，以滿級計算` : "",
+        EQUIP_MAP.has(Number(r.item.id) + 10000) ? "若已升為 SP 裝備，換上後請在下拉選單改選 SP 版" : "",
+      ].filter(Boolean).join("；");
+      return `<div class="gear-item" style="align-items:center;flex-wrap:wrap${r.current ? ";border-color:var(--accent)" : ""}">
+        ${iconSlotHtml(r.eq.icon, "", OWN_SLOTS[ownUi.slot].icon, r.eq.name)}
+        <div style="min-width:190px">
+          <div class="gear-name">${escapeHtml(r.eq.name)}${r.current ? ` <span class="hint">目前穿戴</span>` : ""}</div>
+          <div class="gear-sub">${res ? escapeHtml(res.name) + " · " : ""}${wearer ? `<span style="color:var(--accent-b)">${escapeHtml(wearer.name)}</span>` : "未穿戴"}</div>
+          <div class="gear-en">${gearEnchantText(r.item.enchant) || `<span style="color:var(--ink-3)">無附魔</span>`}</div>
+          ${tips ? `<div class="gear-sub">⚠️ ${escapeHtml(tips)}</div>` : ""}
+        </div>
+        <div style="flex:0 0 auto;text-align:right;font-size:13px">
+          <div>${diffHtml(r.dmg)}</div>
+          <div class="gear-sub">${fmt(r.dmg)}</div>
+          ${r.full - r.dmg > 0.5 ? `<div class="gear-sub" title="這件裝備有未勾選的條件效果，此為全部觸發時的傷害">條件全開 ${diffHtml(r.full)}</div>` : ""}
+        </div>
+        <button type="button" class="sm ${r.current ? "ghost" : "primary"}" data-own-pick="${i}" ${r.current ? "disabled" : ""}>換上</button>
+      </div>`;
+    }).join("") || `<div class="hint" style="padding:18px;text-align:center">沒有符合的裝備。可勾選「包含其他英雄穿著的」。</div>`;
+  }
+
+  function setOwnModal(open) {
+    const m = document.getElementById("ownModal");
+    m.classList.toggle("open", open);
+    m.setAttribute("aria-hidden", open ? "false" : "true");
+  }
+
+  function openOwnGear(b, slot) {
+    ownUi.build = b;
+    ownUi.slot = slot;
+    document.getElementById("ownSearch").value = "";
+    const hero = HERO_MAP.get(Number(b.heroId));
+    document.getElementById("ownTitle").textContent = `🎒 從我的裝備選${GEAR_SLOTS[OWN_SLOTS[slot].slot]}${hero ? " — " + hero.name : ""}`;
+    renderOwnGear();
+    setOwnModal(true);
+  }
+
+  document.getElementById("btnOwnClose").addEventListener("click", () => setOwnModal(false));
+  document.getElementById("ownModal").addEventListener("click", e => { if (e.target.id === "ownModal") setOwnModal(false); });
+  document.getElementById("ownSearch").addEventListener("input", renderOwnGear);
+  ["ownMode", "ownOthers"].forEach(id => document.getElementById(id).addEventListener("change", renderOwnGear));
+  document.getElementById("ownList").addEventListener("click", e => {
+    const btn = e.target.closest("[data-own-pick]");
+    const row = btn && ownUi.rows[Number(btn.dataset.ownPick)];
+    const b = ownUi.build;
+    if (!row || !b) return;
+    const inv = accountInventory(loadAccountImport());
+    const worn = {};
+    Object.keys(OWN_SLOTS).forEach(x => { worn[x] = resolveOwnItem(b, x, inv); });
+    putOwnItem(b, ownUi.slot, row.item, worn);
+    setOwnModal(false);
+    finishAccountApply();
+  });
 
   function setAccountModal(open) {
     const m = document.getElementById("acctModal");

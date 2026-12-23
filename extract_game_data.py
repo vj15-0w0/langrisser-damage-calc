@@ -1113,6 +1113,7 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
             visited = set()
         if depth > 4:
             return []
+        sc_nested_types = NESTED_BUFF_TYPES + (116,)  # include BuffType_NewTurnAttachBuff (e.g. Ryza 鑰力轉換)
         out = []
         for bid in buff_ids:
             if not bid or bid in visited:
@@ -1131,7 +1132,7 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                         "new_sid": new_sid,
                         "buff_name": bobj.get("Name", ""),
                     })
-            if bt in NESTED_BUFF_TYPES:
+            if bt in sc_nested_types:
                 nested = []
                 for fk in ("BuffTypeParam2", "BuffTypeParam4", "BuffTypeParam5", "BuffTypeParam6"):
                     for nv in as_list(bobj.get(fk)):
@@ -1827,7 +1828,29 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                     nsid = sc["new_sid"]
                     if nsid == sid:
                         continue
-                    if register_skill(nsid):
+                    raw_nsk = skills_by_id.get(nsid)
+                    if not raw_nsk:
+                        continue
+                    # 2a) SkillChange -> SkillType_SkillSelect (34) (e.g. Ryza 鑰力轉換 -> 核心道具 -> 爆裂海膽 / 銀蓮花炎燒)
+                    if raw_nsk.get("SkillType") == 34:
+                        sel_name = raw_nsk.get("Name", "") or parent_name
+                        for csid in as_list(raw_nsk.get("SkillTypeParam4")):
+                            if not isinstance(csid, int) or csid == sid or csid == nsid:
+                                continue
+                            if register_skill(csid):
+                                cobj = active_skills_map[csid]
+                                if cobj.get("is_attack"):
+                                    cobj.setdefault("parent_skill_id", sid)
+                                    cobj.setdefault("parent_skill_name", sel_name)
+                                    cobj.setdefault("requires_state", {
+                                        "skill_id": sid,
+                                        "skill_name": parent_name,
+                                        "state_name": sc.get("buff_name") or sel_name,
+                                    })
+                                    unlocked.append(csid)
+                                    if csid not in expanded_skill_ids:
+                                        expanded_skill_ids.append(csid)
+                    elif register_skill(nsid):
                         nobj = active_skills_map[nsid]
                         if nobj.get("is_attack"):
                             nobj.setdefault("requires_state", {

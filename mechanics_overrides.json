@@ -3868,6 +3868,45 @@
     }
   },
   "skills": {
+    "9813101": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_9813101_cc_debuff",
+          "src": "技能",
+          "desc": "[CC]充足：進入戰鬥前使目標防禦、魔防降低20%",
+          "effects": [
+            {
+              "stat": "bothDefDebuff",
+              "val": 20,
+              "label": "敵雙防 -20%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "9913101": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_9913101_low_hp",
+          "src": "技能",
+          "name": "銀蓮花低血增傷",
+          "unit": "階",
+          "max": 3,
+          "desc": "[CC]充足時，目標生命 ≤80% / ≤50% / ≤30% 各使造成傷害提升10%（最高3階+30%）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 10,
+              "label": "一般增傷 +10%/階"
+            }
+          ]
+        }
+      ]
+    },
     "13057": {
       "passives": [],
       "conditions": [],
