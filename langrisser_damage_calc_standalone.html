@@ -2787,24 +2787,26 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     const calcEntry = (sm && sm.inheritPct && sm.inheritPct !== 100) ? Math.round(rawEntry * (sm.inheritPct / 100) * 10) / 10 : rawEntry;
     const entry = isOv ? Number(ov.entry ?? calcEntry) : calcEntry;
 
-    // In-battle DF / MDEF % buffs: 超絕 (+20% DF / +30% MagicDF) + 防禦/魔防指揮 + equip/resonance + allStat(dexPct) + manual convBuffPct
+    // In-battle DF / MDEF % buffs: 超絕 (+20% DF / +30% MagicDF) + 防禦/魔防指揮 + equip/resonance + allStat(dexPct) + manual df/mdf buff
     const cb = b.commonBuffs || {};
     const fbDefPct = cb.fb ? (isMdf ? 30 : 20) : 0;
     const cmdDefPct = (!isMdf && cb.defCmd) ? 10 : (isMdf && cb.mdefCmd ? 15 : 0);
     const allStatPct = Number(bn.dexPct || 0);
-    const manualConvPct = Number(b.convBuffPct || 0);
-    const boostPct = Math.round((fbDefPct + cmdDefPct + eqDefPct + res4Pct + allStatPct + manualConvPct) * 10) / 10;
+    const manualBoostPct = Math.round((Number(isMdf ? (b.mdfManualBuffPct || 0) : (b.dfManualBuffPct || 0)) + Number(b.convBuffPct || 0)) * 10) / 10;
+    const autoBoostPct = Math.round((fbDefPct + cmdDefPct + eqDefPct + res4Pct + allStatPct) * 10) / 10;
+    const boostPct = Math.round((autoBoostPct + manualBoostPct) * 10) / 10;
     const arenaAdd = state.arenaMode ? Number(isMdf ? ds.arenaMdf : ds.arenaDf) || 0 : 0;
     const finalVal = entry * (1 + boostPct / 100) + arenaAdd;
-    const bParts = [];
-    if (fbDefPct) bParts.push(`超絕+${fbDefPct}%`);
-    if (cmdDefPct) bParts.push(`${isMdf ? "魔防指揮" : "防禦指揮"}+${cmdDefPct}%`);
-    if (eqDefPct) bParts.push(`裝備+${Math.round(eqDefPct * 10) / 10}%`);
-    if (res4Pct) bParts.push(`共鳴+${res4Pct}%`);
-    if (allStatPct) bParts.push(`全屬+${allStatPct}%`);
-    if (manualConvPct) bParts.push(`手填${manualConvPct > 0 ? "+" : ""}${manualConvPct}%`);
+    const autoParts = [];
+    if (fbDefPct) autoParts.push(`超絕${isMdf ? "魔防" : "防禦"}+${fbDefPct}%`);
+    if (cmdDefPct) autoParts.push(`${isMdf ? "魔防指揮" : "防禦指揮"}+${cmdDefPct}%`);
+    if (eqDefPct) autoParts.push(`裝備+${Math.round(eqDefPct * 10) / 10}%`);
+    if (res4Pct) autoParts.push(`共鳴+${res4Pct}%`);
+    if (allStatPct) autoParts.push(`全屬+${allStatPct}%`);
+    const bParts = [...autoParts];
+    if (manualBoostPct) bParts.push(`手填${manualBoostPct > 0 ? "+" : ""}${manualBoostPct}%`);
     return {
-      statKey, white, green, entry, boostPct, arenaAdd, final: finalVal,
+      statKey, white, green, entry, boostPct, autoBoostPct, manualBoostPct, autoParts, arenaAdd, final: finalVal,
       useProfile: useProf, isOverride: isOv,
       detail: useProf ? { eqFlat, res2Pct, enPctTotal, enFromPct, enFlat, castVal, masVal: masteryVal, covVal, mirVal: mirrorVal } : null,
       boostDesc: bParts.length ? bParts.join("+") : "0%",
@@ -4275,6 +4277,8 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
 
     const anyManualDelta = [
       Number(b.buffPct || 0),
+      Number(b.dfManualBuffPct || 0),
+      Number(b.mdfManualBuffPct || 0),
       Number(b.dmgGen || 0),
       Number(b.dmgSkill || 0),
       Number(b.critDmg || 0),
@@ -4318,6 +4322,14 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       </div>`;
 
     const fsDetCard = getFinalStatDetail(b, bn);
+    const uniqConvItems = (() => {
+      const seenSrc = new Set();
+      return (fsDetCard.items || []).filter(it => {
+        if (seenSrc.has(it.conv.src)) return false;
+        seenSrc.add(it.conv.src);
+        return true;
+      });
+    })();
     const convBarHtml = fsDetCard.convs.length ? `
       <div class="conv-bar">
         <span class="conv-tag">${fsDetCard.hasReplace ? "🔄 屬性替換" : "➕ 屬性附加"}：${escapeHtml(formatConvShort(fsDetCard.convs))}</span>
@@ -4325,26 +4337,15 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
           const sLbl = STAT_LABEL_ZH[it.conv.src] || it.conv.src;
           return `${sLbl} <b>${fmt(it.aux.entry, 0)}</b> × (1+${it.aux.boostPct}%) = <b>${fmt(it.aux.final, 0)}</b> × ${it.conv.ratio}`;
         }).join(" + ")} → <b>${fmt(fsDetCard.final, 1)}</b></span>
-        <label style="display:inline-flex;align-items:center;gap:4px;margin-left:auto" title="額外調整防禦／魔防／來源屬性的戰鬥強化%（超絕防+20%/魔防+30%已自動計入）">
-          <span>來源強化%</span>
-          <input type="number" data-field="convBuffPct" value="${b.convBuffPct || 0}" step="5">
-        </label>
       </div>` : "";
 
-    const baseStatFieldsHtml = (fsDetCard.hasReplace && fsDetCard.items.length)
-      ? (() => {
-          const seenSrc = new Set();
-          const uniqItems = fsDetCard.items.filter(it => {
-            if (seenSrc.has(it.conv.src)) return false;
-            seenSrc.add(it.conv.src);
-            return true;
-          });
-          return uniqItems.map(it => {
-            const sk = it.conv.src;
-            const sLbl = STAT_LABEL_ZH[sk] || sk;
-            const isOv = !!it.aux.isOverride;
-            const useProf = it.aux.useProfile !== false;
-            return `
+    const baseStatFieldsHtml = (fsDetCard.hasReplace && uniqConvItems.length)
+      ? uniqConvItems.map(it => {
+          const sk = it.conv.src;
+          const sLbl = STAT_LABEL_ZH[sk] || sk;
+          const isOv = !!it.aux.isOverride;
+          const useProf = it.aux.useProfile !== false;
+          return `
             <div class="field ${isOv ? "is-locked" : ""}">
               <label>${sLbl}白字 <span class="hint">${isOv ? "已鎖定" : "屬性替換來源"}</span></label>
               <input type="number" data-aux-stat="${sk}" data-aux-field="white" value="${it.aux.white}" step="10" ${isOv ? "disabled" : ""}>
@@ -4357,8 +4358,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
               <label>進場${sLbl} <span class="hint"><label style="cursor:pointer"><input type="checkbox" data-aux-stat="${sk}" data-aux-field="override" ${isOv ? "checked" : ""}> 手填覆寫</label></span></label>
               <input type="number" data-aux-stat="${sk}" data-aux-field="entry" value="${it.aux.entry}" step="10" ${isOv ? "" : "disabled"}>
             </div>`;
-          }).join("");
-        })()
+        }).join("")
       : `
             <div class="field ${b.overrideBase ? "is-locked" : ""}">
               <label>白字 <span class="hint">${b.overrideBase ? "已鎖定" : "星數/羈絆/轉職"}</span></label>
@@ -4371,6 +4371,28 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
             <div class="field">
               <label>進場白字 <span class="hint"><label style="cursor:pointer"><input type="checkbox" data-field="overrideBase" ${b.overrideBase?"checked":""}> 手填覆寫</label></span></label>
               <input type="number" data-field="entryWhite" value="${entryW}" step="10" ${b.overrideBase ? "" : "disabled"}>
+            </div>`;
+
+    const boostFieldsHtml = (isDefReplaceQ && uniqConvItems.length)
+      ? uniqConvItems.filter(it => it.conv.src === "DF" || it.conv.src === "MagicDF").map(it => {
+          const isM = it.conv.src === "MagicDF";
+          const sLbl = isM ? "魔防" : "防禦";
+          const fKey = isM ? "mdfManualBuffPct" : "dfManualBuffPct";
+          const srcTxt = (it.aux.autoParts && it.aux.autoParts.length) ? it.aux.autoParts.join(" · ") : "無自動來源";
+          return `
+            <div class="field">
+              <label>${sLbl}強化 (%) <span class="hint ${it.aux.autoParts && it.aux.autoParts.length ? "src-hint" : ""}" title="${escapeHtml(srcTxt)}">${escapeHtml(srcTxt)}</span></label>
+              ${renderSplitField(fKey, it.aux.autoBoostPct || 0, Number(b[fKey] || 0), it.aux.boostPct || 0, 5)}
+            </div>`;
+        }).join("")
+      : `
+            <div class="field">
+              <label>裝備技能 (%)</label>
+              <input type="number" data-field="equipPct" value="${b.equipPct}" step="1">
+            </div>
+            <div class="field">
+              <label>強化百分比 (%) <span class="hint ${sBuff.hasSrc ? "src-hint" : ""}" data-src="buffPct" title="${escapeHtml(sBuff.title)}">${escapeHtml(sBuff.text)}</span></label>
+              ${renderSplitField("buffPct", bn.buffPct || 0, Number(b.buffPct) || 0, dispBuff, 5)}
             </div>`;
 
     card.innerHTML = `
@@ -4407,14 +4429,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
         <div class="picker-body">
           <div class="params-grid">
             ${baseStatFieldsHtml}
-            <div class="field">
-              <label>裝備技能 (%)</label>
-              <input type="number" data-field="equipPct" value="${b.equipPct}" step="1">
-            </div>
-            <div class="field">
-              <label>強化百分比 (%) <span class="hint ${sBuff.hasSrc ? "src-hint" : ""}" data-src="buffPct" title="${escapeHtml(sBuff.title)}">${escapeHtml(sBuff.text)}</span></label>
-              ${renderSplitField("buffPct", bn.buffPct || 0, Number(b.buffPct) || 0, dispBuff, 5)}
-            </div>
+            ${boostFieldsHtml}
             <div class="field">
               <label>技能倍率 ${bn.multAdd ? `<span class="hint src-hint" title="${escapeHtml((bn.sources && bn.sources.multAdd || []).join(" · "))}">自動 +${Math.round(bn.multAdd*100)/100}x → 共 ${Math.round((Number(b.skillMult||0)+bn.multAdd)*100)/100}x</span>` : ""}</label>
               <input type="number" data-field="skillMult" value="${b.skillMult}" step="0.02">
@@ -4683,6 +4698,9 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
         ev.preventDefault();
         ev.stopPropagation();
         b.buffPct = 0;
+        b.dfManualBuffPct = 0;
+        b.mdfManualBuffPct = 0;
+        b.convBuffPct = 0;
         b.dmgGen = 0;
         b.dmgSkill = 0;
         b.critDmg = 0;
