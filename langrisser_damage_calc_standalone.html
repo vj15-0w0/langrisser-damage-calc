@@ -2445,6 +2445,14 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
         if (rEff.dmgSkillAoe) passives.push({ src: `共鳴:${resObj.name}`, stat: "dmgSkillAoe", val: rEff.dmgSkillAoe, label: `共鳴·${resObj.name}：範圍技傷 +${rEff.dmgSkillAoe}%` });
         if (rEff.critDmg) passives.push({ src: `共鳴:${resObj.name}`, stat: "critDmg", val: rEff.critDmg, label: `共鳴·${resObj.name}：暴傷 +${rEff.critDmg}%` });
         if (rEff.critRate) passives.push({ src: `共鳴:${resObj.name}`, stat: "critRate", val: rEff.critRate, label: `共鳴·${resObj.name}：暴率 +${rEff.critRate}%` });
+        if (b.resonanceActive && resObj.name === "流星" && !b.isAoe) {
+          conditions.push({
+            id: "res_meteor_dmg20",
+            src: "共鳴:流星",
+            desc: "[4件]攻擊生命值高於60%的部隊時，進入戰鬥後所有傷害+20%",
+            effects: [{ stat: "dmgGen", val: 20, label: "一般增傷 +20%" }],
+          });
+        }
         if (b.resonanceActive && resObj.name === "鋒刃") {
           conditions.push({
             id: "res_edge_crit20",
@@ -3087,7 +3095,6 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       if (res.name === "怒濤" && dmgType !== "magic") statPct += 10;
       if (res.name === "輕風") dmgGen += 10;
       if (res.name === "晨輝") dmgGen += 10;
-      if (res.name === "流星" && !isAoe) dmgGen += 20;
       if (res.name === "魔術") { dmgSkill += 10; dmgSkillAoe += 5; }
       if (res.name === "烈日") critDmg += 25;
     }
