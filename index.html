@@ -6922,38 +6922,48 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     return ocrWorkerPromise;
   }
 
-  function cropAndBinarize(img, rx0, ry0, rx1, ry1, binMode = "darkbox") {
+  function cropAndBinarize(img, rx0, ry0, rx1, ry1, binMode = "darkbox", padPx = 14) {
     const sw = img.naturalWidth || img.width || 1;
     const sh = img.naturalHeight || img.height || 1;
     const sx = Math.max(0, Math.round(sw * rx0));
     const sy = Math.max(0, Math.round(sh * ry0));
     const cw = Math.max(10, Math.round(sw * (rx1 - rx0)));
     const ch = Math.max(10, Math.round(sh * (ry1 - ry0)));
-    const scale = Math.min(3.0, Math.max(2.0, 720 / Math.max(cw, 1)));
+    const scale = Math.min(3.2, Math.max(2.2, 680 / Math.max(cw, 1)));
     const w = Math.min(1800, Math.round(cw * scale));
     const h = Math.min(1800, Math.round(ch * scale));
+    const pad = binMode === "none" ? 0 : padPx;
     const cv = document.createElement("canvas");
-    cv.width = w;
-    cv.height = h;
+    cv.width = w + pad * 2;
+    cv.height = h + pad * 2;
     const ctx = cv.getContext("2d", { willReadFrequently: true });
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, cv.width, cv.height);
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(img, sx, sy, cw, ch, 0, 0, w, h);
+    ctx.drawImage(img, sx, sy, cw, ch, pad, pad, w, h);
     if (binMode === "none") return cv;
 
-    const im = ctx.getImageData(0, 0, w, h);
+    const im = ctx.getImageData(pad, pad, w, h);
     const d = im.data;
     if (binMode === "parchment") {
       // Langrisser light-beige Hero Stat Panel: dark brown text + bright green "+xxx" text
       for (let i = 0; i < d.length; i += 4) {
         const r = d[i], g = d[i + 1], b = d[i + 2];
         const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-        const isDarkText = lum < 142 && r < 165;
-        const isGreenText = g > r + 18 && g > b + 22 && g > 85;
+        const isDarkText = lum < 148 && r < 170;
+        const isGreenText = g > r + 16 && g > b + 20 && g > 80;
         const v = (isDarkText || isGreenText) ? 0 : 255;
         d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 255;
       }
+    } else if (binMode === "ribbon_white") {
+      // Equip overview dark-brown ribbon: pure white text (high min(R,G,B)) only, ignore beige border
+      for (let i = 0; i < d.length; i += 4) {
+        const minC = Math.min(d[i], d[i + 1], d[i + 2]);
+        const v = minC >= 188 ? 0 : 255;
+        d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 255;
+      }
     } else if (binMode === "darkbox") {
-      // Dark brown Talent box & Equip name ribbons: bright white/yellow text on dark brown
+      // Dark brown Talent box: bright white/yellow text on dark brown
       for (let i = 0; i < d.length; i += 4) {
         const lum = Math.max(d[i], d[i + 1], d[i + 2]);
         const v = lum >= 168 ? Math.max(0, 255 - Math.round((lum - 168) * 4)) : 255;
@@ -6970,8 +6980,65 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 255;
       }
     }
-    ctx.putImageData(im, 0, 0);
+    ctx.putImageData(im, pad, pad);
     return cv;
+  }
+
+  function detectEquipRibbonBands(img) {
+    // Scan dark brown ribbon edge (x=0.44..0.50) to lock onto the exact 4 name ribbons even with crop offsets
+    const cv = cropAndBinarize(img, 0.44, 0.08, 0.50, 0.85, "none", 0);
+    const d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data;
+    const bands = [];
+    let inB = false, st = 0;
+    for (let y = 0; y < cv.height; y++) {
+      let lumSum = 0;
+      for (let x = 0; x < cv.width; x++) {
+        const idx = (y * cv.width + x) * 4;
+        lumSum += 0.299 * d[idx] + 0.587 * d[idx + 1] + 0.114 * d[idx + 2];
+      }
+      const avg = lumSum / Math.max(1, cv.width);
+      if (avg < 138 && !inB) { inB = true; st = y; }
+      else if (avg >= 138 && inB) {
+        inB = false;
+        if (y - st >= cv.height * 0.022) {
+          const y0 = 0.08 + (st / cv.height) * 0.77;
+          const y1 = 0.08 + (y / cv.height) * 0.77;
+          bands.push([y0, y1]);
+        }
+      }
+    }
+    if (bands.length === 4) return bands;
+    return [[0.140, 0.172], [0.340, 0.371], [0.539, 0.571], [0.739, 0.770]];
+  }
+
+  function detectHeroStatRowBands(img) {
+    // Scan green "+xxx" column (x=0.78..0.95, y=0.18..0.54) to locate the 6 stat rows precisely
+    const cv = cropAndBinarize(img, 0.78, 0.18, 0.95, 0.54, "none", 0);
+    const d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data;
+    const bands = [];
+    let inG = false, st = 0;
+    for (let y = 0; y < cv.height; y++) {
+      let gCnt = 0;
+      for (let x = 0; x < cv.width; x += 2) {
+        const idx = (y * cv.width + x) * 4;
+        if (d[idx + 1] > d[idx] + 18 && d[idx + 1] > d[idx + 2] + 22 && d[idx + 1] > 85) gCnt++;
+      }
+      if (gCnt >= 2 && !inG) { inG = true; st = y; }
+      else if (gCnt < 2 && inG) {
+        inG = false;
+        if (y - st >= cv.height * 0.02) {
+          const padY = 0.008;
+          const y0 = Math.max(0.18, 0.18 + (st / cv.height) * 0.36 - padY);
+          const y1 = Math.min(0.54, 0.18 + (y / cv.height) * 0.36 + padY);
+          bands.push([y0, y1]);
+        }
+      }
+    }
+    if (bands.length === 6) return bands;
+    return [
+      [0.215, 0.252], [0.264, 0.300], [0.312, 0.349],
+      [0.360, 0.397], [0.409, 0.445], [0.457, 0.493],
+    ];
   }
 
   function detectSpPurpleBadge(img, rowIdx) {
@@ -7230,7 +7297,8 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       const worker = await getOcrWorker(msg => { if (stEl) stEl.textContent = msg; });
       if (ocrHeroImg) {
         if (stEl) stEl.textContent = "正在辨識 ① 英雄屬性面板（天賦與白綠字）…";
-        const talentCv = cropAndBinarize(ocrHeroImg, 0.29, 0.52, 0.88, 0.62, "darkbox");
+        await worker.setParameters({ tessedit_char_whitelist: "", tessedit_pageseg_mode: "6" });
+        const talentCv = cropAndBinarize(ocrHeroImg, 0.29, 0.52, 0.88, 0.62, "darkbox", 16);
         const tRes = await worker.recognize(talentCv);
         const tText = (tRes.data && tRes.data.text) || "";
         rawParts.push("=== 天賦名稱 ===\n" + tText.trim());
@@ -7239,28 +7307,59 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
           ocrDualState.heroId = matchedHero.heroId;
           ocrDualState.jobConnId = matchedHero.jobConnId;
         }
-        const statCv = cropAndBinarize(ocrHeroImg, 0.44, 0.19, 0.96, 0.52, "parchment");
-        const sRes = await worker.recognize(statCv);
-        const sText = (sRes.data && sRes.data.text) || "";
-        rawParts.push("=== 英雄屬性 ===\n" + sText.trim());
-        Object.assign(ocrDualState, parseHeroStatsText(sText));
+        // Row-by-row pure digit OCR on the 6 stat rows (生命/攻擊/智力/防禦/魔防/技巧)
+        const statBands = detectHeroStatRowBands(ocrHeroImg);
+        const rowSpec = [
+          { idx: 1, key: "atk", label: "攻擊" },
+          { idx: 2, key: "mag", label: "智力" },
+          { idx: 3, key: "df",  label: "防禦" },
+          { idx: 4, key: "mdf", label: "魔防" },
+          { idx: 5, key: "dex", label: "技巧" },
+        ];
+        await worker.setParameters({ tessedit_char_whitelist: "0123456789+", tessedit_pageseg_mode: "7" });
+        const statLog = [];
+        for (const rs of rowSpec) {
+          const [ry0, ry1] = statBands[rs.idx];
+          const rCv = cropAndBinarize(ocrHeroImg, 0.672, ry0, 0.95, ry1, "parchment", 16);
+          const rr = await worker.recognize(rCv);
+          const line = normalizeOcrLine((rr.data && rr.data.text) || "").trim();
+          const m = line.match(/(\d{2,4})\s*\+\s*(\d{1,4})/);
+          if (m) {
+            ocrDualState[rs.key + "W"] = Number(m[1]) || 0;
+            ocrDualState[rs.key + "G"] = Number(m[2]) || 0;
+          } else {
+            const nums = line.match(/\d{2,4}/g) || [];
+            if (nums.length >= 2) {
+              ocrDualState[rs.key + "W"] = Number(nums[0]) || 0;
+              ocrDualState[rs.key + "G"] = Number(nums[1]) || 0;
+            } else if (nums.length === 1) {
+              ocrDualState[rs.key + "W"] = Number(nums[0]) || 0;
+            }
+          }
+          statLog.push(`${rs.label}: ${line || "(空)"} -> ${ocrDualState[rs.key + "W"]} + ${ocrDualState[rs.key + "G"]}`);
+        }
+        rawParts.push("=== 英雄屬性 ===\n" + statLog.join("\n"));
+        await worker.setParameters({ tessedit_char_whitelist: "", tessedit_pageseg_mode: "6" });
       }
       if (ocrEquipImg) {
         if (stEl) stEl.textContent = "正在辨識 ② 裝備一覽（4 件裝備、SP 標記與附魔色系）…";
-        const rowBands = [[0.125, 0.195], [0.325, 0.395], [0.525, 0.595], [0.725, 0.795]];
+        await worker.setParameters({ tessedit_char_whitelist: "", tessedit_pageseg_mode: "7" });
+        const rowBands = detectEquipRibbonBands(ocrEquipImg);
         const eqKeys = ["eqWeapon", "eqArmor", "eqHelm", "eqAcc"];
         const slotLabels = ["武器", "防具", "頭飾", "飾品"];
         const eqLines = [];
         for (let i = 0; i < 4; i++) {
           const [y0, y1] = rowBands[i];
-          const cv = cropAndBinarize(ocrEquipImg, 0.41, y0, 0.84, y1, "darkbox");
+          const cv = cropAndBinarize(ocrEquipImg, 0.46, y0, 0.82, y1, "ribbon_white", 18);
           const r = await worker.recognize(cv);
           const txt = ((r.data && r.data.text) || "").trim();
           const isSp = detectSpPurpleBadge(ocrEquipImg, i);
           const eid = fuzzyMatchEquipBySlot(txt, i, isSp);
           if (eid) ocrDualState[eqKeys[i]] = eid;
-          eqLines.push(`${slotLabels[i]}: ${txt.replace(/\s+/g, "")}${isSp ? " [SP]" : ""}`);
+          const matchedEq = eid ? EQUIP_MAP.get(eid) : null;
+          eqLines.push(`${slotLabels[i]}: "${txt.replace(/\s+/g, "")}"${isSp ? " [SP]" : ""} -> ${matchedEq ? matchedEq.name : "(未匹配)"}`);
         }
+        await worker.setParameters({ tessedit_char_whitelist: "", tessedit_pageseg_mode: "6" });
         rawParts.push("=== 裝備一覽 ===\n" + eqLines.join("\n"));
         const enDet = detectEnchantColors(ocrEquipImg);
         ocrDualState.enchantColorHint = enDet.hint;
