@@ -985,10 +985,10 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
         return out
 
     EXCHANGE_PROP_MAP = {1: "AT", 2: "Magic", 3: "DF", 4: "MagicDF", 5: "DEX", 7: "HP"}
-    NESTED_BUFF_TYPES = (40, 34, 73, 7, 52, 27, 125, 145)
+    NESTED_BUFF_TYPES = (40, 34, 73, 7, 52, 27, 125, 145, 23, 38)
     GENERIC_EXCL_SUBTYPES = {0, None, 1100, 1200, 1300, 1400, 1500, 2890, 5019, 10503, 11800}
 
-    def collect_excl_subtypes_from_buff_ids(buff_ids, depth=0, visited=None):
+    def collect_excl_subtypes_from_buff_ids(buff_ids, depth=0, visited=None, pack_subtype=None):
         if visited is None:
             visited = set()
         if depth > 4:
@@ -1003,19 +1003,22 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                 continue
             bt = bobj.get("BuffType")
             st = bobj.get("SubType")
-            if bt in (32, 70, 71, 196) and st and st not in GENERIC_EXCL_SUBTYPES:
-                out.add(f"st_{st}")
+            if bt in (32, 70, 71, 196):
+                eff_st = pack_subtype if (pack_subtype and pack_subtype not in GENERIC_EXCL_SUBTYPES) else st
+                if eff_st and eff_st not in GENERIC_EXCL_SUBTYPES:
+                    out.add(f"st_{eff_st}")
             if bt in NESTED_BUFF_TYPES:
+                next_pack_st = st if (bt == 40 and st and st not in GENERIC_EXCL_SUBTYPES) else pack_subtype
                 nested = []
                 for fk in ("BuffTypeParam2", "BuffTypeParam4", "BuffTypeParam5", "BuffTypeParam6"):
                     for nv in as_list(bobj.get(fk)):
                         if isinstance(nv, int) and nv in buffs_by_id:
                             nested.append(nv)
                 if nested:
-                    out.update(collect_excl_subtypes_from_buff_ids(nested, depth + 1, visited))
+                    out.update(collect_excl_subtypes_from_buff_ids(nested, depth + 1, visited, next_pack_st))
         return out
 
-    def collect_stat_conversions_from_buff_ids(buff_ids, depth=0, visited=None):
+    def collect_stat_conversions_from_buff_ids(buff_ids, depth=0, visited=None, pack_subtype=None):
         if visited is None:
             visited = set()
         if depth > 4:
@@ -1029,6 +1032,7 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
             if not bobj:
                 continue
             bt = bobj.get("BuffType")
+            st = bobj.get("SubType")
             if bt == 32:  # BuffType_PropertiesExchange
                 src = EXCHANGE_PROP_MAP.get(bobj.get("BuffTypeParam1"))
                 dst = EXCHANGE_PROP_MAP.get(bobj.get("BuffTypeParam2"))
@@ -1043,21 +1047,24 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                             dst == "Magic" and pcode == "PropertyModifyType_Hero2_MagicMul" and pval <= -20000
                         ):
                             is_rep = True
+                    eff_st = pack_subtype if (pack_subtype and pack_subtype not in GENERIC_EXCL_SUBTYPES) else st
                     out.append({
                         "src": src,
                         "dst": dst,
                         "ratio": ratio,
                         "replace": is_rep,
                         "buff_name": bobj.get("Name", ""),
+                        "subtype": eff_st or 0,
                     })
             if bt in NESTED_BUFF_TYPES:
+                next_pack_st = st if (bt == 40 and st and st not in GENERIC_EXCL_SUBTYPES) else pack_subtype
                 nested = []
                 for fk in ("BuffTypeParam2", "BuffTypeParam4", "BuffTypeParam5", "BuffTypeParam6"):
                     for nv in as_list(bobj.get(fk)):
                         if isinstance(nv, int) and nv in buffs_by_id:
                             nested.append(nv)
                 if nested:
-                    out.extend(collect_stat_conversions_from_buff_ids(nested, depth + 1, visited))
+                    out.extend(collect_stat_conversions_from_buff_ids(nested, depth + 1, visited, next_pack_st))
         return out
 
     def normalize_stat_conversions(convs):
@@ -1467,9 +1474,7 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
             if not is_attack:
                 excl_groups.update(collect_excl_subtypes_from_buff_ids(all_b_ids))
                 for c in stat_convs:
-                    if c.get("replace"):
-                        excl_groups.add(f"replace_{c['dst']}")
-                    elif c.get("buff_name"):
+                    if not c.get("replace") and c.get("buff_name"):
                         excl_groups.add(f"conv_{c['buff_name']}_{c['src']}_{c['dst']}")
                 if type_text == "超絕強化":
                     excl_groups.add("faction_buff")

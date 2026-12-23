@@ -139,12 +139,19 @@ def run_audit(verbose: bool = True) -> int:
         if not cs or not cs.get("is_attack") or bool(cs.get("is_magic")) != want_mag:
             errors.append(f"Sentinel fail: 靈宗秘錄 child {csid} missing or wrong is_magic={want_mag}")
 
-    # 5d. Mutual exclusivity check: 風神領域 (12054) & 風之纏繞 (10420) must share excl_groups
+    # 5d. Mutual exclusivity check:
+    # - 風神領域 (12054) & 風之纏繞 (10420) MUST share excl_groups (SubType 10111)
+    # - 古巨拉 海衛 (11732, SubType 9911732) & 鋼鐵龍衛 (13181, SubType 9713244) & 巨龍屏障 (11734, SubType 10111) must NOT be mutually exclusive
     s_w1, s_w2 = skills.get("12054"), skills.get("10420")
     if s_w1 and s_w2:
         g1, g2 = set(s_w1.get("excl_groups") or []), set(s_w2.get("excl_groups") or [])
         if not (g1 & g2):
             errors.append(f"Sentinel fail: 12054 風神領域 & 10420 風之纏繞 must share excl_groups (got {g1} vs {g2})")
+    s_j1, s_j2, s_j3 = skills.get("11732"), skills.get("13181"), skills.get("11734")
+    if s_j1 and s_j2 and s_j3:
+        gj1, gj2, gj3 = set(s_j1.get("excl_groups") or []), set(s_j2.get("excl_groups") or []), set(s_j3.get("excl_groups") or [])
+        if (gj1 & gj2) or (gj1 & gj3) or (gj2 & gj3):
+            errors.append(f"Sentinel fail: 古巨拉 海衛/鋼鐵龍衛/巨龍屏障 have distinct Buff SubTypes and must NOT mutually exclude each other ({gj1}, {gj2}, {gj3})")
 
     # 6. Hero job white stats completeness
     bad_jobs = []

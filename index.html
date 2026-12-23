@@ -2586,7 +2586,9 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const hasReplace = raw.some(c => c.replace);
     const byKey = new Map();
     for (const c of raw) {
-      const key = `${c.src}_${c.dst}_${c.replace ? "R" : "A"}`;
+      // Only deduplicate conversions that share the same unpacked Buff SubType (different SubTypes like 古巨拉 海衛+鋼鐵龍衛+巨龍屏障 stack!)
+      const stKey = c.subtype ? `st${c.subtype}` : `${c.srcName || ""}`;
+      const key = `${stKey}_${c.src}_${c.dst}_${c.replace ? "R" : "A"}`;
       const prev = byKey.get(key);
       if (!prev || c.ratio > prev.ratio) byKey.set(key, c);
     }
