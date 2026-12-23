@@ -1187,6 +1187,15 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
 .saved-title-input:focus { border-color: var(--accent-b); }
 .saved-meta { font-size: 11.5px; color: var(--ink-3); margin-top: 4px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .saved-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.gear-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 8px; }
+.gear-item {
+  display: flex; gap: 10px; align-items: flex-start; padding: 9px 11px; border-radius: 9px;
+  background: var(--bg-soft); border: 1px solid var(--line); min-width: 0;
+}
+.gear-item > div { min-width: 0; flex: 1; }
+.gear-name { font-size: 13px; font-weight: 700; }
+.gear-sub { font-size: 11.5px; color: var(--ink-3); margin-top: 2px; }
+.gear-en { font-size: 12px; color: var(--accent); margin-top: 3px; line-height: 1.5; }
 /* 拖曳調整順序 / 基準方案 */
 .build-tab[draggable="true"], .kpi-cmp-card[draggable="true"] { cursor: grab; }
 .build-tab.dragging, .kpi-cmp-card.dragging { opacity: .45; cursor: grabbing; }
@@ -1287,6 +1296,7 @@ img[src^="icons/"], .ico-slot, .saved-tile-img, .sp-ico:has(> img), .sp-ico:empt
       <button class="ghost" data-page="pageBuildConfig">✨ 附魔與配置數值</button>
       <button class="ghost" data-page="pageProfile">🛠️ 帳號養成</button>
       <button class="ghost" data-page="pageSaved">📦 已儲存配置 <span id="savedBuildsBadge"></span></button>
+      <button class="ghost" data-page="pageGear">🎒 個人裝備庫</button>
     </div>
     <div class="seg" id="layoutModeSeg" title="切換版面配置：左右雙欄工作台 或 Simple/Pro 上下並排（配裝卡片並排、圖表在下方）">
       <button type="button" data-layout="split" class="active">◫ 左右工作台</button>
@@ -1950,6 +1960,41 @@ img[src^="icons/"], .ico-slot, .saved-tile-img, .sp-ico:has(> img), .sp-ico:empt
     <div id="savedBuildsList" class="saved-avatar-grid"></div>
   </section>
 </div>
+
+<!-- 個人裝備庫頁 -->
+<div id="pageGear" class="page-section">
+  <section class="card" style="max-width:1120px;margin:0 auto">
+    <div class="card-hd">
+      <h2>🎒 個人裝備庫</h2>
+      <button class="primary sm" id="btnGearImport" type="button">匯入／更新資料</button>
+    </div>
+    <div class="saved-filter-box" id="gearFilters">
+      <div class="saved-search-row">
+        <input type="text" id="gearSearch" placeholder="🔍 搜尋裝備、穿戴英雄或附魔套裝…" aria-label="搜尋裝備">
+        <select id="gearRes" aria-label="附魔套裝" style="width:auto"></select>
+        <select id="gearSort" aria-label="排序" style="width:auto">
+          <option value="">排序：裝備種類</option>
+          <option value="AT_pct">攻擊% 高→低</option>
+          <option value="Magic_pct">智力% 高→低</option>
+          <option value="crit">暴擊% 高→低</option>
+          <option value="HP_pct">生命% 高→低</option>
+          <option value="DF_pct">防禦% 高→低</option>
+          <option value="MagicDF_pct">魔防% 高→低</option>
+          <option value="AT_flat">攻擊+值 高→低</option>
+          <option value="Magic_flat">智力+值 高→低</option>
+        </select>
+        <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--ink-2);cursor:pointer;white-space:nowrap">
+          <input type="checkbox" id="gearLow"><span>包含低階裝備</span>
+        </label>
+      </div>
+      <div class="saved-chip-row" id="gearSlotChips"></div>
+      <div class="saved-chip-row" id="gearWornChips"></div>
+      <div id="gearCount" role="status" style="font-size:11.5px;color:var(--ink-3)"></div>
+    </div>
+    <div id="gearList" class="gear-grid"></div>
+    <div style="text-align:center;margin-top:12px"><button class="ghost sm" id="btnGearMore" type="button" style="display:none">顯示更多</button></div>
+  </section>
+</div>
 </main>
 
 <!-- 截圖 OCR 辨識彈窗（純本機瀏覽器運算，不碰遊戲程式） -->
@@ -1966,6 +2011,7 @@ img[src^="icons/"], .ico-slot, .saved-tile-img, .sp-ico:has(> img), .sp-ico:empt
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
       <button class="primary" id="btnAcctFile" type="button">選擇 account_export.json</button>
       <input type="file" id="acctFile" accept=".json" style="display:none">
+      <button class="primary" id="btnAcctAll" type="button" style="display:none" title="把每位英雄的配裝存進「已儲存配置」；重複執行只會更新先前匯入的配置">⚡ 一鍵套用到所有英雄</button>
       <button id="btnAcctCov" type="button" style="display:none">重新套用神契</button>
       <button class="ghost sm" id="btnAcctClear" type="button" style="display:none">清除匯入資料</button>
     </div>
@@ -6328,6 +6374,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     if (pageId === "pageProfile") syncProfileUI();
     else if (pageId === "pageBuildConfig") syncGearCfgUI();
     else if (pageId === "pageSaved") renderSavedBuildsPage();
+    else if (pageId === "pageGear") { gearUi.shown = GEAR_PAGE_SIZE; renderGearPage(); }
     else renderAll();
   }
 
@@ -6521,8 +6568,9 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       else otherTiles.push(tile);
     }
 
-    // Sort saved hero tiles by count desc, then most recently saved
-    savedTiles.sort((a, b) => b.items.length - a.items.length);
+    // Sort saved hero tiles by count desc, then by imported power
+    const tilePower = t => Math.max(0, ...t.items.map(x => Number(x.power) || 0));
+    savedTiles.sort((a, b) => b.items.length - a.items.length || tilePower(b) - tilePower(a));
     // Sort unsaved heroes by rarity (SSR -> SR -> R -> N) then newest ID desc
     const rOrd = { SSR: 0, SR: 1, R: 2, N: 3 };
     otherTiles.sort((a, b) => (rOrd[a.hero.rank] ?? 9) - (rOrd[b.hero.rank] ?? 9) || b.hero.id - a.hero.id);
@@ -8291,6 +8339,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     const show = (id, on) => { const el = document.getElementById(id); if (el) el.style.display = on ? "" : "none"; };
     show("btnAcctCov", !!(acct && (acct.covenants || []).length));
     show("btnAcctClear", !!acct);
+    show("btnAcctAll", !!(acct && acct.heroes.length));
     show("acctSearch", !!acct);
     const st = document.getElementById("acctStatus");
     const list = document.getElementById("acctHeroList");
@@ -8334,11 +8383,119 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     }).join("") || `<div class="hint">沒有符合的英雄</div>`;
   }
 
+  // 把每位英雄的配裝存進「已儲存配置」。只取代先前由匯入建立的項目，手動儲存的不動。
+  function saveAllAccountHeroes(acct) {
+    const now = new Date().toLocaleString("zh-TW", { hour12: false });
+    const added = [];
+    acct.heroes.forEach((rec, i) => {
+      const b = makeBuild({});
+      if (!applyAccountHero(acct, rec, b)) return;
+      added.push({
+        savedId: "acct_" + Date.now().toString(36) + "_" + i,
+        title: formatSavedBuildTitle(b), savedAt: now,
+        fromAccount: true, power: Number(rec.power) || 0, build: b,
+      });
+    });
+    const next = [...added, ...loadSavedBuilds().filter(x => !x.fromAccount)];
+    localStorage.setItem(SAVED_BUILDS_KEY, JSON.stringify(next));
+    updateSavedBuildsBadge(next.length);
+    return added.length;
+  }
+
+  // ---------------- 個人裝備庫 ----------------
+  const GEAR_PAGE_SIZE = 120;
+  const GEAR_SLOTS = ["武器", "防具", "頭飾", "飾品"];
+  const GEAR_ENCHANTS = [
+    ["AT_pct", "攻擊", "%"], ["Magic_pct", "智力", "%"], ["crit", "暴擊", "%"], ["HP_pct", "生命", "%"],
+    ["DF_pct", "防禦", "%"], ["MagicDF_pct", "魔防", "%"], ["AT_flat", "攻擊", ""], ["Magic_flat", "智力", ""],
+    ["HP_flat", "生命", ""], ["DF_flat", "防禦", ""], ["MagicDF_flat", "魔防", ""], ["DEX_flat", "技巧", ""],
+  ];
+  const gearUi = { slot: -1, worn: "all", shown: GEAR_PAGE_SIZE };
+
+  function accountInventory(acct) {
+    if (!acct) return [];
+    if (Array.isArray(acct.inventory)) return acct.inventory;
+    return acct.heroes.flatMap(h => Object.values(h.equips || {}).map(e => ({ ...e, heroId: h.heroId })));
+  }
+
+  function renderGearPage() {
+    const acct = loadAccountImport();
+    const val = id => document.getElementById(id).value;
+    const listEl = document.getElementById("gearList");
+    const more = document.getElementById("btnGearMore");
+    document.getElementById("gearFilters").style.display = acct ? "" : "none";
+    if (!acct) {
+      listEl.innerHTML = `<div class="hint" style="grid-column:1/-1;padding:28px;text-align:center">尚未匯入。請按右上角「匯入／更新資料」選擇 account_export.json。</div>`;
+      more.style.display = "none";
+      return;
+    }
+    const resSel = document.getElementById("gearRes");
+    if (!resSel.options.length) {
+      resSel.innerHTML = `<option value="">全部附魔套裝</option>` + [...RES_MAP.values()].filter(r => Number(r.id) < 9000)
+        .map(r => `<option value="${Number(r.id)}">${escapeHtml(r.name)}</option>`).join("");
+    }
+    const chips = (id, label, opts, cur, attr) => {
+      document.getElementById(id).innerHTML = `<span class="saved-chip-lbl">${label}</span>` + opts
+        .map(([v, t]) => `<button type="button" class="filter-chip ${String(v) === String(cur) ? "active" : ""}" ${attr}="${v}">${t}</button>`).join("");
+    };
+    chips("gearSlotChips", "部位", [[-1, "全部"], ...GEAR_SLOTS.map((t, i) => [i, t])], gearUi.slot, "data-gear-slot");
+    chips("gearWornChips", "狀態", [["all", "全部"], ["worn", "已穿戴"], ["free", "未穿戴"]], gearUi.worn, "data-gear-worn");
+
+    const q = val("gearSearch").trim(), resId = Number(val("gearRes")) || 0, sort = val("gearSort");
+    const low = document.getElementById("gearLow").checked;
+    const all = accountInventory(acct).map(x => {
+      const eq = EQUIP_MAP.get(Number(x.id));
+      return { x, eq, slot: eq ? eq.slot : Number(x.slot) || 0, name: eq ? eq.name : x.name || `#${x.id}`,
+        hero: HERO_MAP.get(Number(x.heroId)), res: RES_MAP.get(Number(x.resonance)) };
+    });
+    const rows = all.filter(r => (low || r.eq)
+      && (gearUi.slot < 0 || r.slot === gearUi.slot)
+      && (gearUi.worn === "all" || (gearUi.worn === "worn") === !!r.x.heroId)
+      && (!resId || Number(r.x.resonance) === resId)
+      && (!sort || Number((r.x.enchant || {})[sort]) > 0)
+      && (!q || normSearchStr(r.name + " " + (r.res ? r.res.name : "")).includes(normSearchStr(q)) || (r.hero && heroMatchesSavedSearch(r.hero, q))));
+    if (sort) rows.sort((a, b) => b.x.enchant[sort] - a.x.enchant[sort]);
+    else rows.sort((a, b) => !a.eq - !b.eq || a.slot - b.slot || b.x.id - a.x.id);
+
+    const worn = all.filter(r => r.x.heroId).length;
+    document.getElementById("gearCount").textContent =
+      `符合 ${rows.length} 件（全部 ${all.length} 件：已穿戴 ${worn}、未穿戴 ${all.length - worn}；資料時間 ${acct.exportedAt || "不明"}）`;
+    listEl.innerHTML = rows.slice(0, gearUi.shown).map(r => {
+      const en = r.x.enchant || {};
+      const enTxt = GEAR_ENCHANTS.filter(([k]) => Number(en[k])).map(([k, t, u]) => `${t}+${Number(en[k])}${u}`).join("　");
+      return `<div class="gear-item">
+        ${iconSlotHtml(r.eq && r.eq.icon, "", ["weapon", "armor", "helm", "acc"][r.slot], r.name)}
+        <div>
+          <div class="gear-name">${escapeHtml(r.name)}</div>
+          <div class="gear-sub">${GEAR_SLOTS[r.slot] || ""} · Lv${Number(r.x.level) || 0}${r.res ? " · " + escapeHtml(r.res.name) : ""} · ${r.hero ? `<span style="color:var(--accent-b)">${escapeHtml(r.hero.name)}</span>` : r.x.heroId ? "已穿戴" : "未穿戴"}</div>
+          <div class="gear-en">${enTxt || `<span style="color:var(--ink-3)">無附魔</span>`}</div>
+        </div>
+      </div>`;
+    }).join("") || `<div class="hint" style="grid-column:1/-1;padding:20px;text-align:center">沒有符合條件的裝備</div>`;
+    more.style.display = rows.length > gearUi.shown ? "" : "none";
+    more.textContent = `顯示更多（還有 ${rows.length - gearUi.shown} 件）`;
+  }
+
+  ["gearSearch", "gearRes", "gearSort", "gearLow"].forEach(id => {
+    document.getElementById(id).addEventListener(id === "gearSearch" ? "input" : "change", () => { gearUi.shown = GEAR_PAGE_SIZE; renderGearPage(); });
+  });
+  document.getElementById("gearFilters").addEventListener("click", e => {
+    const c = e.target.closest("[data-gear-slot],[data-gear-worn]");
+    if (!c) return;
+    if (c.dataset.gearSlot != null) gearUi.slot = Number(c.dataset.gearSlot);
+    else gearUi.worn = c.dataset.gearWorn;
+    gearUi.shown = GEAR_PAGE_SIZE;
+    renderGearPage();
+  });
+  document.getElementById("btnGearMore").addEventListener("click", () => { gearUi.shown += GEAR_PAGE_SIZE; renderGearPage(); });
+  document.getElementById("btnGearImport").addEventListener("click", () => setAccountModal(true));
+
   function setAccountModal(open) {
     const m = document.getElementById("acctModal");
     m.classList.toggle("open", open);
     m.setAttribute("aria-hidden", open ? "false" : "true");
     if (open) { acctMsg = ""; renderAccountModal(); }
+    else if (document.getElementById("pageGear").classList.contains("active")) renderGearPage();
   }
 
   function finishAccountApply() {
@@ -8370,6 +8527,20 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     const f = e.target.files[0];
     e.target.value = "";
     if (f) importAccountText(await f.text());
+  });
+  document.getElementById("btnAcctAll").addEventListener("click", () => {
+    const acct = loadAccountImport();
+    if (!acct) return;
+    try {
+      const n = saveAllAccountHeroes(acct);
+      setAccountModal(false);
+      switchToPage("pageSaved");
+      const cnt = document.getElementById("savedFilterCount");
+      if (cnt) cnt.textContent = `✅ 已套用 ${n} 位英雄 · ` + cnt.textContent;
+    } catch (err) {
+      acctMsg = "❌ 套用失敗：" + err.message;
+      renderAccountModal();
+    }
   });
   document.getElementById("btnAcctCov").addEventListener("click", () => {
     if (applyAccountCovenants(loadAccountImport())) { acctMsg = "✅ 已重新套用神契晨曦數值。"; finishAccountApply(); }

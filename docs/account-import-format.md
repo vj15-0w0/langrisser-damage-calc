@@ -38,6 +38,10 @@
       "buff": { "slot": 1, "val": 7 }
     }
   ],
+  "inventory": [
+    { "id": 282, "level": 50, "star": 6, "resonance": 5, "enchant": { "AT_pct": 14, "AT_flat": 12, "HP_pct": 3 }, "heroId": 6 },
+    { "id": 261, "level": 1, "star": 3, "resonance": 0, "enchant": {} }
+  ],
   "warnings": []
 }
 ```
@@ -50,6 +54,7 @@
 | `version` | 建議 | 目前為 `1` |
 | `heroes` | ✅ | 英雄陣列，可為空 |
 | `covenants` | | 神契陣列；省略或空陣列時不變更神契 |
+| `inventory` | | 全部裝備，供「個人裝備庫」使用；省略時只列出 `heroes` 穿戴的裝備 |
 | `exportedAt` | | 顯示用的資料時間 |
 | `warnings` | | 要在匯入視窗顯示的文字陣列 |
 
@@ -90,6 +95,17 @@
 | `lit`、`total` | | 已點亮／全部石板數，只用於提醒 |
 
 晨曦外圍屬性由全部神契共用，工具會把陣列內所有 `dawn` **加總後取代**原本的設定，所以請一次填齊全部神契。
+
+## `inventory[]`
+
+| 欄位 | 必填 | 說明 |
+|---|---|---|
+| `id` | ✅ | 裝備 ID |
+| `level`、`star` | | 等級與星級 |
+| `resonance` | | 這件裝備的附魔套裝 ID，沒有填 `0` |
+| `enchant` | | 欄位同 `equips.*.enchant` |
+| `heroId` | | 穿戴的英雄 ID；沒人穿就省略 |
+| `name`、`slot` | | 工具未收錄的裝備才需要，用來顯示名稱與部位 |
 
 ## ID 對照
 
