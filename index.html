@@ -4798,7 +4798,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
           if (!tb.commonBuffs) tb.commonBuffs = {};
           tb.commonBuffs[key] = nextVal;
           if (nextVal) {
-            const tbMech = tb === b ? mech : collectMechanicsForBuild(tb);
+            const tbMech = tb === b ? mech : getMechanicsForBuild(tb);
             if (key === "fbDmg") enforceFbExclusivityOn(tb, tbMech, "common");
             if (cbDef && cbDef.buffSubTypes) enforceBuffSubTypeExclusivityOn(tb, tbMech, cbDef.buffSubTypes, { skipCommonId: key });
           }
@@ -4827,7 +4827,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         const val = Number(sl.value) || 0;
         const targets = state.syncAllConditions ? state.builds : [b];
         for (const tb of targets) {
-          const tbMech = tb === b ? mech : collectMechanicsForBuild(tb);
+          const tbMech = tb === b ? mech : getMechanicsForBuild(tb);
           const tbSl = tbMech.sliders.find(x => x.name === slName);
           if (!tbSl) continue;
           if (!tb.sliderVals) tb.sliderVals = {};
@@ -4861,7 +4861,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         const nextOn = chk.checked;
         const targets = state.syncAllConditions ? state.builds : [b];
         for (const tb of targets) {
-          const tbMech = tb === b ? mech : collectMechanicsForBuild(tb);
+          const tbMech = tb === b ? mech : getMechanicsForBuild(tb);
           const cDef = tbMech.conditions.find(x => x.id === tid);
           if (!cDef || cDef.lockedStar6) continue;
           if (!tb.activeTriggers) tb.activeTriggers = {};
