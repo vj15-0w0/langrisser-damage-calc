@@ -2030,7 +2030,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         <option value="normal">依無暴擊傷害</option>
         <option value="crit">依暴擊傷害</option>
       </select>
-      <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer"><input type="checkbox" id="ownOthers"> 包含其他英雄穿著的</label>
+      <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer"><input type="checkbox" id="ownOthers" checked> 包含其他英雄穿著的</label>
     </div>
     <div id="ownStatus" role="status" style="font-size:12px;line-height:1.6;color:var(--ink-2);margin-bottom:8px"></div>
     <div id="ownList" style="display:flex;flex-direction:column;gap:6px"></div>
@@ -2694,6 +2694,25 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     return GAME.summons[String(heroId)] || [];
   }
 
+  // 職業普攻的物魔類型：以拆包的普攻技能為準，舊資料才退回比較白字
+  function jobDmgType(job) {
+    if (!job) return "phys";
+    const magic = job.atk_magic != null ? job.atk_magic : job.max_white_6star.Magic > job.max_white_6star.AT;
+    return magic ? "magic" : "phys";
+  }
+
+  // 切回普通攻擊時，改回職業（或召喚物）普攻的類型
+  function resetToNormalAttackType(b) {
+    const hero = HERO_MAP.get(Number(b.heroId));
+    if (!hero) return;
+    const sm = getActiveSummon(b);
+    const next = (sm && sm.dmgType) || jobDmgType(hero.jobs.find(j => j.conn_id === Number(b.jobConnId)) || hero.jobs[0]);
+    if (b.dmgType === next) return;
+    switchOwnGearDmgType(b, b.dmgType, next);
+    b.dmgType = next;
+    applyGameDataToBuild(b, { keepManualBuffs: true });
+  }
+
   function getActiveSummon(b) {
     if (!b || !b.summonId) return null;
     return getHeroSummons(b.heroId).find(s => s.id === b.summonId) || null;
@@ -3322,36 +3341,32 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const smForBd = getActiveSummon(b);
     const smInheritTag = (smForBd && smForBd.inheritPct && smForBd.inheritPct !== 100) ? ` × <b style="color:#d8b4fe">${escapeHtml(smForBd.name)}${smForBd.inheritPct}%</b>` : "";
     const fsDet = getFinalStatDetail(b, bn);
+    const detTag = d => d ? ` <span style="color:var(--ink-3)">(裝${d.eqFlat}+附魔${d.enPctTotal}%:${d.enFromPct}${d.enFlat ? "+" + d.enFlat : ""}+鑄${d.castVal}+精${d.masVal}+契${d.covVal}+鏡${d.mirVal})</span>` : "";
+    const dstLbl = b.dmgType === "magic" ? "智力" : "攻擊";
+    const statTag = t => `<span style="color:var(--cyan);font-weight:700">${t}</span>`;
+    const srcLines = fsDet.items.map(it => {
+      const basePart = it.aux.isOverride
+        ? `進場 <b>${fmt(it.aux.entry)}</b> <span style="color:var(--ink-3)">(手填覆寫)</span>`
+        : `白字 <b>${fmt(it.aux.white)}</b> + 綠字 <b>${fmt(it.aux.green)}</b>${detTag(it.aux.detail)}${smInheritTag}`;
+      const boostTip = it.aux.boostPct ? ` title="${escapeHtml(it.aux.boostDesc)}"` : "";
+      return `<div>${statTag(STAT_LABEL_ZH[it.conv.src] || it.conv.src)} ${basePart} → <span${boostTip}>×${(1 + it.aux.boostPct / 100).toFixed(2)}</span>${it.aux.arenaAdd ? ` + 競技<b>${it.aux.arenaAdd}</b>` : ""} = <b>${fmt(it.aux.final, 1)}</b> × ${it.conv.ratio} = <b>${fmt(it.contrib, 1)}</b> <span style="color:var(--ink-3)">（${escapeHtml(it.conv.srcName || "轉換")}）</span></div>`;
+    });
     if (fsDet.hasReplace && fsDet.items.length) {
-      const dstLbl = b.dmgType === "magic" ? "智力" : "攻擊";
-      const lines = fsDet.items.map(it => {
-        const sLbl = STAT_LABEL_ZH[it.conv.src] || it.conv.src;
-        const d = it.aux.detail;
-        const detStr = d ? ` <span style="color:var(--ink-3)">(裝${d.eqFlat}+附魔${d.enPctTotal}%:${d.enFromPct}${d.enFlat ? "+" + d.enFlat : ""}+鑄${d.castVal}+精${d.masVal}+契${d.covVal}+鏡${d.mirVal})</span>` : "";
-        const basePart = it.aux.isOverride
-          ? `進場 <b>${fmt(it.aux.entry)}</b> <span style="color:var(--ink-3)">(手填覆寫)</span>`
-          : `白字 <b>${fmt(it.aux.white)}</b> + 綠字 <b>${fmt(it.aux.green)}</b>${detStr}${smInheritTag}`;
-        return `<div><span style="color:var(--cyan);font-weight:700">${sLbl}</span> ${basePart} → ×${(1 + it.aux.boostPct / 100).toFixed(2)}${it.aux.arenaAdd ? ` + 競技<b>${it.aux.arenaAdd}</b>` : ""} = <b>${fmt(it.aux.final, 1)}</b> × ${it.conv.ratio} = <b>${fmt(it.contrib, 1)}</b></div>`;
-      });
-      if (fsDet.items.length > 1) {
-        lines.push(`<div style="margin-top:2px;color:var(--ink-2)">轉換合計最終${dstLbl} = <span class="hl">${fmt(res.finalStat, 1)}</span> <span style="color:var(--ink-3)">(原${dstLbl}已由 -500% 取代)</span></div>`);
-      } else {
-        lines[0] = lines[0].replace(/= <b>([^<]+)<\/b><\/div>$/, `= <span class="hl">$1</span> <span style="color:var(--ink-3)">(原${dstLbl}已由 -500% 取代)</span></div>`);
-      }
-      return lines.join("");
+      srcLines.push(`<div style="margin-top:2px;color:var(--ink-2)">${fsDet.items.length > 1 ? "轉換合計" : ""}最終${dstLbl} = <span class="hl">${fmt(res.finalStat, 1)}</span> <span style="color:var(--ink-3)">(原${dstLbl}已由 -500% 取代)</span></div>`);
+      return srcLines.join("");
     }
     const entryW = getEntryWhite(b);
     const effGreen = b.useProfile ? computeProfileGreenForBuild(b) : Number(b.greenStat || 0);
     const gDetail = b.useProfile ? computeProfileGreenDetail(b) : null;
     const totalBoostPct = Number(b.equipPct || 0) + Number(b.buffPct || 0) + (bn.buffPct || 0);
     const arenaAdd = getArenaMasteryAdd(b);
-    const hasAddConv = !fsDet.hasReplace && fsDet.items.length > 0;
-    const addSuffix = hasAddConv
-      ? ` = <b>${fmt(fsDet.baseFinal, 1)}</b> + ${fsDet.items.map(it => `<span style="color:var(--cyan)">${STAT_LABEL_ZH[it.conv.src] || it.conv.src}×${it.conv.ratio}</span> <b>${fmt(it.contrib, 1)}</b>`).join(" + ")} = <span class="hl">${fmt(res.finalStat, 1)}</span>`
-      : ` = <span class="hl">${fmt(res.finalStat, 1)}</span>`;
-    return b.overrideBase
-      ? `進場白字 <b>${fmt(entryW)}</b> × (1 + ${totalBoostPct}%)${arenaAdd ? ` + 競技精通 <b>${arenaAdd}</b>` : ""}${addSuffix}`
-      : `白字 <b>${fmt(b.baseWhite)}</b> + 綠字 <b>${fmt(effGreen)}</b>${gDetail ? ` <span style="color:var(--ink-3)">(裝${gDetail.eqFlat}+附魔${gDetail.enPctTotal}%:${gDetail.enFromPct}${gDetail.enFlat ? "+" + gDetail.enFlat : ""}+鑄${gDetail.castVal}+精${gDetail.masVal}+契${gDetail.covVal}+鏡${gDetail.mirVal})</span>` : ""}${smInheritTag} → ×${(1 + totalBoostPct / 100).toFixed(2)}${arenaAdd ? ` + 競技<b>${arenaAdd}</b>` : ""}${addSuffix}`;
+    const hasAddConv = fsDet.items.length > 0;
+    const mainStat = b.overrideBase
+      ? `進場白字 <b>${fmt(entryW)}</b> × (1 + ${totalBoostPct}%)${arenaAdd ? ` + 競技精通 <b>${arenaAdd}</b>` : ""}`
+      : `白字 <b>${fmt(b.baseWhite)}</b> + 綠字 <b>${fmt(effGreen)}</b>${detTag(gDetail)}${smInheritTag} → ×${(1 + totalBoostPct / 100).toFixed(2)}${arenaAdd ? ` + 競技<b>${arenaAdd}</b>` : ""}`;
+    if (!hasAddConv) return `${mainStat} = <span class="hl">${fmt(res.finalStat, 1)}</span>`;
+    return `<div>${statTag(dstLbl)} ${mainStat} = <b>${fmt(fsDet.baseFinal, 1)}</b></div>${srcLines.join("")}`
+      + `<div style="margin-top:2px;color:var(--ink-2)">最終${dstLbl} = ${dstLbl} <b>${fmt(fsDet.baseFinal, 1)}</b>${fsDet.items.map(it => ` + ${STAT_LABEL_ZH[it.conv.src] || it.conv.src}轉換 <b>${fmt(it.contrib, 1)}</b>`).join("")} = <span class="hl">${fmt(res.finalStat, 1)}</span></div>`;
   }
 
   function getFinalStat(b, bonus = null) {
@@ -3756,7 +3771,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       if (chosen) bestSkillId = chosen.id;
     }
     const defJob = hero ? (hero.jobs.find(j => j.conn_id === hero.default_job_conn_id) || hero.jobs[0]) : null;
-    const dmgType = defJob && defJob.max_white_6star.Magic > defJob.max_white_6star.AT ? "magic" : "phys";
+    const dmgType = jobDmgType(defJob);
 
     const makeSample = (name, weaponKw, solKw, solSp) => {
       const b = makeBuild({
@@ -3990,7 +4005,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       if (fsDet.hasReplace) {
         step1Html = `<span class="f-src">【屬性替換】</span> ${convExprs} = <b>${fmt(res.finalStat, 1)}</b>（取代原${statLabel} ${fmt(fsDet.baseFinal, 1)}）`;
       } else {
-        step1Html = `基礎${statLabel} ${fmt(fsDet.baseFinal, 1)} + <span class="f-src">【屬性附加】</span> (${convExprs}) = <b>${fmt(res.finalStat, 1)}</b>`;
+        step1Html = `基礎${statLabel} ${fmt(entryW)}×(1+${totalBoost}% [<span class="f-src">${escapeHtml(boostSrc)}</span>])${arenaAdd ? `+競技${arenaAdd}` : ""} = ${fmt(fsDet.baseFinal, 1)} + <span class="f-src">【屬性附加】</span> (${convExprs}) = <b>${fmt(res.finalStat, 1)}</b>`;
       }
     }
     const detailHtml = `
@@ -4835,21 +4850,20 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const convBarHtml = fsDetCard.convs.length ? `
       <div class="conv-bar">
         <span class="conv-tag">${fsDetCard.hasReplace ? "🔄 屬性替換" : "➕ 屬性附加"}：${escapeHtml(formatConvShort(fsDetCard.convs))}</span>
-        <span>${fsDetCard.items.map(it => {
+        <span>${fsDetCard.hasReplace ? "" : `${b.dmgType === "magic" ? "智力" : "攻擊"} <b>${fmt(fsDetCard.baseFinal, 0)}</b> + `}${fsDetCard.items.map(it => {
           const sLbl = STAT_LABEL_ZH[it.conv.src] || it.conv.src;
           return `${sLbl} <b>${fmt(it.aux.entry, 0)}</b> × (1+${it.aux.boostPct}%) = <b>${fmt(it.aux.final, 0)}</b> × ${it.conv.ratio}`;
         }).join(" + ")} → <b>${fmt(fsDetCard.final, 1)}</b></span>
       </div>` : "";
 
-    const baseStatFieldsHtml = (fsDetCard.hasReplace && uniqConvItems.length)
-      ? uniqConvItems.map(it => {
+    const auxStatFieldsHtml = uniqConvItems.map(it => {
           const sk = it.conv.src;
           const sLbl = STAT_LABEL_ZH[sk] || sk;
           const isOv = !!it.aux.isOverride;
           const useProf = it.aux.useProfile !== false;
           return `
             <div class="field ${isOv ? "is-locked" : ""}">
-              <label>${sLbl}白字 <span class="hint">${isOv ? "已鎖定" : "屬性替換來源"}</span></label>
+              <label>${sLbl}白字 <span class="hint">${isOv ? "已鎖定" : (it.conv.replace ? "屬性替換來源" : "屬性附加來源")}</span></label>
               <input type="number" data-aux-stat="${sk}" data-aux-field="white" value="${it.aux.white}" step="10" ${isOv ? "disabled" : ""}>
             </div>
             <div class="field ${isOv ? "is-locked" : ""}">
@@ -4860,20 +4874,23 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
               <label>進場${sLbl} <span class="hint"><label style="cursor:pointer"><input type="checkbox" data-aux-stat="${sk}" data-aux-field="override" ${isOv ? "checked" : ""}> 手填覆寫</label></span></label>
               <input type="number" data-aux-stat="${sk}" data-aux-field="entry" value="${it.aux.entry}" step="10" ${isOv ? "" : "disabled"}>
             </div>`;
-        }).join("")
-      : `
+        }).join("");
+    const mainLbl = uniqConvItems.length ? (b.dmgType === "magic" ? "智力" : "攻擊") : "";
+    const mainStatFieldsHtml = `
             <div class="field ${b.overrideBase ? "is-locked" : ""}">
-              <label>白字 <span class="hint">${b.overrideBase ? "已鎖定" : "星數/羈絆/轉職"}</span></label>
+              <label>${mainLbl}白字 <span class="hint">${b.overrideBase ? "已鎖定" : "星數/羈絆/轉職"}</span></label>
               <input type="number" data-field="baseWhite" value="${b.baseWhite}" step="10" ${b.overrideBase ? "disabled" : ""}>
             </div>
             <div class="field ${b.overrideBase ? "is-locked" : ""}">
-              <label>綠字 <span class="hint"><label style="cursor:${b.overrideBase ? "not-allowed" : "pointer"}"><input type="checkbox" data-field="useProfile" ${b.useProfile?"checked":""} ${b.overrideBase ? "disabled" : ""}> 養成頁</label></span></label>
+              <label>${mainLbl}綠字 <span class="hint"><label style="cursor:${b.overrideBase ? "not-allowed" : "pointer"}"><input type="checkbox" data-field="useProfile" ${b.useProfile?"checked":""} ${b.overrideBase ? "disabled" : ""}> 養成頁</label></span></label>
               <input type="number" data-field="greenStat" value="${effGreen}" step="10" ${b.overrideBase || b.useProfile ? "disabled" : ""}>
             </div>
             <div class="field">
-              <label>進場白字 <span class="hint"><label style="cursor:pointer"><input type="checkbox" data-field="overrideBase" ${b.overrideBase?"checked":""}> 手填覆寫</label></span></label>
+              <label>${mainLbl ? "進場" + mainLbl : "進場白字"} <span class="hint"><label style="cursor:pointer"><input type="checkbox" data-field="overrideBase" ${b.overrideBase?"checked":""}> 手填覆寫</label></span></label>
               <input type="number" data-field="entryWhite" value="${entryW}" step="10" ${b.overrideBase ? "" : "disabled"}>
             </div>`;
+
+    const baseStatFieldsHtml = (fsDetCard.hasReplace ? "" : mainStatFieldsHtml) + auxStatFieldsHtml;
 
     const boostFieldsHtml = (isDefReplaceQ && uniqConvItems.length)
       ? uniqConvItems.filter(it => it.conv.src === "DF" || it.conv.src === "MagicDF").map(it => {
@@ -5071,7 +5088,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
             b.jobConnId = defJob ? defJob.conn_id : 0;
             b.armyTagOverride = 0;
             b.auxOverrides = {};
-            b.dmgType = defJob && defJob.max_white_6star.Magic > defJob.max_white_6star.AT ? "magic" : "phys";
+            b.dmgType = jobDmgType(defJob);
             b.name = `${GREEK[idx % 4]} ${h.name}${defJob && defJob.is_sp ? "(SP)" : ""}`;
             b.skillId = 0;
             b.passiveSkillIds = [];
@@ -5114,6 +5131,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
             b.isAoe = false;
             b.hits = 20;
             b.subEnabled = false;
+            resetToNormalAttackType(b);
             syncCountersForBuild(b);
           }
           renderAll();
@@ -5121,7 +5139,10 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
           syncCountersForBuild(b);
           renderAll();
         } else if (["jobConnId", "star", "dmgType", "eqWeapon", "eqArmor", "eqHelm", "eqAcc", "resonanceId", "soldierId"].includes(field)) {
-          if (field === "jobConnId") pruneInvalidEquips(b);
+          if (field === "jobConnId") {
+            pruneInvalidEquips(b);
+            if (!Number(b.skillId)) resetToNormalAttackType(b);
+          }
           if (field === "dmgType") switchOwnGearDmgType(b, b.dmgType === "magic" ? "phys" : "magic", b.dmgType);
           if (field === "star" && Number(b.star || 6) < 6 && b.activeTriggers) {
             for (const k of Object.keys(b.activeTriggers)) {
@@ -5376,6 +5397,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
           tb.isAoe = false;
           tb.hits = 20;
           tb.subEnabled = false;
+          resetToNormalAttackType(tb);
         }
       } else if (i < 0) {
         const addedSk = SKILL_MAP.get(sid);
@@ -5396,6 +5418,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
             tb.isAoe = false;
             tb.hits = 20;
             tb.subEnabled = false;
+            resetToNormalAttackType(tb);
           }
         }
         tb.passiveSkillIds.push(sid);
@@ -6740,7 +6763,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
             b.jobConnId = defJob ? defJob.conn_id : 0;
             b.armyTagOverride = 0;
             b.summonId = "";
-            b.dmgType = defJob && defJob.max_white_6star.Magic > defJob.max_white_6star.AT ? "magic" : "phys";
+            b.dmgType = jobDmgType(defJob);
             b.skillId = 0; b.passiveSkillIds = []; b.subEnabled = false;
             pruneInvalidEquips(b);
             applyGameDataToBuild(b, { keepManualBuffs: true });
@@ -8261,7 +8284,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
             b.jobConnId = job ? job.conn_id : 0;
             b.armyTagOverride = 0;
             b.summonId = "";
-            b.dmgType = job && job.max_white_6star.Magic > job.max_white_6star.AT ? "magic" : "phys";
+            b.dmgType = jobDmgType(job);
           }
         }
         const wId = Number(document.getElementById("ocrDualW")?.value) || 0;
@@ -8364,7 +8387,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     b.star = Number(rec.star) || 6;
     b.armyTagOverride = 0;
     b.summonId = "";
-    b.dmgType = job && job.max_white_6star.Magic > job.max_white_6star.AT ? "magic" : "phys";
+    b.dmgType = jobDmgType(job);
     b.skillId = 0; b.passiveSkillIds = []; b.subEnabled = false;
     b.soldierId = SOLDIER_MAP.has(Number(rec.soldierId)) ? Number(rec.soldierId) : 0;
     const eq = rec.equips || {};
@@ -8737,7 +8760,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         </div>
         <button type="button" class="sm ${r.current ? "ghost" : "primary"}" data-own-pick="${i}" ${r.current ? "disabled" : ""}>換上</button>
       </div>`;
-    }).join("") || `<div class="hint" style="padding:18px;text-align:center">沒有符合的裝備。可勾選「包含其他英雄穿著的」。</div>`;
+    }).join("") || `<div class="hint" style="padding:18px;text-align:center">沒有符合的裝備。請調整搜尋文字，或勾選「包含其他英雄穿著的」。</div>`;
   }
 
   function setOwnModal(open) {

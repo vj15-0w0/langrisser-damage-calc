@@ -1739,6 +1739,8 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                 "army_name": army.get("Name", ""),
                 "army_tag": army.get("ArmyTag", 0),
                 "is_melee": bool(j.get("IsMelee")),
+                # 普攻的物魔類型以普攻技能的 IsMagic 為準（白字高低無法判斷索妮婭等混合職業）
+                "atk_magic": bool((skills_by_id.get(j.get("RangeATK_ID") or j.get("MeleeATK_ID")) or {}).get("IsMagic")),
                 "ini": ini,
                 "up": up,
                 "lv70_6star": lv70_6star,
