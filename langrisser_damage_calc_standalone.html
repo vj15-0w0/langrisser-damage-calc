@@ -2317,6 +2317,37 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     builds: [],
   };
 
+  // 阿卡婭專屬「聖靈之觸」給其他英雄攜帶時技能無效，只剩攻擊、智力基礎值；僅提供給有物魔附加機制的英雄
+  const HYBRID_WEAPON_ID = 440;
+  const BLANK_ID_OFFSET = 900000;
+  function addBlankHybridWeapon(data) {
+    const src = (data.equips || []).find(e => e.id === HYBRID_WEAPON_ID);
+    if (!src || data.equips.some(e => e.id === HYBRID_WEAPON_ID + BLANK_ID_OFFSET)) return;
+    data.equips.push(Object.assign({}, src, {
+      id: src.id + BLANK_ID_OFFSET, name: `${src.name}（白板）`, blankOf: src.id, blankOwners: src.hero_ids,
+      hero_ids: [], skill_name: "", skill_desc: "", skill_props: [],
+    }));
+  }
+
+  // 攻擊與智力互相「附加」（非取代）的英雄，天賦或技能皆算
+  function hasHybridAddConversion(hero) {
+    if (!hero) return false;
+    const pair = c => !c.replace && ((c.src === "AT" && c.dst === "Magic") || (c.src === "Magic" && c.dst === "AT"));
+    return (hero.stat_conversions || []).some(pair)
+      || (hero.jobs || []).some(j => (j.talent_conversions || []).some(pair))
+      || (hero.skills || []).some(sid => ((SKILL_MAP.get(Number(sid)) || {}).stat_conversions || []).some(pair));
+  }
+
+  function canUseBlank(eq, hero) {
+    return !!hero && !(eq.blankOwners || []).includes(hero.id) && hasHybridAddConversion(hero);
+  }
+
+  // 裝備庫的專屬武器給其他物魔附加英雄使用時，對應到白板版本
+  function effectiveEquipId(id, hero) {
+    const blank = EQUIP_MAP.get(Number(id) + BLANK_ID_OFFSET);
+    return blank && canUseBlank(blank, hero) ? blank.id : Number(id) || 0;
+  }
+
   function indexGameData(data) {
     GAME = data;
     HERO_MAP = new Map();
@@ -2328,6 +2359,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     RESTRAINT_MAP = new Map();
     if (!data) return;
     for (const h of data.heroes || []) HERO_MAP.set(h.id, h);
+    addBlankHybridWeapon(data);
     for (const e of data.equips || []) EQUIP_MAP.set(e.id, e);
     for (const [k, s] of Object.entries(data.skills || {})) SKILL_MAP.set(Number(k), s);
     for (const s of data.soldiers || []) SOLDIER_MAP.set(s.id, s);
@@ -2864,7 +2896,8 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
           (em.conditions || []).forEach(c => conditions.push(Object.assign({ src: `裝備:${eq.name}` }, c)));
           (em.sliders || []).forEach(sl => addSlider(Object.assign({ src: `裝備:${eq.name}` }, sl)));
         } else if (eq.skill_desc && COND_RX.test(eq.skill_desc)) {
-          const condClauses = eq.skill_desc.split(/[。；;\n]+/).map(s => s.trim()).filter(cl => {
+          // 句首的固定攻智加成（如「智力+8%，使用…時」）已計入常駐，移除後再解析條件
+          const condClauses = eq.skill_desc.split(/[。；;\n]+/).map(s => s.trim().replace(/^(?:攻擊|智力|防禦|魔防|生命)(?:、(?:攻擊|智力|防禦|魔防|生命))*\+\d+%[，,]/, "")).filter(cl => {
             if (!cl || !COND_RX.test(cl)) return false;
             // Skip clauses already extracted from eq.skill_props (e.g. 蒼白之杖/魔導杖 SkillDmgMul, 奇蹟之杖/冰龍霜冠 BFSkillDmgMul)
             if (eff.dmgSkill && /(?:單體|主動)?技能(?:時)?(?:造成)?傷害(?:提升|提高|增加)/.test(cl)) return false;
@@ -3098,6 +3131,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
   }
 
   function canJobUseEquip(eq, hero, job) {
+    if (eq.blankOf && !canUseBlank(eq, hero)) return false;
     if (eq.hero_ids && eq.hero_ids.length) {
       if (!hero || !eq.hero_ids.includes(hero.id)) return false;
     }
@@ -3526,13 +3560,32 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
   }
 
   // ---------------- Game Data Auto-Fill Helpers ----------------
+  // 裝備條件清單已列出的加成（類別 → 數值），避免常駐與條件重複計算
+  function getEquipConditionalValues(eq) {
+    const out = { stat: new Set(), critDmg: new Set(), critRate: new Set(), dmgSkill: new Set(), dmgSkillAoe: new Set(), dmgGen: new Set() };
+    const em = GAME && GAME.mechanics && GAME.mechanics.equips && GAME.mechanics.equips[String(eq.id)];
+    if (!em) return out;
+    for (const m of [...(em.conditions || []), ...(em.sliders || [])]) {
+      for (const e of m.effects || []) {
+        const kind = ["buffPct", "atkPct", "magPct"].includes(e.stat) ? "stat" : e.stat;
+        if (out[kind]) out[kind].add(Number(e.val ?? e.per));
+      }
+    }
+    return out;
+  }
+
   function parseEquipEffects(eq, dmgType, isAoe) {
     let statPct = 0, dmgGen = 0, dmgSkill = 0, dmgSkillAoe = 0, critDmg = 0, critRate = 0;
     const statCode = dmgType === "magic" ? "MagicMul" : "ATMul";
     const desc = eq.skill_desc || "";
+    const cond = getEquipConditionalValues(eq);
 
     for (const p of eq.skill_props || []) {
       const code = p.prop_code || "";
+      const kind = code.includes("CriticalDamage") ? "critDmg" : code.includes("CriticalRate") ? "critRate"
+        : code.includes("BFSkillDmgMul") ? "dmgSkillAoe" : code.includes("SkillDmgMul") ? "dmgSkill"
+        : /(?:ATMul|MagicMul)$/.test(code) ? "stat" : "";
+      if (kind && cond[kind].has(p.value / 100)) continue;
       if (code.endsWith(statCode) || code.endsWith("ATMul") && dmgType === "phys" || code.endsWith("MagicMul") && dmgType === "magic") {
         statPct += p.value / 100;
       } else if (code.includes("CriticalDamage")) {
@@ -3556,14 +3609,14 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     if (uncondText) {
       if (dmgSkillAoe === 0) {
         const mAoe = uncondText.match(/範圍(?:技能)?傷害提升(\d+)%/);
-        if (mAoe) dmgSkillAoe += Number(mAoe[1]);
+        if (mAoe && !cond.dmgSkillAoe.has(Number(mAoe[1]))) dmgSkillAoe += Number(mAoe[1]);
       }
       if (dmgSkill === 0) {
         const mSk = uncondText.match(/(?<!範圍)技能傷害提升(\d+)%/);
-        if (mSk) dmgSkill += Number(mSk[1]);
+        if (mSk && !cond.dmgSkill.has(Number(mSk[1]))) dmgSkill += Number(mSk[1]);
       }
       const mGen = uncondText.match(/造成傷害提升(\d+)%/);
-      if (mGen) dmgGen += Number(mGen[1]);
+      if (mGen && !cond.dmgGen.has(Number(mGen[1]))) dmgGen += Number(mGen[1]);
     }
 
     return { statPct, dmgGen, dmgSkill, dmgSkillAoe, critDmg, critRate };
@@ -4349,7 +4402,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
 
       const makeEqOpts = (slot, curId) => {
         const exSet = new Set(hero ? hero.exclusive_equips : []);
-        const list = GAME.equips.filter(e => e.slot === slot && (e.rank == null || e.rank >= 4 || e.whitelisted_sr) && (b.showAllEquips || canJobUseEquip(e, hero, curJob)));
+        const list = GAME.equips.filter(e => e.slot === slot && (e.rank == null || e.rank >= 4 || e.whitelisted_sr) && (e.blankOf ? canJobUseEquip(e, hero, curJob) : (b.showAllEquips || canJobUseEquip(e, hero, curJob))));
         list.sort((a, c) => (exSet.has(c.id) ? 1 : 0) - (exSet.has(a.id) ? 1 : 0) || c.rank - a.rank);
         return {
           count: list.length,
@@ -4421,6 +4474,8 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
         if (eq && eq.skill_desc) {
           const ei = eq.icon ? `<img class="info-ico" src="${ICON_BASE}${encodeURIComponent(eq.icon)}.webp" alt="" loading="lazy" onerror="this.remove()">` : "";
           infoParts.push(`<div class="info-line">${ei}<div><span class="tag">${eq.slot_name}</span><b>${eq.name}</b>：${eq.skill_desc}</div></div>`);
+        } else if (eq && eq.blankOf) {
+          infoParts.push(`<div class="info-line"><div><span class="tag">${eq.slot_name}</span><b>${eq.name}</b>：${(eq.blankOwners || []).map(id => (HERO_MAP.get(id) || {}).name).filter(Boolean).join("、")}專屬，其他英雄攜帶時技能無效，只計算攻擊與智力基礎值。</div></div>`);
         }
       }
       if (activeSm) {
@@ -8397,7 +8452,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     b.skillId = 0; b.passiveSkillIds = []; b.subEnabled = false;
     b.soldierId = SOLDIER_MAP.has(Number(rec.soldierId)) ? Number(rec.soldierId) : 0;
     const eq = rec.equips || {};
-    b.eqWeapon = eq.w ? eq.w.id : 0;
+    b.eqWeapon = eq.w ? effectiveEquipId(eq.w.id, hero) : 0;
     b.eqArmor = eq.a ? eq.a.id : 0;
     b.eqHelm = eq.h ? eq.h.id : 0;
     b.eqAcc = eq.o ? eq.o.id : 0;
@@ -8632,7 +8687,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     const id = Number(b[OWN_SLOTS[k].field]) || 0;
     const cur = getBuildGearCfg(b).enchant[k];
     if (!id) return sameEnchant(cur, {}) ? null : undefined;
-    const fits = x => x && (Number(x.id) === id || Number(x.id) + 10000 === id) && sameEnchant(cur, projectEnchant(x.enchant, k, dmgType));
+    const fits = x => x && (Number(x.id) === id || Number(x.id) + 10000 === id || Number(x.id) + BLANK_ID_OFFSET === id) && sameEnchant(cur, projectEnchant(x.enchant, k, dmgType));
     const picked = (b.gearPick || {})[k];
     if (fits(picked)) return picked;
     return inv.find(x => Number(x.heroId) === Number(b.heroId) && fits(x));
@@ -8672,7 +8727,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
         ? keys.reduce((t, x) => t + num(next[x], from), 0)
         : Math.max(0, (Number(g.defGear[to]) || 0) + num(item, from) - num(worn[k], from));
     }
-    b[OWN_SLOTS[k].field] = Number(item.id);
+    b[OWN_SLOTS[k].field] = effectiveEquipId(item.id, HERO_MAP.get(Number(b.heroId)));
     g.enchant[k] = projectEnchant(item.enchant, k, b.dmgType);
     g.enchantScale = "custom";
     b.gearPick = { ...(b.gearPick || {}), [k]: { id: Number(item.id), level: item.level, resonance: item.resonance, enchant: item.enchant } };
@@ -8692,7 +8747,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     const src = JSON.stringify(b);
     const rows = [];
     for (const item of inv) {
-      const eq = EQUIP_MAP.get(Number(item.id));
+      const eq = EQUIP_MAP.get(effectiveEquipId(item.id, hero));
       if (!eq || eq.slot !== slot) continue;
       const cur = worn[k];
       const current = !!cur && (cur === item || (cur.id === item.id && cur.level === item.level && cur.resonance === item.resonance && JSON.stringify(cur.enchant) === JSON.stringify(item.enchant)));
