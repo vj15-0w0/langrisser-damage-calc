@@ -7121,23 +7121,30 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     return ratio * 60 + biHits * 25 + charHits * 4;
   }
 
-  function fuzzyMatchHeroByTalent(talentText) {
-    if (!GAME || !GAME.heroes || !talentText) return null;
+  function matchHeroAndJobHybrid(talentText, stats) {
+    if (!GAME || !GAME.heroes) return null;
+    const atkW = Number(stats && stats.atkW) || 0;
+    const magW = Number(stats && stats.magW) || 0;
+    const dexW = Number(stats && stats.dexW) || 0;
+    const hasStats = atkW >= 100 && magW >= 100;
     let best = null;
     for (const h of GAME.heroes) {
-      if (h.talent_name) {
-        const sc = zhOverlapScore(talentText, h.talent_name);
-        if (!best || sc > best.score) {
-          const defJob = h.jobs.find(j => !j.is_sp) || h.jobs[0];
-          best = { score: sc, heroId: h.id, jobConnId: defJob ? defJob.conn_id : 0, label: `${h.name} (${h.talent_name})` };
-        }
-      }
+      const baseTScore = h.talent_name ? zhOverlapScore(talentText, h.talent_name) : 0;
       for (const j of h.jobs || []) {
-        if (j.talent_name) {
-          const sc = zhOverlapScore(talentText, j.talent_name);
-          if (!best || sc > best.score) {
-            best = { score: sc, heroId: h.id, jobConnId: j.conn_id, label: `${h.name} ${j.name} (${j.talent_name})` };
-          }
+        const tScore = j.talent_name ? Math.max(zhOverlapScore(talentText, j.talent_name), baseTScore * 0.4) : baseTScore;
+        let statScore = 0;
+        if (hasStats && j.max_white_6star) {
+          const w = j.max_white_6star;
+          const dAt = Math.abs((Number(w.AT) || 0) - atkW);
+          const dMag = Math.abs((Number(w.Magic) || 0) - magW);
+          const dDex = dexW > 0 ? Math.abs((Number(w.DEX) || 0) - dexW) : 0;
+          const err = dAt + dMag + dDex * 2;
+          if (err <= 60) statScore = Math.max(0, 140 - err * 2.2);
+          else if (err <= 120) statScore = Math.max(0, 40 - (err - 60) * 0.6);
+        }
+        const total = statScore + tScore * 0.9;
+        if (!best || total > best.score) {
+          best = { score: total, heroId: h.id, jobConnId: j.conn_id, label: `${h.name} ${j.name}` };
         }
       }
     }
@@ -7182,25 +7189,32 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     return (na > 0 && nb > 0) ? dot / Math.sqrt(na * nb) : 0;
   }
 
-  async function matchEquipHybrid(img, slot, ocrText, preferSp) {
+  async function matchEquipHybrid(img, slot, ocrText, preferSp, matchedHeroId = 0, matchedJobConnId = 0, rowBand = null) {
     if (!GAME || !GAME.equips) return 0;
     const pool = GAME.equips.filter(e => e.slot === slot);
-    // Crop inner equip icon square (excluding SSR border & bottom stars)
-    const y0s = [0.112, 0.312, 0.512, 0.712];
-    const y0 = y0s[slot] ?? 0.112;
-    let cropRgba = null;
+    const hero = matchedHeroId ? HERO_MAP.get(matchedHeroId) : null;
+    const job = hero ? (hero.jobs.find(j => j.conn_id === matchedJobConnId) || hero.jobs[0]) : null;
+    const exclSet = new Set((hero && hero.exclusive_equips) || []);
+    // Anchor equip icon top to dynamically detected ribbon top & evaluate a 3x3 shift grid for crop invariance
+    const fallbackY0s = [0.112, 0.312, 0.512, 0.712];
+    const y0Base = (rowBand && rowBand[0] > 0.05) ? (rowBand[0] - 0.022) : (fallbackY0s[slot] ?? 0.112);
+    const sw = img.naturalWidth || img.width || 1;
+    const sh = img.naturalHeight || img.height || 1;
+    const shiftedCrops = [];
     try {
       const cv = document.createElement("canvas");
       cv.width = 24; cv.height = 24;
       const ctx = cv.getContext("2d", { willReadFrequently: true });
-      const sw = img.naturalWidth || img.width || 1;
-      const sh = img.naturalHeight || img.height || 1;
-      ctx.drawImage(img, sw * 0.205, sh * y0, sw * 0.183, sh * 0.140, 0, 0, 24, 24);
-      cropRgba = ctx.getImageData(0, 0, 24, 24).data;
-    } catch { cropRgba = null; }
+      for (const dx of [-0.012, 0, 0.012]) {
+        for (const dy of [-0.008, 0, 0.008]) {
+          ctx.clearRect(0, 0, 24, 24);
+          ctx.drawImage(img, sw * (0.205 + dx), sh * (y0Base + dy), sw * 0.183, sh * 0.140, 0, 0, 24, 24);
+          shiftedCrops.push(ctx.getImageData(0, 0, 24, 24).data);
+        }
+      }
+    } catch {}
 
-    // Deduplicate icons by stem so we load each icon once in parallel
-    const iconDataList = cropRgba
+    const iconDataList = shiftedCrops.length
       ? await Promise.all(pool.map(eq => loadEquipIconRgba24(eq.icon)))
       : pool.map(() => null);
 
@@ -7210,17 +7224,34 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       const ocrSc = zhOverlapScore(ocrText, eq.name);
       let iconSc = 0;
       const rpx = iconDataList[idx];
-      if (cropRgba && rpx) {
-        const rv = [], cv = [];
+      if (shiftedCrops.length && rpx) {
+        const maskIdx = [];
+        const rv = [];
         for (let i = 0; i < rpx.length; i += 4) {
           if (rpx[i + 3] > 140) {
+            maskIdx.push(i);
             rv.push(rpx[i], rpx[i + 1], rpx[i + 2]);
-            cv.push(cropRgba[i], cropRgba[i + 1], cropRgba[i + 2]);
           }
         }
-        iconSc = Math.max(0, normDot(rv, cv)) * 100;
+        if (rv.length >= 30) {
+          let maxDot = 0;
+          for (const cpx of shiftedCrops) {
+            const cv = [];
+            for (const i of maskIdx) cv.push(cpx[i], cpx[i + 1], cpx[i + 2]);
+            const d = normDot(rv, cv);
+            if (d > maxDot) maxDot = d;
+          }
+          iconSc = maxDot * 100;
+        }
       }
-      const total = iconSc + ocrSc * 0.85;
+      let fitBonus = 0;
+      if (hero && job) {
+        if (exclSet.has(eq.id)) fitBonus += 24;
+        else if (typeof canJobUseEquip === "function") {
+          fitBonus += canJobUseEquip(eq, hero, job) ? 14 : -18;
+        }
+      }
+      const total = iconSc + ocrSc * 0.9 + fitBonus;
       if (!best || total > best.score) best = { score: total, eq, iconSc, ocrSc };
     }
     if (!best || best.score < 22) return 0;
@@ -7412,11 +7443,6 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
         const tRes = await worker.recognize(talentCv);
         const tText = (tRes.data && tRes.data.text) || "";
         rawParts.push("=== 天賦名稱 ===\n" + tText.trim());
-        const matchedHero = fuzzyMatchHeroByTalent(tText);
-        if (matchedHero) {
-          ocrDualState.heroId = matchedHero.heroId;
-          ocrDualState.jobConnId = matchedHero.jobConnId;
-        }
         // Row-by-row pure digit OCR via dedicated eng digit worker (never mutates chi_tra worker!)
         const digitWorker = await getDigitOcrWorker(msg => { if (stEl) stEl.textContent = msg; });
         const statBands = detectHeroStatRowBands(ocrHeroImg);
@@ -7441,6 +7467,12 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
           statLog.push(`${rs.label}: ${ocrDualState[rs.key + "W"]} + ${ocrDualState[rs.key + "G"]}`);
         }
         rawParts.push("=== 英雄屬性 ===\n" + statLog.join("\n"));
+        // Match Hero + Job using BOTH Talent OCR and exact 6★ White-Stat fingerprint (AT/Magic/DEX)!
+        const matchedHero = matchHeroAndJobHybrid(tText, ocrDualState);
+        if (matchedHero) {
+          ocrDualState.heroId = matchedHero.heroId;
+          ocrDualState.jobConnId = matchedHero.jobConnId;
+        }
       }
       if (ocrEquipImg) {
         if (stEl) stEl.textContent = "正在辨識 ② 裝備一覽（4 件裝備、SP 標記與附魔色系）…";
@@ -7454,7 +7486,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
           const r = await worker.recognize(cv);
           const txt = ((r.data && r.data.text) || "").trim();
           const isSp = detectSpPurpleBadge(ocrEquipImg, i);
-          const eid = await matchEquipHybrid(ocrEquipImg, i, txt, isSp);
+          const eid = await matchEquipHybrid(ocrEquipImg, i, txt, isSp, ocrDualState.heroId, ocrDualState.jobConnId, rowBands[i]);
           if (eid) ocrDualState[eqKeys[i]] = eid;
           const matchedEq = eid ? EQUIP_MAP.get(eid) : null;
           eqLines.push(`${slotLabels[i]}: "${txt.replace(/\s+/g, "")}"${isSp ? " [SP]" : ""} -> ${matchedEq ? matchedEq.name : "(未匹配)"}`);
@@ -7494,6 +7526,68 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     }
   }
 
+  function extractParchmentCard(img) {
+    const sw0 = img.naturalWidth || img.width || 1;
+    const sh0 = img.naturalHeight || img.height || 1;
+    if (sw0 / sh0 < 1.02) return img; // Already cropped portrait panel
+    const sw = 400;
+    const sh = Math.max(80, Math.round(400 * sh0 / sw0));
+    const scanCv = document.createElement("canvas");
+    scanCv.width = sw; scanCv.height = sh;
+    const sctx = scanCv.getContext("2d", { willReadFrequently: true });
+    sctx.drawImage(img, 0, 0, sw, sh);
+    const px = sctx.getImageData(0, 0, sw, sh).data;
+    const isParch = (i) => {
+      const r = px[i], g = px[i + 1], b = px[i + 2];
+      return r > 198 && g > 183 && b > 148 && r >= g && g >= b - 6 && (r - b) >= 12 && (r - b) <= 72;
+    };
+    const yA = Math.round(sh * 0.06), yB = Math.round(sh * 0.94);
+    const colD = new Float32Array(sw);
+    for (let x = 0; x < sw; x++) {
+      let c = 0;
+      for (let y = yA; y < yB; y++) if (isParch((y * sw + x) * 4)) c++;
+      colD[x] = c / Math.max(1, yB - yA);
+    }
+    const xMin = Math.round(sw * 0.32), xMax = Math.round(sw * 0.95);
+    const blocks = [];
+    let st = -1;
+    for (let x = xMin; x < xMax; x++) {
+      if (colD[x] > 0.06) { if (st < 0) st = x; }
+      else if (st >= 0) { if (x - st > sw * 0.18) blocks.push([st, x]); st = -1; }
+    }
+    if (st >= 0 && xMax - st > sw * 0.18) blocks.push([st, xMax]);
+    let bx0 = Math.round(sw * 0.48), bx1 = Math.round(sw * 0.88);
+    if (blocks.length) [bx0, bx1] = blocks[blocks.length - 1];
+
+    const rowD = new Float32Array(sh);
+    for (let y = 0; y < sh; y++) {
+      let c = 0;
+      for (let x = bx0; x < bx1; x++) if (isParch((y * sw + x) * 4)) c++;
+      rowD[y] = c / Math.max(1, bx1 - bx0);
+    }
+    let yStart = 0;
+    const topLim = Math.round(sh * 0.06);
+    for (let y = 0; y < topLim; y++) if (rowD[y] < 0.05) yStart = y + 1;
+    let by0 = -1, by1 = -1;
+    for (let y = yStart; y < sh; y++) {
+      if (rowD[y] > 0.05) { if (by0 < 0) by0 = y; by1 = y + 1; }
+    }
+    if (by0 < 0) { by0 = Math.round(sh * 0.04); by1 = Math.round(sh * 0.98); }
+    const bw = bx1 - bx0, bh = by1 - by0;
+    const rx0 = Math.max(0, (bx0 - bw * 0.032) / sw);
+    const rx1 = Math.min(1, (bx1 + bw * 0.045) / sw);
+    const ry0 = Math.max(0, (by0 - bh * 0.015) / sh);
+    const ry1 = Math.min(1, (by1 + bh * 0.012) / sh);
+
+    const cx = Math.round(sw0 * rx0), cy = Math.round(sh0 * ry0);
+    const cw = Math.max(20, Math.round(sw0 * (rx1 - rx0)));
+    const ch = Math.max(20, Math.round(sh0 * (ry1 - ry0)));
+    const outCv = document.createElement("canvas");
+    outCv.width = cw; outCv.height = ch;
+    outCv.getContext("2d").drawImage(img, cx, cy, cw, ch, 0, 0, cw, ch);
+    return outCv;
+  }
+
   function classifyLangrisserPanel(img) {
     // Hero panel has a large dark-brown Talent box at y=0.60..0.70, x=0.30..0.80 (avg lum < 115);
     // Equip overview has light parchment ("Lv. 50/50") in that exact region (avg lum > 170).
@@ -7510,16 +7604,17 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     const url = URL.createObjectURL(blob);
     const img = new Image();
     img.onload = () => {
-      const target = which === "auto" ? classifyLangrisserPanel(img) : which;
+      const card = extractParchmentCard(img);
+      const target = which === "auto" ? classifyLangrisserPanel(card) : which;
       if (target === "hero") {
-        ocrHeroImg = img;
+        ocrHeroImg = card;
         const th = document.getElementById("ocrHeroThumb");
         if (th) { th.src = url; th.style.display = ""; }
         const h = document.getElementById("ocrHeroHint");
         if (h) h.textContent = "✓ 已自動辨識為「英雄面板」";
         document.getElementById("ocrSlotHero")?.classList.add("filled");
       } else {
-        ocrEquipImg = img;
+        ocrEquipImg = card;
         const th = document.getElementById("ocrEquipThumb");
         if (th) { th.src = url; th.style.display = ""; }
         const h = document.getElementById("ocrEquipHint");
