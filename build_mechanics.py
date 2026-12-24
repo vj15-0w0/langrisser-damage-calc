@@ -696,6 +696,9 @@ def melee_free(desc):
                 return "在水中時"
             if "被攻擊" in cl[:m.start()]:
                 return "被攻擊時"
+            terrain = re.match(r"在「樹林」.*?時", cl)
+            if terrain:
+                return terrain.group(0)
             return True
     return False
 

@@ -9195,7 +9195,8 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       cur: Math.min(x.max, Math.max(0, Number(solOpt(b).sliders[id] ?? (/生命越高|血量越高/.test(x.desc) ? x.max : 0)))) });
     (t.sliders || []).forEach(x => pushSlider("特性", `${sol.id}:${x.id}`, x));
     // 同一前提已有加成條件（如「在水中時」）就併在一起，不用勾兩次
-    const wet = sol.melee_free === "在水中時" && out.conditions.find(c => /^(?:進入戰鬥前)?在水中(?:時|：)/.test(c.cond));
+    const wet = typeof sol.melee_free === "string" && out.conditions.find(c => c.src === "特性" && (c.cond === sol.melee_free
+      || (sol.melee_free === "在水中時" && /^(?:進入戰鬥前)?在水中(?:時|：)/.test(c.cond))));
     if (wet) Object.assign(wet, { meleeFree: true, desc: /近戰傷害減免/.test(wet.desc) ? wet.desc : `${wet.desc}，且不受近戰傷害減免` });
     else if (typeof sol.melee_free === "string") push("特性", `${sol.id}:mf`, sol.melee_free, `${sol.melee_free}，不受近戰傷害減免`, [], { meleeFree: true });
     for (const q of ((GAME.soldier_tech || {})[String(sol.army_id)] || {}).conditions || []) {
@@ -9255,24 +9256,27 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     return { passives: m.passives.filter(ok), conditions: m.conditions.filter(ok), sliders: m.sliders };
   }
 
-  // 英雄天賦、裝備、被動寫明「部隊」不受近戰傷害減免，或所用技能本身不受影響；其他有條件的情況由使用者手動指定
+  // 技能寫「該技能不會受到近戰傷害減免」只對英雄有效，遠程士兵照吃 ×0.7。
+  // 例外是拆包 buff 帶有整個部隊的豁免標籤（FightTags 13），光看說明分不出來：
+  // 靈魂戰慄、蒼炎之刺、騎槍炮、念能爆破、無聲刃吻。條件型（如神滅斬）由使用者手動指定。
+  const SOL_MELEE_FREE_SKILLS = new Set([12298, 12434, 12549, 12625, 13021]);
+  // 傑利奧魯&蕾拉的天賦沒寫「部隊」，但拆包的 buff 是整個部隊
+  const SOL_MELEE_FREE_TALENTS = new Set([38]);
   function getHeroMeleeFree(b) {
     const hero = HERO_MAP.get(Number(b.heroId));
-    const always = t => String(t || "").split(/[。\n]/).some(cl => /部隊(?:攻擊)?不會?受到?近戰傷害減免/.test(cl)
-      && !/時|狀態|形態|反之|如果|若/.test(cl.replace(/周圍3格內有敵軍時/, "").replace(/，受到傷害後.*$/, "")));
-    if (hero && always(hero.talent_desc)) return "英雄天賦";
+    const always = t => String(t || "").split(/[。\n]/).some(cl => /部隊(?:攻擊)?不會?受到?近戰(?:傷害|攻擊)減免/.test(cl)
+      && !/時|狀態|形態|反之|如果|若|使用|持續|機率/.test(cl.replace(/周圍3格內有敵軍時/, "").replace(/，受到傷害後.*$/, "")));
+    if (hero && (SOL_MELEE_FREE_TALENTS.has(Number(hero.id)) || always(hero.talent_desc))) return "英雄天賦";
     for (const id of [b.eqWeapon, b.eqArmor, b.eqHelm, b.eqAcc]) {
       const e = EQUIP_MAP.get(Number(id));
       if (e && always(e.skill_desc)) return e.name;
     }
     for (const id of b.passiveSkillIds || []) {
       const p = SKILL_MAP.get(Number(id));
-      if (p && always(p.desc)) return p.name;
+      if (p && !p.is_attack && always(p.desc)) return p.name;
     }
-    const sk = b.skillId ? SKILL_MAP.get(Number(b.skillId)) : null;
-    if (!sk || !sk.is_attack) return "";
-    const d = String(sk.desc || "");
-    return /（[^（）]*近戰傷害減免[^（）]*）/.test(d) || d.split(/[。\n]/).some(cl => /近戰傷害減免/.test(cl) && !/如果|若|狀態|被攻擊|處於|\[被動\]/.test(cl)) ? sk.name : "";
+    const sk = SOL_MELEE_FREE_SKILLS.has(Number(b.skillId)) ? SKILL_MAP.get(Number(b.skillId)) : null;
+    return sk ? sk.name : "";
   }
 
   function getSoldierBonus(b, sol) {
