@@ -447,3 +447,350 @@ if __name__ == "__main__":
             print("  SP sliders:", [(s["name"], s["max"], s["effects"]) for s in hm["sp"]["sliders"]])
     print("\n=== 破霄衝雲擊 (13189) ===")
     print(m["skills"].get("13189"))
+
+
+# ---------------------------------------------------------------------------
+# 士兵適用範圍：依拆包 Hero*/Soldier* 欄位標示每項效果給誰
+#   who: both 英雄與士兵 / hero 只有英雄 / sol 只有士兵 / enemy 掛在敵軍身上（雙方攻擊都受益）
+#   whoSrc: data 數值與欄位相符 / kind 同類欄位一致 / text 依說明文字 / guess 無法判定，先當只有英雄
+# ---------------------------------------------------------------------------
+_ATTACH = {7, 8, 23, 27, 33, 34, 38, 40, 49, 52, 72, 73, 89, 91, 94, 101, 103, 116, 125, 137, 143, 144,
+           145, 146, 148, 154, 160, 166, 171, 174, 178, 184, 202, 203}
+_CAST = {28, 51, 93, 104, 145, 150}
+_OWN = {
+    "at": (("ATMul", "AllMul"), ("ATMul", "AllMul")),
+    "mg": (("MagicMul", "AllMul"), ("ATMul", "AllMul")),  # 士兵沒有智力，魔法兵同樣吃攻擊
+    "dmg": (("PsyDmgMul", "MagicDmgMul", "RangeDmgMul"),) * 2,
+    "sk": (("BFSkillDmgMul", "SkillDmgMul", "RealSkillDmgMul"),) * 2,
+    "cr": (("CriticalRateAdd",),) * 2,
+    "cd": (("CriticalDamageAdd",),) * 2,
+    "ig": (("IgnoreDFMul",),) * 2,
+}
+_RECV = {"dmg": ("PsyDmgRecvMul", "MagicDmgRecvMul"), "cr": ("RecvCriticalRateAdd",),
+         "cd": ("RecvCriticalDmgAdd",), "sk": ("RecvBFSkillDmgMul",)}
+_STAT_KIND = {
+    "buffPctPhys": ("at",), "atkPct": ("at",), "buffPctMag": ("mg",), "magPct": ("mg",), "buffPct": ("at", "mg"),
+    "dmgGen": ("dmg",), "dmgPhys": ("dmg",), "dmgMag": ("dmg",), "dmgSkill": ("sk",), "dmgSkillAoe": ("sk",),
+    "critRate": ("cr",), "critDmg": ("cd",), "defIgnore": ("ig",), "defIgnorePhys": ("ig",), "defIgnoreMag": ("ig",),
+}
+
+
+def _ints(v):
+    v = v if isinstance(v, list) else [v]
+    return [x for x in v if isinstance(x, int)]
+
+
+def skill_buff_ids(sk):
+    return [x for f in ("PassiveBuffs_ID", "SelfBuffs_ID", "CombatBuffs_ID", "Buffs_ID", "TargetBuffs_ID")
+            for x in _ints((sk or {}).get(f))]
+
+
+def collect_buff_rows(bids, buffs, skills, prop_enum, seen=None, depth=0):
+    """展開 buff 與其附加的 buff，回傳每個 buff 的 {屬性: 數值}。"""
+    seen = set() if seen is None else seen
+    out = []
+    for bid in bids:
+        if bid in seen or depth > 5 or bid not in buffs:
+            continue
+        seen.add(bid)
+        b = buffs[bid]
+        vals = {}
+        for i in range(1, 7):
+            name = str(prop_enum.get(b.get(f"Property{i}_ID"), "")).replace("PropertyModifyType_", "")
+            if name:
+                vals.setdefault(name, b.get(f"Property{i}_Value") or 0)
+        if vals:
+            out.append(vals)
+        # 依格數／距離／地形成長的類型：屬性編號在 Param5，每單位數值與上限在 Param1、Param2
+        grow = b.get("BuffTypeParam5")
+        if isinstance(grow, int) and grow in prop_enum and b.get("BuffType") not in _ATTACH:
+            name = str(prop_enum[grow]).replace("PropertyModifyType_", "")
+            out += [{name: abs(x)} for x in (b.get("BuffTypeParam1"), b.get("BuffTypeParam2")) if isinstance(x, int) and x]
+        refs = [x for f in ("BuffTypeParam2", "BuffTypeParam4", "BuffTypeParam5", "BuffTypeParam6")
+                for x in _ints(b.get(f)) if x > 1000 and x not in (10001, 10002, 10003)]
+        if b.get("BuffType") in _ATTACH:
+            out += collect_buff_rows(refs, buffs, skills, prop_enum, seen, depth + 1)
+        if b.get("BuffType") in _CAST:
+            for sid in refs + _ints(b.get("BuffTypeParam1")):
+                if sid in skills and ("s", sid) not in seen:
+                    seen.add(("s", sid))
+                    out += collect_buff_rows(skill_buff_ids(skills[sid]), buffs, skills, prop_enum, seen, depth + 1)
+    return out
+
+
+def judge_scope(stat, vals, rows, text):
+    if "Debuff" in stat or stat == "enemyRestrainDef":
+        return "enemy", "data"
+    if stat in ("multAdd", "critOverflowToDmgGenCap"):
+        return "hero", "data"
+    exact, kind = set(), set()
+    for v in rows:
+        for k in _STAT_KIND.get(stat, ()):
+            hn, sn = _OWN[k]
+            h = [v[f"Hero{q}_{n}"] for q in (1, 2) for n in hn if f"Hero{q}_{n}" in v]
+            s = [v[f"Soldier{q}_{n}"] for q in (1, 2) for n in sn if f"Soldier{q}_{n}" in v]
+            e = [v[f"{w}2_{n}"] for w in ("Hero", "Soldier") for n in _RECV.get(k, ()) if f"{w}2_{n}" in v]
+            w = "both" if h and s else "hero" if h else "sol" if s else None
+            if w:
+                kind.add(w)
+                if any(x in vals for x in h + s):
+                    exact.add(w)
+                    if len(exact & {"hero", "sol"}) == 2:  # 英雄與士兵拆成兩個 buff
+                        exact = (exact - {"hero", "sol"}) | {"both"}
+            if any(x in vals for x in e):
+                exact.add("enemy")
+    own = exact - {"enemy"}
+    if "both" in own:
+        own = {"both"}
+    if len(own) == 1 and ("enemy" not in exact or not re.search(r"敵(?:軍|方|受)|目標.{0,6}(?:遭受|受到)", text)):
+        return own.pop(), "data"
+    if exact == {"enemy"}:
+        return "enemy", "data"
+    if stat in ("dmgSkill", "dmgSkillAoe"):
+        return "hero", "kind"  # 技能增傷沒有士兵欄位
+    if re.search(r"(?:敵軍|敵方|目標|敵)(?:部隊)?[^，。；]{0,8}(?:遭受|受到|受)[^，。；]{0,12}(?:傷害|暴|傷)", text):
+        return "enemy", "text"
+    if re.search(r"(?:^|[，。、：:時則使軍])士兵[^，。；交]{0,12}(?:提升|提高|增加|\+)", text) and "英雄" not in text:
+        return "sol", "text"
+    if re.search(r"英雄[^，。；]{0,10}(?:提升|提高|增加|\+)", text):
+        return "hero", "text"
+    if re.search(r"(?:遭受|受到來自|受到[^，。；]{1,8}攻擊時遭受)[^，。；]{0,10}傷害[^，。；]{0,3}(?:增加|提升)|受暴率|雙防降低", text):
+        return "enemy", "text"
+    if len(kind) == 1:
+        return kind.pop(), "kind"
+    # 同類項目在拆包中全數為英雄與士兵同時加成（全屬性／攻智 60 餘項無例外）
+    if stat == "buffPct" or "全屬性" in text or re.search(r"剋制(?:關係)?的部隊交戰時[^。；]*傷害", text):
+        return "both", "rate"
+    if "部隊" in text and re.search(r"部隊[^，。；]{0,10}(?:提升|提高|增加|\+)", text):
+        return "both", "text"
+    return "hero", "guess"
+
+
+def annotate_scope(entry, rows, more=None):
+    if not entry:
+        return
+    for key in ("passives", "conditions", "sliders"):
+        for it in entry.get(key) or []:
+            text = " ".join(str(it.get(k) or "") for k in ("desc", "label", "name"))
+            for e in it.get("effects") or ([it] if it.get("stat") else []):
+                base = float(e.get("val", e.get("per", 0)) or 0)
+                vals = {round(base * 100)}
+                if "per" in e:
+                    vals.add(round(base * 100 * float(it.get("max") or 1)))
+                full = text + " " + str(e.get("label") or "")
+                e["who"], e["whoSrc"] = judge_scope(e["stat"], vals, rows, full)
+                if e["whoSrc"] == "guess" and more:
+                    for extra in more(re.findall(r"\[([^\[\]]{2,8})\]", full)):
+                        w, src = judge_scope(e["stat"], vals, extra, full)
+                        if src == "data":
+                            e["who"], e["whoSrc"] = w, "family"
+                            break
+
+
+_TRAIT_RE = re.compile(
+    r"((?:(?:造成)?(?:攻擊力?|防禦|魔防|攻防|暴擊率|暴擊傷害|暴擊|傷害|生命|全屬性)(?:[、，與和]|各)*)+)"
+    r"(?:都|各|額外)*(?:提升|提高|增加)(\d+)%")
+
+
+def parse_soldier_trait(desc):
+    """把士兵特性文字拆成常駐／條件／每格三類，只留影響士兵輸出的項目。"""
+    out = {"passives": [], "conditions": [], "sliders": []}
+    for ci, cl in enumerate(x.strip() for x in re.split(r"[。；\n]+", desc or "") if x.strip()):
+        head = ""
+        for m in _TRAIT_RE.finditer(cl):
+            pre = cl[:m.start()]
+            tail = re.split(r"[，]", pre)[-1]
+            if re.search(r"遭受[^，]{0,8}$|治療[^，]*$|科技", tail) or re.search(r"敵軍[^，]*$", tail) and "使" in tail:
+                continue
+            words, val = m.group(1).replace("攻擊造成", "造成"), float(m.group(2))
+            effs = []
+            if re.search(r"攻擊|攻防|全屬性", words):
+                effs.append({"stat": "buffPct", "val": val})
+            if re.search(r"暴擊率|暴擊(?=[、，與和]|$)", words):
+                effs.append({"stat": "critRate", "val": val})
+            if "暴擊傷害" in words:
+                effs.append({"stat": "critDmg", "val": val})
+            if re.search(r"(?<!暴擊)傷害", words):
+                effs.append({"stat": "dmgGen", "val": val})
+            if not effs:
+                continue
+            for e in effs:
+                e["who"] = "sol"
+            cond = re.sub(r"[，、]?(?:士兵|部隊|使得士兵|則士兵|此時)?$", "", pre).strip("，、 ")
+            cond = re.sub(r"(?:士兵|部隊)?(?:攻擊|防禦|魔防|暴擊率|生命|遭受|造成)[^，]*?(?:提升|降低)\d+%[，、]?(?:且|並|與)?", "", cond).strip("，、 ")
+            cond = cond or (head if "額外" in cl[m.start():m.end() + 2] else "")
+            head = cond or head
+            per = re.search(r"每(?:移動)?(?:一|1|有一|間隔1|相距1|與敵軍相距1|與敵軍每間隔1)?[格個]|每有一個|每移動一格|每相距|每與敵軍|每間隔", cond)
+            if per:
+                cap = re.search(r"(?:上限|最大|最多|最高)(?:提升)?(\d+)%", cl[m.end():])
+                out["sliders"].append({"id": f"c{ci}_{m.start()}", "desc": cl, "unit": "個" if "強化" in cond else "格",
+                                       "max": max(1, round(int(cap.group(1)) / val)) if cap else 5,
+                                       "effects": [{"stat": e["stat"], "per": e["val"], "who": "sol"} for e in effs]})
+            elif cond:
+                out["conditions"].append({"id": f"c{ci}_{m.start()}", "cond": cond, "desc": cl, "effects": effs})
+            else:
+                out["passives"] += [dict(e, desc=cl) for e in effs]
+        for m in re.finditer(r"(士兵|部隊)?(?:此次戰鬥)?無視敵軍(\d+)%的?(?:防禦|魔防)", cl):
+            who = "both" if m.group(1) != "士兵" else "sol"
+            out["conditions"].append({"id": f"c{ci}_ig", "cond": cl[:m.start()].strip("，、 "), "desc": cl,
+                                      "effects": [{"stat": "defIgnore", "val": float(m.group(2)), "who": who}]})
+    return out
+
+
+def _p(stat, val):
+    return {"stat": stat, "val": float(val), "who": "sol"}
+
+
+def _c(key, cond, *effs):
+    return {"id": f"x_{key}", "cond": cond, "desc": cond, "effects": [_p(a, b) for a, b in effs]}
+
+
+def _s(key, name, unit, mx, *effs):
+    return {"id": f"x_{key}", "desc": name, "unit": unit, "max": mx,
+            "effects": [{"stat": a, "per": float(b), "who": "sol"} for a, b in effs]}
+
+
+# 文字不規則（效果翻倍、血量越高、額外提升省略主詞）的特性，數值依拆包 buff 補正
+TRAIT_ADD = {
+    136: {"conditions": [_c("weak", "目標擁有弱化效果：攻擊再 +15%", ("buffPct", 15)),
+                         _c("weak_act", "主動攻擊且目標擁有弱化效果：傷害再 +15%", ("dmgGen", 15))]},
+    247: {"conditions": [_c("alone", "周圍 1 格沒有友軍：攻擊再 +20%", ("buffPct", 20))]},
+    252: {"conditions": [_c("clean", "進入戰鬥時自身沒有弱化效果：傷害再 +20%", ("dmgGen", 20))]},
+    515: {"conditions": [_c("water", "在水中：攻擊再 +15%", ("buffPct", 15)),
+                         _c("water_ig", "在水中且主動攻擊水中的敵軍：無視防禦再 +10%", ("defIgnore", 10))]},
+    818: {"sliders": [_s("dist", "與敵軍間隔格數", "格", 3, ("buffPct", 5))]},
+    5130: {"sliders": [_s("hp", "士兵血量越高，攻擊與傷害越高（最大 30%）", "階", 3, ("buffPct", 10), ("dmgGen", 10))]},
+    5203: {"sliders": [_s("hp", "士兵生命越高，攻擊越高（最大 45%）", "階", 3, ("buffPct", 15))]},
+    5210: {"conditions": [_c("hp80", "士兵生命高於 80%：攻擊再 +20%", ("buffPct", 20))]},
+    5237: {"conditions": [_c("hp", "敵軍生命百分比低於或等於本部隊：攻擊再 +15%", ("buffPct", 15))]},
+    5511: {"conditions": [_c("water", "進入戰鬥前在水中：攻擊再 +15%", ("buffPct", 15))]},
+    5514: {"conditions": [_c("water", "在水中：攻擊再 +20%", ("buffPct", 20))]},
+    5622: {"sliders": [_s("hp", "士兵生命越高，攻擊越高（最大 45%）", "階", 3, ("buffPct", 15))]},
+}
+TRAIT_SLIDER_MAX = {324: 3, 812: 3, 5602: 3}
+
+
+def fix_soldier_trait(sid, trait):
+    for key, items in TRAIT_ADD.get(sid, {}).items():
+        trait[key] += items
+    if sid in TRAIT_SLIDER_MAX:
+        for sl in trait["sliders"]:
+            sl["max"] = TRAIT_SLIDER_MAX[sid]
+    if sid == 135:  # 每點移動力無視 10%，最多 30%
+        trait["conditions"] = [x for x in trait["conditions"] if not x["id"].endswith("_ig")]
+        trait["sliders"].append(_s("move", "士兵移動力", "點", 3, ("defIgnore", 10)))
+    if sid == 5311:  # 「抵擋…傷害，防禦提升」是護盾，不是增傷
+        trait["conditions"] = [x for x in trait["conditions"] if "骸骨鍍層" not in x["cond"]]
+    if sid == 1104:
+        for x in trait["conditions"]:
+            x["cond"] = x["cond"].split("，")[-1]
+    return trait
+
+
+def melee_free(desc):
+    """不受近戰傷害減免：True 為固定生效，字串為生效條件。"""
+    for cl in re.split(r"[。；\n]+", desc or ""):
+        m = re.search(r"(?:不受|無視)近戰傷害減免", cl)
+        if m:
+            if "水中" in cl[:m.start()]:
+                return "在水中時"
+            if "被攻擊" in cl[:m.start()]:
+                return "被攻擊時"
+            return True
+    return False
+
+
+def trait_data_values(rows):
+    """拆包中只加士兵的輸出數值，用來反查文字解析有沒有漏。"""
+    got = set()
+    for v in rows:
+        for stat, names in (("buffPct", ("ATMul", "AllMul")), ("dmgGen", ("PsyDmgMul", "MagicDmgMul")),
+                            ("critRate", ("CriticalRateAdd",)), ("critDmg", ("CriticalDamageAdd",)), ("defIgnore", ("IgnoreDFMul",))):
+            for n in names:
+                for q in (1, 2):
+                    x = v.get(f"Soldier{q}_{n}")
+                    if x and x > 0:
+                        got.add((stat, x / 100))
+    return got
+
+
+def scope_list(rows):
+    """[種類, 數值%, 對象]，供網頁比對由說明文字即時解析出的效果。"""
+    got = {}
+    for v in rows:
+        for k, (hn, sn) in _OWN.items():
+            for w, pre, names in (("hero", "Hero", hn), ("sol", "Soldier", sn), ("enemy", "Hero", _RECV.get(k, ()))):
+                for n in names:
+                    for q in (1, 2):
+                        x = v.get(f"{pre}{q}_{n}")
+                        if x and x > 0:
+                            got.setdefault((k, x / 100), set()).add(w)
+    out = []
+    for (k, x), who in sorted(got.items()):
+        if k == "mg" and "hero" not in who:
+            continue  # 士兵攻擊已列在 at
+        out += [[k, x, "both"]] if {"hero", "sol"} <= who else [[k, x, w] for w in sorted(who - {"enemy"})]
+        if "enemy" in who:
+            out.append([k, x, "enemy"])
+    return out
+
+
+def annotate_soldier_scope(payload, skills, buffs, prop_enum, equip_skill, talent_skill, soldier_skill, heart_unlock, set_skill):
+    def rows_of(sid):
+        return collect_buff_rows(skill_buff_ids(skills.get(sid)), buffs, skills, prop_enum) if sid else []
+
+    # 由標記或狀態觸發的 buff 沒有直接連結：同一技能的 buff 編號為「前綴 + 技能編號」，或以狀態名稱尋找
+    by_name = {}
+    for bid, b in buffs.items():
+        by_name.setdefault(re.sub(r"<.*?>|[\[\]\s]", "", str(b.get("Name") or "")), []).append(bid)
+    ids_text = [(str(bid), bid) for bid in buffs]
+
+    def more_of(sid):
+        fam = []
+
+        def find(tokens):
+            if not fam and sid:
+                roots = {str(sid)} | {str(x) for x in skill_buff_ids(skills.get(sid)) if 1000 < x < 100000}
+                pat = re.compile(r"^(?:[5-9]\d{1,2})?(?:" + "|".join(sorted(roots)) + r")$")
+                fam.append(collect_buff_rows([b for t, b in ids_text if pat.match(t)], buffs, skills, prop_enum))
+            yield from fam
+            for t in tokens:
+                yield collect_buff_rows(by_name.get(re.sub(r"\s", "", t), []), buffs, skills, prop_enum)
+        return find
+
+    mech = payload.get("mechanics", {})
+    for sid, e in mech.get("skills", {}).items():
+        rows = rows_of(int(sid)) if sid.isdigit() else []
+        more = more_of(int(sid)) if sid.isdigit() else None
+        annotate_scope(e, rows, more)
+        annotate_scope(e.get("passive_only"), rows, more)
+    for eid, e in mech.get("equips", {}).items():
+        annotate_scope(e, rows_of(equip_skill.get(int(eid))), more_of(equip_skill.get(int(eid))))
+    for hid, e in mech.get("heroes", {}).items():
+        annotate_scope(e, rows_of(talent_skill.get(hid)), more_of(talent_skill.get(hid)))
+        annotate_scope(e.get("sp"), rows_of(talent_skill.get(f"{hid}_sp")), more_of(talent_skill.get(f"{hid}_sp")))
+    for sid, e in mech.get("soldiers", {}).items():
+        annotate_scope(e, rows_of(soldier_skill.get(int(sid))) if sid.isdigit() else [])
+    for s in payload.get("soldiers", []):
+        d = s.get("skill_desc") or ""
+        s["trait"] = fix_soldier_trait(s["id"], parse_soldier_trait(d))
+        s["melee_free"] = melee_free(d)
+        s["magic"] = bool(re.search(r"普通攻擊造成的.?物理傷害.?[，,]?全部視為.?魔法傷害", d))
+        s["trait_data"] = sorted([list(x) for x in trait_data_values(rows_of(soldier_skill.get(s["id"])))])
+    for eq in payload.get("equips", []):
+        eq["scope"] = scope_list([r for sid in eq.pop("_scope_skills", []) for r in rows_of(sid)])
+    for r in payload.get("resonances", []):
+        r["scope4"] = scope_list(rows_of(set_skill.get(r["id"])))
+    for cov in payload.get("covenants", []):
+        for cb in cov.get("center_buffs", []):
+            cb["scope"] = scope_list(collect_buff_rows([cb.pop("_buff", None)], buffs, skills, prop_enum))
+    for h in payload.get("heroes", []):
+        cast = h.get("casting")
+        if cast and "_skill" in cast:
+            cast["scope"] = scope_list(rows_of(cast.pop("_skill")))
+        for m in (h.get("heart_fetter") or {}).get("milestones", []):
+            effs = trait_data_values(rows_of(heart_unlock.get((h["id"], m.get("lv"), m.get("desc")))))
+            hero_vals = [v for r in rows_of(heart_unlock.get((h["id"], m.get("lv"), m.get("desc")))) for v in r if v.startswith("Hero")]
+            if effs:
+                m["sol_effects"] = [{"stat": a, "val": b} for a, b in sorted(effs)]
+                m["sol_only"] = not any(re.search(r"(?:DmgMul|ATMul|CriticalRateAdd|CriticalDamageAdd|IgnoreDFMul)$", v) for v in hero_vals)

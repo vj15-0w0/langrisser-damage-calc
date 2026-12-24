@@ -1146,6 +1146,7 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
 
     # Heart Fetter milestones (Lv4 / Lv7 battle triggers from UnlockSkills_ID)
     heart_by_hero = {}
+    heart_unlock_skill = {}  # (英雄, 等級, 說明) -> 技能 ID
     for r in T.get("ConfigDataHeroHeartFetterInfo", []):
         hid = r.get("ID")
         if not hid:
@@ -1159,6 +1160,7 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                 sid, lv = u, None
             s = skills_by_id.get(sid, {})
             if s.get("Desc"):
+                heart_unlock_skill[(hid, lv, strip_tags(s.get("Desc", "")))] = sid
                 milestones.append({
                     "lv": lv,
                     "name": s.get("Name", ""),
@@ -1200,6 +1202,7 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
             "flat": flat,
             "skill_name": sk.get("Name", ""),
             "skill_desc": strip_tags(sk.get("Desc", "")),
+            "_skill": h_raw.get("CastingLawSkill_ID"),
         }
 
     # God Covenants (神契): stone board + 晨曦之祝 (SubGridList GridType=1 outer stats + GridType=2 center affixes)
@@ -1351,6 +1354,7 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                         "name": bname,
                         "min": vals[0] if vals else 0,
                         "max": vals[-1] if vals else 0,
+                        "_buff": max_entry.get("BuffId"),
                         **cls,
                     })
         for k, v in dawn.items():
@@ -1420,6 +1424,7 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
             "skill_name": max_sk.get("Name", "") if max_sk else "",
             "skill_desc": strip_tags(max_sk.get("Desc", "")) if max_sk else "",
             "skill_props": sk_props,
+            "_scope_skills": skill_ids[-1:],
             "hero_ids": hero_ids,
             "army_ids": as_list(r.get("ArmyIds")),
             "job_ids": as_list(r.get("JobIds")),
@@ -1449,6 +1454,7 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                 "skill_name": sp_sk.get("Name", "") if sp_sk else "",
                 "skill_desc": "\n".join(p for p in desc_parts if p),
                 "skill_props": sp_props,
+                "_scope_skills": [sp_sk_id or (skill_ids or [None])[-1]] + as_list(r.get("SPExtSkillIds")),
                 "hero_ids": hero_ids,
                 "army_ids": as_list(r.get("ArmyIds")),
                 "job_ids": as_list(r.get("JobIds")),
@@ -2302,6 +2308,16 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                 sp_bids = as_list(sp_sk.get("Buffs_ID")) + as_list(sp_sk.get("PassiveBuffs_ID")) + as_list(sp_sk.get("SelfBuffs_ID"))
                 sp_found, sp_innate = collect_stat_buff_subtypes(sp_bids)
                 annotate_entry_subtypes(entry["sp"], sp_found, sp_innate)
+
+    # 標示每項效果給英雄、士兵或兩者（士兵輸出計算用）
+    bm.annotate_soldier_scope(
+        payload, skills_by_id, buffs_by_id, pmt_enum,
+        {eid: (as_list(eq.get("SkillIds")) or [None])[-1] for eid, eq in equips_by_id.items()},
+        hero_talent_skill_ids,
+        {sid: (as_list(s.get("Skills_ID")) or [None])[-1] for sid, s in soldiers_by_id.items()},
+        heart_unlock_skill,
+        {r.get("ID"): r.get("Effect2") for r in T.get("ConfigDataResonanceInfo", [])},
+    )
 
     return payload
 

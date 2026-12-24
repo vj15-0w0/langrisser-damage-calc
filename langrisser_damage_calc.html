@@ -2815,7 +2815,17 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     return Math.round(totalDex) / 10;
   }
 
-  function getMechanicsForBuild(b) {
+  // 只加士兵的效果不計入英雄傷害；withSoldier 供士兵計算取得完整清單
+  function getMechanicsForBuild(b, withSoldier = false) {
+    const m = collectMechanicsForBuild(b);
+    if (withSoldier) return m;
+    const noSol = (x) => x.who !== "sol";
+    const trim = (list) => list.map(x => (x.effects || []).some(e => !noSol(e)) ? Object.assign({}, x, { effects: x.effects.filter(noSol) }) : x)
+      .filter(x => !x.effects || x.effects.length);
+    return { passives: m.passives.filter(noSol), conditions: trim(m.conditions), sliders: trim(m.sliders) };
+  }
+
+  function collectMechanicsForBuild(b) {
     const passives = [];
     const conditions = [];
     const sliderMap = new Map();

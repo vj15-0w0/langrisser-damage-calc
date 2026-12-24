@@ -443,6 +443,42 @@ def run_audit(verbose: bool = True) -> int:
     if (fr["HP"], fr["AT"], fr["Magic"], fr["DF"], fr["MagicDF"], fr["DEX"]) != (4839, 433, 397, 364, 326, 92):
         errors.append(f"Freya SP white stats drifted from in-game values: {fr}")
 
+    # 6c. 士兵適用範圍：每項效果都要有對象，且抽樣結論須與拆包一致
+    mechanics = data.get("mechanics", {})
+    no_who, unsure = [], 0
+    for cat, table in mechanics.items():
+        for mid, m in table.items():
+            for part in (m, m.get("sp") or {}, m.get("passive_only") or {}):
+                for key in ("passives", "conditions", "sliders"):
+                    for it in part.get(key) or []:
+                        for e in it.get("effects") or ([it] if it.get("stat") else []):
+                            if e.get("who") not in ("both", "hero", "sol", "enemy"):
+                                no_who.append((cat, mid, e.get("stat")))
+                            unsure += e.get("whoSrc") == "guess"
+    if no_who:
+        errors.append(f"Effects without hero/soldier scope ({len(no_who)}): {no_who[:5]}")
+    if unsure > 50:
+        errors.append(f"Too many unresolved hero/soldier scopes: {unsure}")
+    for hid in ("109", "120"):
+        if not any(e.get("who") == "sol" for key in ("passives", "conditions") for it in mechanics["heroes"][hid][key] for e in it.get("effects") or [it]):
+            errors.append(f"Hero {hid} soldier-only talent must be scoped to soldiers")
+    for r in data.get("resonances", []):
+        if r["name"] in ("滿月", "怒濤", "輕風", "晨輝", "流星", "烈日") and any(x[2] in ("both", "sol") for x in r["scope4"]):
+            errors.append(f"Resonance {r['name']} must be hero-only")
+    # 士兵特性：拆包數值須能由解析結果（單項、每格 × 上限、兩項相加）得出
+    for s in data.get("soldiers", []):
+        t = s["trait"]
+        got = {}
+        for e in t["passives"] + [e for x in t["conditions"] for e in x["effects"]]:
+            got.setdefault(e["stat"], []).append(e["val"])
+        for x in t["sliders"]:
+            for e in x["effects"]:
+                got.setdefault(e["stat"], []).extend([e["per"], e["per"] * x["max"]])
+        for stat, val in s["trait_data"]:
+            vals = got.get(stat, [])
+            if val >= 1 and val not in vals and not any(a + b == val for a in vals for b in vals):
+                errors.append(f"Soldier trait value missed: {s['id']} {s['name']} {stat} {val}")
+
     # 7. Hero skill references must exist in skills map
     dangling = []
     for h in heroes:
