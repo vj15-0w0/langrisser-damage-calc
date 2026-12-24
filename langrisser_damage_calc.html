@@ -760,6 +760,15 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
 .sol-table tr[data-sol-pick] { cursor: pointer; }
 .sol-table tr[data-sol-pick]:hover, .sol-table tr.on { background: var(--surface-2); }
 .sol-table tr.on td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.sol-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.sol-tile { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.sol-tile.main { border-color: var(--accent); }
+.sol-num { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.sol-tile.main .sol-num { color: var(--accent); }
+.sol-opts { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 10px; font-size: 12.5px; color: var(--ink-2); }
+.sol-group { margin: 10px 0 6px; font-size: 12.5px; font-weight: 700; color: var(--ink-2); }
+.sol-eff { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 6px; font-size: 11px; border: 1px solid var(--line-2); color: var(--ink-3); }
+.sol-eff.both { color: var(--good); } .sol-eff.sol { color: var(--accent-b); } .sol-eff.enemy { color: var(--accent); }
 .sol-table .sol-desc { text-align: left; white-space: normal; min-width: 260px; color: var(--ink-3); font-size: 11.5px; line-height: 1.5; }
 .enchant-table.en-main input[type="number"]:not(#enO_crit) { width: 54px; }
 .enchant-table:not(.en-main) input, .enchant-table.en-main #enO_crit, .enchant-table input[type="number"] { width: 72px; text-align: right; font-family: var(--mono); padding: 4px 6px; }
@@ -2506,7 +2515,14 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       activeHearts: {},
     }, overrides);
     b.gearCfg = defaultBuildGearCfg(overrides.gearCfg || null);
+    b.sol = normSolOpt(overrides.sol);
     return b;
+  }
+
+  // 士兵傷害的方案設定：人數、距離、是否參戰、士兵專屬條件
+  function normSolOpt(o) {
+    const x = o || {};
+    return { count: 10, dist: "auto", join: "auto", melee: "auto", manual: false, ...x, trig: { ...(x.trig || {}) }, sliders: { ...(x.sliders || {}) } };
   }
 
   // ---------------- Account Profile Helpers ----------------
@@ -2700,7 +2716,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         }
       }
       const isDefOnly = !isLv10 && !slider && effs.length === 0 && (cleanDesc.includes("遭受") || cleanDesc.includes("減") || cleanDesc.includes("治療") || cleanDesc.includes("士兵傷害"));
-      return { key, lv: m.lv, desc: cleanDesc, effs, slider, isDefOnly, isLv10 };
+      return { key, lv: m.lv, desc: cleanDesc, effs, slider, isDefOnly, isLv10, solEffects: m.sol_effects || null };
     });
   }
 
@@ -3624,6 +3640,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
 
     for (const p of eq.skill_props || []) {
       const code = p.prop_code || "";
+      if (code.includes("Recv")) continue; // 「遭受…降低」是防禦效果，不是自身的暴擊率或範圍傷害
       const kind = code.includes("CriticalDamage") ? "critDmg" : code.includes("CriticalRate") ? "critRate"
         : code.includes("BFSkillDmgMul") ? "dmgSkillAoe" : code.includes("SkillDmgMul") ? "dmgSkill"
         : /(?:ATMul|MagicMul)$/.test(code) ? "stat" : "";
@@ -4362,6 +4379,107 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     }
   }
 
+  const enforceFbExclusivityOn = (tb, tbMech, activeGroup) => {
+    if (!activeGroup) return;
+    if (activeGroup === "common") {
+      if (tb.activeTriggers) {
+        for (const c of tbMech.conditions) {
+          if (c.fbGroup) tb.activeTriggers[c.id] = false;
+        }
+      }
+      if (tb.sliderVals) {
+        for (const sl of tbMech.sliders) {
+          if (sl.fbGroup) tb.sliderVals[sl.name] = 0;
+        }
+      }
+    } else {
+      if (tb.commonBuffs && tb.commonBuffs.fbDmg) tb.commonBuffs.fbDmg = false;
+      if (tb.activeTriggers) {
+        for (const c of tbMech.conditions) {
+          if (c.fbGroup && c.fbGroup !== activeGroup) tb.activeTriggers[c.id] = false;
+        }
+      }
+      if (tb.sliderVals) {
+        for (const sl of tbMech.sliders) {
+          if (sl.fbGroup && sl.fbGroup !== activeGroup) tb.sliderVals[sl.name] = 0;
+        }
+      }
+    }
+  };
+  const enforceBuffSubTypeExclusivityOn = (tb, tbMech, subTypes, opts = {}) => {
+    const sts = (subTypes || []).filter(Boolean);
+    if (!sts.length) return;
+    const hasOverlap = (arr) => Array.isArray(arr) && arr.some(st => sts.includes(st));
+    if (tb.commonBuffs) {
+      for (const cb of COMMON_BUFFS) {
+        if (cb.id === opts.skipCommonId) continue;
+        if (hasOverlap(cb.buffSubTypes)) tb.commonBuffs[cb.id] = false;
+      }
+    }
+    if (tb.activeTriggers) {
+      for (const c of tbMech.conditions) {
+        if (c.id === opts.skipCondId) continue;
+        if (hasOverlap(c.buffSubTypes)) tb.activeTriggers[c.id] = false;
+      }
+    }
+    if (tb.sliderVals) {
+      for (const sl of tbMech.sliders) {
+        if (sl.name === opts.skipSliderName) continue;
+        if (hasOverlap(sl.buffSubTypes)) tb.sliderVals[sl.name] = 0;
+      }
+    }
+  };
+
+  function toggleCommonBuff(b, key) {
+    const nextVal = !(b.commonBuffs && b.commonBuffs[key]);
+    const cbDef = COMMON_BUFFS.find(x => x.id === key);
+    for (const tb of (state.syncAllConditions ? state.builds : [b])) {
+      if (!tb.commonBuffs) tb.commonBuffs = {};
+      tb.commonBuffs[key] = nextVal;
+      if (nextVal) {
+        const tbMech = getMechanicsForBuild(tb, true);
+        if (key === "fbDmg") enforceFbExclusivityOn(tb, tbMech, "common");
+        if (cbDef && cbDef.buffSubTypes) enforceBuffSubTypeExclusivityOn(tb, tbMech, cbDef.buffSubTypes, { skipCommonId: key });
+      }
+    }
+  }
+
+  function setSliderVal(b, slName, val) {
+    for (const tb of (state.syncAllConditions ? state.builds : [b])) {
+      const tbMech = getMechanicsForBuild(tb, true);
+      const tbSl = tbMech.sliders.find(x => x.name === slName);
+      if (!tbSl) continue;
+      if (!tb.sliderVals) tb.sliderVals = {};
+      tb.sliderVals[slName] = Math.min(tbSl.max, val);
+      if (val > 0) {
+        if (tbSl.fbGroup) enforceFbExclusivityOn(tb, tbMech, tbSl.fbGroup);
+        if (tbSl.buffSubTypes && tbSl.buffSubTypes.length) enforceBuffSubTypeExclusivityOn(tb, tbMech, tbSl.buffSubTypes, { skipSliderName: slName });
+      }
+    }
+  }
+
+  function setTrigger(b, tid, nextOn) {
+    for (const tb of (state.syncAllConditions ? state.builds : [b])) {
+      const tbMech = getMechanicsForBuild(tb, true);
+      const cDef = tbMech.conditions.find(x => x.id === tid);
+      if (!cDef || cDef.lockedStar6) continue;
+      if (!tb.activeTriggers) tb.activeTriggers = {};
+      tb.activeTriggers[tid] = nextOn;
+      if (nextOn) {
+        if (cDef.fbGroup) enforceFbExclusivityOn(tb, tbMech, cDef.fbGroup);
+        if (cDef.buffSubTypes && cDef.buffSubTypes.length) enforceBuffSubTypeExclusivityOn(tb, tbMech, cDef.buffSubTypes, { skipCondId: tid });
+      }
+    }
+  }
+
+  function setHeart(b, hKey, nextOn) {
+    for (const tb of (state.syncAllConditions ? state.builds : [b])) {
+      if (tb !== b && !getHeartMilestonesForBuild(tb).some(m => m.key === hKey)) continue;
+      if (!tb.activeHearts) tb.activeHearts = {};
+      tb.activeHearts[hKey] = nextOn;
+    }
+  }
+
   function renderActiveBuildEditor() {
     const wrap = document.getElementById("buildsWrap");
     if (!wrap) return;
@@ -4796,7 +4914,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
           const on = !!(b.activeHearts && b.activeHearts[m.key]);
           const badges = m.effs.length
             ? m.effs.map(e => `<span class="trig-badge">${e.label}</span>`).join("")
-            : `<span class="trig-badge def">${m.isDefOnly ? "防禦/減傷型" : "參考說明"}</span>`;
+            : `<span class="trig-badge def">${m.solEffects ? "只加士兵（見士兵試算）" : m.isDefOnly ? "防禦/減傷型" : "參考說明"}</span>`;
           return `<label class="trig-item ${on ? "on" : ""}">
             <input type="checkbox" data-heart="${escapeHtml(m.key)}" ${on ? "checked" : ""}>
             <div><span class="trig-src">Lv${m.lv || "?"}</span>${badges}<span>${escapeHtml(m.desc)}</span></div>
@@ -5351,56 +5469,6 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         renderAll();
       });
     }
-    const enforceFbExclusivityOn = (tb, tbMech, activeGroup) => {
-      if (!activeGroup) return;
-      if (activeGroup === "common") {
-        if (tb.activeTriggers) {
-          for (const c of tbMech.conditions) {
-            if (c.fbGroup) tb.activeTriggers[c.id] = false;
-          }
-        }
-        if (tb.sliderVals) {
-          for (const sl of tbMech.sliders) {
-            if (sl.fbGroup) tb.sliderVals[sl.name] = 0;
-          }
-        }
-      } else {
-        if (tb.commonBuffs && tb.commonBuffs.fbDmg) tb.commonBuffs.fbDmg = false;
-        if (tb.activeTriggers) {
-          for (const c of tbMech.conditions) {
-            if (c.fbGroup && c.fbGroup !== activeGroup) tb.activeTriggers[c.id] = false;
-          }
-        }
-        if (tb.sliderVals) {
-          for (const sl of tbMech.sliders) {
-            if (sl.fbGroup && sl.fbGroup !== activeGroup) tb.sliderVals[sl.name] = 0;
-          }
-        }
-      }
-    };
-    const enforceBuffSubTypeExclusivityOn = (tb, tbMech, subTypes, opts = {}) => {
-      const sts = (subTypes || []).filter(Boolean);
-      if (!sts.length) return;
-      const hasOverlap = (arr) => Array.isArray(arr) && arr.some(st => sts.includes(st));
-      if (tb.commonBuffs) {
-        for (const cb of COMMON_BUFFS) {
-          if (cb.id === opts.skipCommonId) continue;
-          if (hasOverlap(cb.buffSubTypes)) tb.commonBuffs[cb.id] = false;
-        }
-      }
-      if (tb.activeTriggers) {
-        for (const c of tbMech.conditions) {
-          if (c.id === opts.skipCondId) continue;
-          if (hasOverlap(c.buffSubTypes)) tb.activeTriggers[c.id] = false;
-        }
-      }
-      if (tb.sliderVals) {
-        for (const sl of tbMech.sliders) {
-          if (sl.name === opts.skipSliderName) continue;
-          if (hasOverlap(sl.buffSubTypes)) tb.sliderVals[sl.name] = 0;
-        }
-      }
-    };
     const btnSyncAll = card.querySelector('[data-action="toggleSyncAll"]');
     if (btnSyncAll) {
       btnSyncAll.addEventListener("click", () => {
@@ -5410,19 +5478,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     }
     card.querySelectorAll("[data-qbuff]").forEach(btn => {
       btn.addEventListener("click", () => {
-        const key = btn.dataset.qbuff;
-        const nextVal = !(b.commonBuffs && b.commonBuffs[key]);
-        const cbDef = COMMON_BUFFS.find(x => x.id === key);
-        const targets = state.syncAllConditions ? state.builds : [b];
-        for (const tb of targets) {
-          if (!tb.commonBuffs) tb.commonBuffs = {};
-          tb.commonBuffs[key] = nextVal;
-          if (nextVal) {
-            const tbMech = tb === b ? mech : getMechanicsForBuild(tb);
-            if (key === "fbDmg") enforceFbExclusivityOn(tb, tbMech, "common");
-            if (cbDef && cbDef.buffSubTypes) enforceBuffSubTypeExclusivityOn(tb, tbMech, cbDef.buffSubTypes, { skipCommonId: key });
-          }
-        }
+        toggleCommonBuff(b, btn.dataset.qbuff);
         renderAll();
       });
     });
@@ -5445,18 +5501,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       const slDef = mech.sliders.find(x => x.name === slName);
       sl.addEventListener("input", () => {
         const val = Number(sl.value) || 0;
-        const targets = state.syncAllConditions ? state.builds : [b];
-        for (const tb of targets) {
-          const tbMech = tb === b ? mech : getMechanicsForBuild(tb);
-          const tbSl = tbMech.sliders.find(x => x.name === slName);
-          if (!tbSl) continue;
-          if (!tb.sliderVals) tb.sliderVals = {};
-          tb.sliderVals[slName] = Math.min(tbSl.max, val);
-          if (val > 0) {
-            if (tbSl.fbGroup) enforceFbExclusivityOn(tb, tbMech, tbSl.fbGroup);
-            if (tbSl.buffSubTypes && tbSl.buffSubTypes.length) enforceBuffSubTypeExclusivityOn(tb, tbMech, tbSl.buffSubTypes, { skipSliderName: slName });
-          }
-        }
+        setSliderVal(b, slName, val);
         const itemEl = sl.closest(".slider-item");
         if (itemEl && slDef) {
           const valEl = itemEl.querySelector("[data-slider-val]");
@@ -5477,20 +5522,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     });
     card.querySelectorAll("[data-trig]").forEach(chk => {
       chk.addEventListener("change", () => {
-        const tid = chk.dataset.trig;
-        const nextOn = chk.checked;
-        const targets = state.syncAllConditions ? state.builds : [b];
-        for (const tb of targets) {
-          const tbMech = tb === b ? mech : getMechanicsForBuild(tb);
-          const cDef = tbMech.conditions.find(x => x.id === tid);
-          if (!cDef || cDef.lockedStar6) continue;
-          if (!tb.activeTriggers) tb.activeTriggers = {};
-          tb.activeTriggers[tid] = nextOn;
-          if (nextOn) {
-            if (cDef.fbGroup) enforceFbExclusivityOn(tb, tbMech, cDef.fbGroup);
-            if (cDef.buffSubTypes && cDef.buffSubTypes.length) enforceBuffSubTypeExclusivityOn(tb, tbMech, cDef.buffSubTypes, { skipCondId: tid });
-          }
-        }
+        setTrigger(b, chk.dataset.trig, chk.checked);
         renderAll();
       });
     });
@@ -5577,14 +5609,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     });
     card.querySelectorAll("[data-heart]").forEach(chk => {
       chk.addEventListener("change", () => {
-        const hKey = chk.dataset.heart;
-        const nextOn = chk.checked;
-        const targets = state.syncAllConditions ? state.builds : [b];
-        for (const tb of targets) {
-          if (tb !== b && !getHeartMilestonesForBuild(tb).some(m => m.key === hKey)) continue;
-          if (!tb.activeHearts) tb.activeHearts = {};
-          tb.activeHearts[hKey] = nextOn;
-        }
+        setHeart(b, chk.dataset.heart, chk.checked);
         renderAll();
       });
     });
@@ -6491,6 +6516,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       resonanceId: Number(b.resonanceId || 0),
       resonanceActive: !!b.resonanceActive,
       soldierId: Number(b.soldierId || 0),
+      sol: normSolOpt(b.sol),
       useProfile: !!b.useProfile,
       overrideBase: !!b.overrideBase,
       entryWhite: b.overrideBase ? Number(b.entryWhite || 0) : 0,
@@ -9104,8 +9130,369 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     return { base, armyPct, unitPct, covPct, covMax, mirrorPct, ult, flat, cmd, body, bonus, total: body + bonus };
   }
 
+  // ---------------- 士兵傷害 ----------------
+  // 拆包：上限 10 人；189 種士兵普攻都是每人合計 2 段、每段 0.5 倍，滿員係數與英雄單體普攻相同
+  const SOL_HITS = 2, SOL_HIT_POWER = 0.5;
+  const SOL_MELEE_PUNISH = 0.7; // Battle_MeleeATKPunish_Mult
+  const SOL_WHO = { both: "英雄＋士兵", hero: "只加英雄", sol: "只加士兵", enemy: "敵軍弱化・雙方受益" };
+  const SOL_STAT_ZH = { buffPct: "攻擊", dmgGen: "傷害", critRate: "暴擊率", critDmg: "暴擊傷害", defIgnore: "無視防禦" };
+  // 試算預設為「士兵滿血、主動攻擊」，只含這類前提的條件預設打開
+  const SOL_DEFAULT_ON_RX = /^(?:主動(?:攻擊進入戰鬥|攻擊|進入戰鬥)時?|進入戰鬥時|(?:士兵)?生命(?:高於|大於|不低於)?\s*\d+%(?:以上)?時?|士兵主動|士兵射程\+1|可以(?:隨|與)英雄(?:一起)?遠端攻擊(?:一起戰鬥)?|戰鬥時部隊無視近戰傷害減免|[，、]|並且|且)+$/;
+
+  function solOpt(b) {
+    if (!b.sol || !b.sol.trig || !b.sol.sliders) b.sol = normSolOpt(b.sol);
+    return b.sol;
+  }
+
+  function soldierTag(sol) {
+    return Number(Object.keys(GAME.army_tags || {}).find(k => GAME.army_tags[k] === sol.army)) || 0;
+  }
+
+  function buildJob(b) {
+    const hero = HERO_MAP.get(Number(b.heroId));
+    return hero ? (hero.jobs.find(j => j.conn_id === Number(b.jobConnId)) || hero.jobs[0]) : null;
+  }
+
+  // 由目前目標兵種、英雄兵種就能判定的條件；判定不了回傳 null
+  function solAutoState(b, sol, text) {
+    if (/(?:^|，)近戰攻擊(?:進入戰鬥)?時$/.test(text)) return getSoldierJoin(b, sol).dist === 1;
+    if (/(?:^|，)遠程攻擊(?:進入戰鬥)?時$/.test(text)) return getSoldierJoin(b, sol).dist > 1;
+    const dTag = Number(state.defender.armyTag) || 0;
+    const dName = dTag ? (GAME.army_tags || {})[dTag] : "";
+    let m = text.match(/^(?:在)?[對和與]?「?(步兵|槍兵|騎兵|飛兵|水兵|弓兵|法師|僧侶|魔物|刺客)」?戰鬥時/);
+    if (m) return dTag ? dName === m[1] : null;
+    if (/^攻擊魔物和僧侶之外的部隊時$/.test(text)) return dTag ? !["魔物", "僧侶"].includes(dName) : null;
+    m = text.match(/^英雄兵種為\[?(步兵|槍兵|騎兵|飛兵|水兵|弓兵|法師|僧侶|魔物|刺客)\]?時$/);
+    if (m) {
+      const job = buildJob(b);
+      return job ? (GAME.army_tags || {})[Number(b.armyTagOverride) || job.army_tag] === m[1] : null;
+    }
+    return null;
+  }
+
+  // 士兵自己的特性與條件型兵種科技（都只加士兵）
+  function getSoldierOwnItems(b, sol) {
+    const out = { passives: [], conditions: [], sliders: [] };
+    const t = sol.trait || {};
+    const mech = ((GAME.mechanics || {}).soldiers || {})[String(sol.id)] || {};
+    // 「部隊傷害」這類雙方都有的特性已列在共用清單，這裡不重複
+    const dup = new Set([...(mech.passives || []), ...[...(mech.conditions || []), ...(mech.sliders || [])].flatMap(c => c.effects || [])]
+      .filter(e => e.who === "both").map(e => `${e.stat}|${e.val ?? e.per}`));
+    const keep = e => !dup.has(`${e.stat}|${e.val ?? e.per}`);
+    const push = (src, id, cond, desc, effects, extra = {}) => {
+      const same = out.conditions.find(c => c.src === src && c.cond === cond && c.desc === desc);
+      if (same) { same.effects.push(...effects); return; }
+      const auto = solAutoState(b, sol, cond);
+      const on = auto != null ? auto : (solOpt(b).trig[id] ?? SOL_DEFAULT_ON_RX.test(cond.replace(/：.*$/, "").trim()));
+      out.conditions.push({ id, src, cond, desc, effects: [...effects], auto, on: !!on, ...extra });
+    };
+    (t.passives || []).filter(keep).forEach(e => out.passives.push({ src: "特性", ...e }));
+    (t.conditions || []).forEach(c => {
+      const eff = c.effects.filter(keep);
+      if (eff.length) push("特性", `${sol.id}:${c.id}`, c.cond, c.desc, eff);
+    });
+    const pushSlider = (src, id, x) => out.sliders.push({ src, id, desc: x.desc, unit: x.unit, max: x.max, effects: x.effects,
+      cur: Math.min(x.max, Math.max(0, Number(solOpt(b).sliders[id] ?? (/生命越高|血量越高/.test(x.desc) ? x.max : 0)))) });
+    (t.sliders || []).forEach(x => pushSlider("特性", `${sol.id}:${x.id}`, x));
+    // 同一前提已有加成條件（如「在水中時」）就併在一起，不用勾兩次
+    const wet = sol.melee_free === "在水中時" && out.conditions.find(c => /^(?:進入戰鬥前)?在水中(?:時|：)/.test(c.cond));
+    if (wet) Object.assign(wet, { meleeFree: true, desc: /近戰傷害減免/.test(wet.desc) ? wet.desc : `${wet.desc}，且不受近戰傷害減免` });
+    else if (typeof sol.melee_free === "string") push("特性", `${sol.id}:mf`, sol.melee_free, `${sol.melee_free}，不受近戰傷害減免`, [], { meleeFree: true });
+    for (const q of ((GAME.soldier_tech || {})[String(sol.army_id)] || {}).conditions || []) {
+      q.desc.split("。").filter(Boolean).forEach((cl, i) => {
+        const body = cl.replace(/^所有(?:步兵|槍兵|騎兵|飛兵|水兵|弓兵|刺客|法師|僧侶|魔物|[和、])+[，,]?/, "").replace(/^同時/, "");
+        const id = `tech${q.id}_${i}`, src = `科技・${q.name}`;
+        const per = body.match(/每移動一格，傷害提升(\d+)%/);
+        if (per) {
+          const cap = Number((q.desc.match(/最高(\d+)%/) || [])[1]) || Number(per[1]);
+          pushSlider(src, id, { desc: body, unit: "格", max: Math.round(cap / Number(per[1])), effects: [{ stat: "dmgGen", per: Number(per[1]), who: "sol" }] });
+          return;
+        }
+        const effects = [];
+        const at = body.match(/(?:攻防|攻擊(?:、魔防)?)(?:提升|\+)(\d+)%/);
+        const dm = body.match(/(?<!遭受)傷害提升(\d+)%/);
+        if (at) effects.push({ stat: "buffPct", val: Number(at[1]), who: "sol" });
+        if (dm) effects.push({ stat: "dmgGen", val: Number(dm[1]), who: "sol" });
+        if (effects.length) push(src, id, body.replace(/，[^，]*$/, ""), body, effects);
+      });
+    }
+    return out;
+  }
+
+  // 效果給誰：資料已標示的直接用；由說明文字即時解析的裝備、共鳴、晨曦、鑄紋再比對拆包範圍
+  function getEffectWho(b, item, e) {
+    const who = e.who || item.who;
+    if (who) return { who, guess: (e.whoSrc || item.whoSrc) === "guess" };
+    if (/^(?:dmgSkill|multAdd|critOverflow)/.test(e.stat)) return { who: "hero", guess: false };
+    const kind = { dmgGen: ["dmg"], dmgPhys: ["dmg"], dmgMag: ["dmg"], buffPct: ["at", "mg"], atkPct: ["at"], magPct: ["mg"], critRate: ["cr"], critDmg: ["cd"],
+      defIgnore: ["ig"], defIgnorePhys: ["ig"], defIgnoreMag: ["ig"] }[e.stat] || [];
+    const [head, name = ""] = String(item.src || (item.srcs || [])[0] || "").split(/:(.*)/);
+    let scope = null;
+    if (head === "裝備") scope = ([b.eqWeapon, b.eqArmor, b.eqHelm, b.eqAcc].map(id => EQUIP_MAP.get(Number(id))).find(x => x && x.name === name) || {}).scope;
+    else if (head === "共鳴") {
+      const r = RES_MAP.get(Number(b.resonanceId)) || {};
+      scope = [...(r.scope4 || []), ...(r.props2 || []).filter(p => /Hero1_CriticalRateAdd$/.test(p.prop_code || "")).map(p => ["cr", p.value / 100, "hero"])];
+    } else if (head === "晨曦") scope = (GAME.covenants || []).filter(c => c.name === name).flatMap(c => (c.center_buffs || []).filter(x => x.side === "atk").flatMap(x => x.scope || []))
+      .map(x => [x[0] === "sk" && e.stat === "dmgGen" ? "dmg" : x[0], null, x[2]]);
+    else if (head === "鑄紋技") scope = ((HERO_MAP.get(Number(b.heroId)) || {}).casting || {}).scope;
+    const val = Math.abs(Number(e.val ?? e.per));
+    const hit = new Set((scope || []).filter(x => kind.includes(x[0]) && (x[1] == null || Math.abs(x[1] - val) < 0.05)).map(x => x[2]));
+    return hit.size === 1 ? { who: [...hit][0], guess: false } : { who: "hero", guess: true };
+  }
+
+  // 士兵特性若只在舊機制清單有寫（例如破城巨弩移動過遠的減傷），才從共用清單補進來
+  function isCoveredBySoldierTrait(sol, item) {
+    if (!sol || item.who === "both" || !String(item.src || "").startsWith("士兵:")) return false;
+    const t = sol.trait || {};
+    const vals = new Set([...(t.passives || []), ...[...(t.conditions || []), ...(t.sliders || [])].flatMap(c => c.effects)].map(e => `${e.stat}|${e.val ?? e.per}`));
+    const effs = item.effects || [item];
+    return effs.length > 0 && effs.every(e => e.who === "sol" && vals.has(`${e.stat}|${e.val ?? e.per}`));
+  }
+
+  function getSharedMechanics(b, sol) {
+    const m = getMechanicsForBuild(b, true);
+    const ok = x => !isCoveredBySoldierTrait(sol, x);
+    return { passives: m.passives.filter(ok), conditions: m.conditions.filter(ok), sliders: m.sliders };
+  }
+
+  // 英雄天賦、裝備、被動寫明「部隊」不受近戰傷害減免，或所用技能本身不受影響；其他有條件的情況由使用者手動指定
+  function getHeroMeleeFree(b) {
+    const hero = HERO_MAP.get(Number(b.heroId));
+    const always = t => String(t || "").split(/[。\n]/).some(cl => /部隊(?:攻擊)?不會?受到?近戰傷害減免/.test(cl)
+      && !/時|狀態|形態|反之|如果|若/.test(cl.replace(/周圍3格內有敵軍時/, "").replace(/，受到傷害後.*$/, "")));
+    if (hero && always(hero.talent_desc)) return "英雄天賦";
+    for (const id of [b.eqWeapon, b.eqArmor, b.eqHelm, b.eqAcc]) {
+      const e = EQUIP_MAP.get(Number(id));
+      if (e && always(e.skill_desc)) return e.name;
+    }
+    for (const id of b.passiveSkillIds || []) {
+      const p = SKILL_MAP.get(Number(id));
+      if (p && always(p.desc)) return p.name;
+    }
+    const sk = b.skillId ? SKILL_MAP.get(Number(b.skillId)) : null;
+    if (!sk || !sk.is_attack) return "";
+    const d = String(sk.desc || "");
+    return /（[^（）]*近戰傷害減免[^（）]*）/.test(d) || d.split(/[。\n]/).some(cl => /近戰傷害減免/.test(cl) && !/如果|若|狀態|被攻擊|處於|\[被動\]/.test(cl)) ? sk.name : "";
+  }
+
+  function getSoldierBonus(b, sol) {
+    const keys = ["buffPct", "dexPct", "dmgGen", "dmgSkill", "dmgSkillAoe", "critDmg", "critRate", "defIgnore", "defDebuff", "specialDefDebuff", "enemyRestrainDef", "multAdd"];
+    const bonus = { critOverflowCap: 0, sources: {}, _stBuckets: new Map() };
+    for (const k of keys) { bonus[k] = 0; bonus.sources[k] = []; }
+    const dt = sol.magic ? "magic" : "phys";
+    const short = x => String(x || "").replace(/^(裝備|士兵|共鳴|晨曦):/, "");
+    // 士兵只有攻擊沒有智力：智力加成只在拆包確認同一個 buff 也給士兵攻擊時才算，且不與同條件的攻擊加成重複
+    const add = (e, val, src, sibs = []) => {
+      let st = e.stat;
+      if (st === "buffPctPhys" || st === "atkPct") st = "buffPct";
+      else if (st === "buffPctMag" || st === "magPct") {
+        if (e.whoSrc !== "data" || sibs.some(x => ["buffPct", "buffPctPhys", "atkPct"].includes(x.stat))) return;
+        st = "buffPct";
+      }
+      if (/^(?:dmgSkill|multAdd|critOverflow|dexPct)/.test(st)) return;
+      applyTypedStatEffect(bonus, st, val, dt, src, e.buffSubType || 0);
+    };
+    const reaches = (item, e) => getEffectWho(b, item, e).who !== "hero";
+
+    const mech = getSharedMechanics(b, sol);
+    const cbMap = b.commonBuffs || {};
+    const skillFb = mech.conditions.some(c => c.fbGroup && isTriggerOn(b, c.id)) || mech.sliders.some(sl => sl.fbGroup && Number((b.sliderVals || {})[sl.name] || 0) > 0);
+    for (const cb of COMMON_BUFFS) {
+      if (!cbMap[cb.id] || (cb.id === "fbDmg" && skillFb)) continue;
+      for (const e of (cb.effects || [cb])) add(e, e.val, cb.name);
+    }
+    if (state.defender.vulnCrit25) {
+      add({ stat: "critRate" }, 25, "斷翼易暴");
+      add({ stat: "critDmg" }, 25, "斷翼易暴");
+    }
+    for (const p of mech.passives) if (reaches(p, p)) add(p, p.val, short(p.src || "常駐"));
+    for (const c of mech.conditions) {
+      if (c.lockedStar6 || !isTriggerOn(b, c.id)) continue;
+      const effs = (c.effects || []).filter(e => reaches(c, e));
+      for (const e of effs) add(e, e.val, c.fbGroup ? "超絕特效" : short(c.src || "條件"), effs);
+    }
+    for (const sl of mech.sliders) {
+      const v = Number((b.sliderVals || {})[sl.name] || 0);
+      if (!(v > 0)) continue;
+      const effs = (sl.effects || []).filter(e => reaches(sl, e) && !(e.requiresCond && !isTriggerOn(b, e.requiresCond)));
+      for (const e of effs) add(e, e.per * (e.maxSteps ? Math.min(v, e.maxSteps) : v), sl.fbGroup ? "超絕特效" : sl.name, effs);
+    }
+    for (const entry of bonus._stBuckets.values()) {
+      bonus[entry.key] += entry.val;
+      bonus.sources[entry.key].push(`${entry.srcLabel}${entry.val > 0 ? "+" : ""}${Math.round(entry.val * 10) / 10}%`);
+    }
+    bonus._stBuckets = null;
+    for (const m of getHeartMilestonesForBuild(b)) {
+      if (m.solEffects && (b.activeHearts || {})[m.key]) for (const e of m.solEffects) add(e, e.val, `大心Lv${m.lv}`);
+    }
+    const own = getSoldierOwnItems(b, sol);
+    for (const p of own.passives) add(p, p.val, "士兵特性");
+    for (const c of own.conditions) if (c.on) for (const e of c.effects) add(e, e.val, c.src === "特性" ? "士兵特性" : c.src.slice(3));
+    for (const sl of own.sliders) if (sl.cur) for (const e of sl.effects) add(e, e.per * sl.cur, sl.src === "特性" ? "士兵特性" : sl.src.slice(3));
+    if (solOpt(b).manual) {
+      for (const k of ["buffPct", "dmgGen", "critDmg", "defIgnore"]) if (Number(b[k])) add({ stat: k }, Number(b[k]), "手動");
+    }
+    const mfOpt = solOpt(b).melee;
+    bonus.meleeFreeSrc = mfOpt === "yes" ? "手動指定" : mfOpt === "no" ? ""
+      : sol.melee_free === true || own.conditions.some(c => c.meleeFree && c.on) ? "士兵特性" : getHeroMeleeFree(b);
+    bonus.meleeFree = !!bonus.meleeFreeSrc;
+    bonus.own = own;
+    bonus.shared = mech;
+    return bonus;
+  }
+
+  function getSoldierCounter(b, sol) {
+    const dTag = Number(state.defender.armyTag) || 0;
+    if (!dTag) return { cls: 0, mod: 0, total: 0 };
+    let cls = RESTRAINT_MAP.get(`${soldierTag(sol)}_${dTag}`) || 0;
+    if (cls < 0 && /無視兵種剋制/.test(sol.skill_desc || "")) cls = 0;
+    let mod = 0;
+    if (cls > 0) {
+      for (const r of collectBuildRestraints(b)) if (r.kind === "relation_mod") mod += Math.round(Number(r.atk_pct || 0) * 1000) / 10;
+      if (b.gazeCounter10) mod += 10;
+    }
+    return { cls, mod, total: cls + mod };
+  }
+
+  // 士兵會不會跟著打：範圍技能不參戰；遠距離時近戰士兵打不到，除非技能說明寫明一起攻擊
+  function getSoldierJoin(b, sol) {
+    const opt = solOpt(b), job = buildJob(b);
+    const sk = b.skillId ? SKILL_MAP.get(Number(b.skillId)) : null;
+    const sm = getActiveSummon(b);
+    const txt = [sk, ...(b.passiveSkillIds || []).map(id => SKILL_MAP.get(Number(id)))].filter(Boolean).map(x => x.desc || "").join("\n");
+    const together = /攜帶近戰士兵時[^。]{0,8}士兵|士兵射程\+1|士兵可以同時進行攻擊/.test(txt);
+    const farSkill = !!sk && /攜帶近戰士兵時|士兵射程\+1|士兵可以同時進行攻擊|攜帶遠端士兵時/.test(sk.desc || "");
+    const dist = opt.dist !== "auto" ? Number(opt.dist) : (job && job.is_melee && !farSkill ? 1 : 2);
+    const out = (on, why) => ({ on, why, dist });
+    if (opt.join === "yes") return out(true, "手動指定參戰");
+    if (opt.join === "no") return out(false, "手動指定不參戰");
+    if (sm) return out(false, "目前計算的是召喚物");
+    if (b.isAoe && !(b.subEnabled && !b.subIsAoe)) return out(false, "範圍技能，士兵不參戰");
+    if (dist > 1 && sol.is_melee) {
+      if (together) return out(true, "技能說明：近戰士兵會一起攻擊");
+      if (/(?:隨|與)英雄(?:一起)?遠端攻擊/.test(sol.skill_desc || "")) return out(true, "士兵特性：可隨英雄遠程攻擊");
+      return out(false, "近戰士兵打不到 2 格以上的目標");
+    }
+    return out(true, dist > 1 ? "遠程士兵一起攻擊" : "相鄰目標，士兵一起攻擊");
+  }
+
+  function calcSoldierDamage(b, defObj = state.defender, mode = state.dmgMode) {
+    const sol = GAME && SOLDIER_MAP.get(Number(b.soldierId));
+    if (!sol) return null;
+    const bn = getSoldierBonus(b, sol), stat = computeSoldierStat(b, sol, "AT"), join = getSoldierJoin(b, sol), counter = getSoldierCounter(b, sol);
+    // 遊戲戰鬥面板：1198 +479、1541 +616（指揮 40%）→ 加成先乘本體，指揮再乘加成後的攻擊
+    const buffedAtk = stat.body * (1 + bn.buffPct / 100);
+    const finalAtk = buffedAtk * (1 + stat.cmd.total / 100);
+    const effAtk = finalAtk * (1 + counter.total / 100);
+    const defIgnPct = Math.max(0, Math.min(100, bn.defIgnore));
+    const effDef = getTargetBaseDef({ dmgType: sol.magic ? "magic" : "phys" }, defObj) * getDefenderMultiplier(defObj, bn.defDebuff, bn.specialDefDebuff)
+      * Math.max(0, 1 - 0.01 * bn.enemyRestrainDef) * (1 - 0.01 * defIgnPct);
+    const count = Math.max(0, Math.min(10, Number(solOpt(b).count ?? 10)));
+    const dmgPct = bn.dmgGen + (defObj.vuln15 ? 15 : 0) - Number(defObj.drGen || 0);
+    const melee = !sol.is_melee && join.dist === 1 && !bn.meleeFree ? SOL_MELEE_PUNISH : 1;
+    const raw = Math.max(0, effAtk - effDef) * count * SOL_HITS * SOL_HIT_POWER * Math.max(0, 1 + dmgPct / 100) * Math.max(0, 1 - 0.01 * Number(defObj.drMul || 0)) * melee;
+    const normal = join.on ? raw : 0;
+    const critMul = 1.3 + bn.critDmg / 100, r = Math.max(0, Math.min(1, bn.critRate / 100));
+    const crit = normal * critMul, expected = normal * (1 - r) + crit * r;
+    return { sol, bn, stat, join, counter, buffedAtk, finalAtk, effAtk, effDef, defIgnPct, count, dmgPct, melee, critMul, critRate: r * 100, normal, crit, expected,
+      shown: mode === "crit" ? crit : mode === "expected" ? expected : normal };
+  }
+
   function saveSolCfg() {
     try { localStorage.setItem(SOLDIER_KEY, JSON.stringify(solCfg)); } catch {}
+  }
+
+  let solShowHero = false;
+  function renderSoldierDamage(b) {
+    const res = calcSoldierDamage(b);
+    if (!res) return "";
+    const { sol, bn, join } = res, opt = solOpt(b);
+    const modeZh = { normal: "無暴擊", crit: "暴擊", expected: "期望" }[state.dmgMode] || "無暴擊";
+    const heroDmg = calcDamage(b).shown;
+    const effTag = (label, who, guess) => `<span class="sol-eff ${who}">${escapeHtml(label)}・${SOL_WHO[who]}${guess ? "（未確認）" : ""}</span>`;
+    const ownLabel = e => `${SOL_STAT_ZH[e.stat] || e.stat} ${Number(e.val ?? e.per) > 0 ? "+" : ""}${e.val ?? e.per}%${e.per != null ? "／每單位" : ""}`;
+    const check = (attr, on, src, badges, desc, off = "") => `<label class="trig-item ${on ? "on" : ""}" ${off ? `style="opacity:.6" title="${off}"` : ""}>
+      <input type="checkbox" ${attr} ${on ? "checked" : ""} ${off ? "disabled" : ""}><div><span class="trig-src">${escapeHtml(src)}</span>${badges}<span>${escapeHtml(desc)}</span></div></label>`;
+    const slider = (attr, cur, max, unit, src, badges, desc) => `<div class="trig-item ${cur ? "on" : ""}" style="cursor:default">
+      <select ${attr} style="width:auto" aria-label="${escapeHtml(desc)}">${Array.from({ length: max + 1 }, (_, i) => `<option value="${i}" ${i === cur ? "selected" : ""}>${i} ${escapeHtml(unit)}</option>`).join("")}</select>
+      <div><span class="trig-src">${escapeHtml(src)}</span>${badges}<span>${escapeHtml(desc)}</span></div></div>`;
+
+    const own = bn.own, shared = { sol: [], hero: [] };
+    const put = (whos, html) => shared[whos.some(x => x.who !== "hero") ? "sol" : "hero"].push(html);
+    const pills = [];
+    for (const p of bn.shared.passives) {
+      const w = getEffectWho(b, p, p);
+      put([w], `<div class="trig-item on" style="cursor:default"><div><span class="trig-src">常駐</span>${effTag(p.label || p.desc || "", w.who, w.guess)}</div></div>`);
+    }
+    for (const c of bn.shared.conditions) {
+      const ws = (c.effects || []).map(e => getEffectWho(b, c, e));
+      put(ws, check(`data-sol-shared="${escapeHtml(c.id)}"`, !c.lockedStar6 && isTriggerOn(b, c.id), c.src || "條件",
+        (c.effects || []).map((e, i) => effTag(e.label, ws[i].who, ws[i].guess)).join(""), c.desc, c.lockedStar6 ? "需 6★ 解鎖" : ""));
+    }
+    for (const sl of bn.shared.sliders) {
+      const ws = (sl.effects || []).map(e => getEffectWho(b, sl, e));
+      put(ws, slider(`data-sol-shared-slider="${escapeHtml(sl.name)}"`, Math.min(sl.max, Number((b.sliderVals || {})[sl.name] || 0)), sl.max, sl.unit, sl.srcs.join("/"),
+        (sl.effects || []).map((e, i) => effTag(e.label, ws[i].who, ws[i].guess)).join(""), sl.descs.join(" ｜ ") || sl.name));
+    }
+    for (const m of getHeartMilestonesForBuild(b)) {
+      if (m.solEffects) shared.sol.push(check(`data-sol-heart="${escapeHtml(m.key)}"`, !!(b.activeHearts || {})[m.key], `大心Lv${m.lv}`, m.solEffects.map(e => effTag(ownLabel(e), "sol")).join(""), m.desc));
+    }
+    for (const cb of COMMON_BUFFS) {
+      if (cb.mode === "def" || cb.mode === "mdef") continue;
+      pills.push(`<button type="button" class="status-pill ${cb.tone || ""} ${(b.commonBuffs || {})[cb.id] ? "on" : ""}" data-sol-qbuff="${cb.id}"><span class="sp-check">✓</span><span>${escapeHtml(cb.label || cb.name)}</span></button>`);
+    }
+    const ownHtml = [
+      ...own.passives.map(p => `<div class="trig-item on" style="cursor:default"><div><span class="trig-src">常駐</span>${effTag(ownLabel(p), "sol")}<span>${escapeHtml(p.desc || "")}</span></div></div>`),
+      ...own.conditions.map(c => check(`data-sol-own="${escapeHtml(c.id)}"`, c.on, c.src, c.effects.map(e => effTag(ownLabel(e), "sol")).join(""), c.desc, c.auto != null ? "依目標兵種、英雄兵種或距離自動判斷" : "")),
+      ...own.sliders.map(x => slider(`data-sol-own-slider="${escapeHtml(x.id)}"`, x.cur, x.max, x.unit, x.src, x.effects.map(e => effTag(ownLabel(e), "sol")).join(""), x.desc)),
+    ].join("");
+
+    const src = k => bn.sources[k] && bn.sources[k].length ? `（${escapeHtml(bn.sources[k].join("、"))}）` : "";
+    const d = state.defender, base = getTargetBaseDef({ dmgType: sol.magic ? "magic" : "phys" });
+    const cnt = res.counter;
+    const formula = [
+      `<b>攻擊</b>　本體 ${fmt(res.stat.body)} ×（1 ＋ 加成 ${fmt(bn.buffPct, 1)}%）×（1 ＋ 指揮 ${res.stat.cmd.total}%）＝ <b>${fmt(res.finalAtk)}</b>${src("buffPct")}<br><span class="hint">戰鬥中的士兵面板應顯示 ${fmt(res.buffedAtk)} +${fmt(res.finalAtk - res.buffedAtk)}（部分效果要進入戰鬥才生效，不會先顯示）</span>`,
+      `<b>剋制</b>　${d.armyTag ? `對${escapeHtml(GAME.army_tags[d.armyTag])} ${cnt.cls > 0 ? "+" : ""}${cnt.cls}%${cnt.mod ? `，剋制效果 +${cnt.mod}%` : ""} → 有效攻擊 <b>${fmt(res.effAtk)}</b>` : "未指定目標兵種"}`,
+      `<b>敵方${sol.magic ? "魔防" : "防禦"}</b>　${fmt(base)} → <b>${fmt(res.effDef)}</b>${bn.defDebuff ? `，破防 ${bn.defDebuff}%${src("defDebuff")}` : ""}${res.defIgnPct ? `，無視 ${res.defIgnPct}%${src("defIgnore")}` : ""}`,
+      `<b>增傷</b>　${res.dmgPct >= 0 ? "+" : ""}${fmt(res.dmgPct, 1)}%${src("dmgGen")}`,
+      `<b>暴擊</b>　暴擊率 ${fmt(res.critRate, 1)}%${src("critRate")}，暴擊倍率 ${res.critMul.toFixed(2)}${src("critDmg")}`,
+      `<b>合計</b>　（${fmt(res.effAtk)} − ${fmt(res.effDef)}）× ${res.count} 人 × ${SOL_HITS} 段 × ${SOL_HIT_POWER} × 增傷 ${(1 + res.dmgPct / 100).toFixed(2)}${Number(d.drMul) ? ` × 乘算減傷 ${(1 - d.drMul / 100).toFixed(2)}` : ""}${res.melee < 1 ? ` × 近戰減免 ${res.melee}` : ""} ＝ 無暴擊 <b>${fmt(res.normal)}</b>${join.on ? "" : "（未參戰）"}`,
+    ].map(x => `<div>${x}</div>`).join("");
+    const tile = (zh, v, note, main) => `<div class="sol-tile ${main ? "main" : ""}"><div class="hint">${zh}</div><div class="sol-num">${fmt(v)}</div><div class="hint">${note}</div></div>`;
+    const pct = heroDmg + res.shown > 0 ? Math.round(res.shown / (heroDmg + res.shown) * 100) : 0;
+    const job = buildJob(b);
+    const cmp = state.builds.length > 1 ? (() => {
+      const rows = state.builds.map(x => { const h = calcDamage(x).shown, q = calcSoldierDamage(x), v = q ? q.shown : 0; return { x, h, q, v, t: h + v }; });
+      return `<div style="overflow-x:auto"><table class="sol-table" style="margin-top:10px"><thead><tr><th>方案比較（${modeZh}）</th><th>英雄</th><th>士兵</th><th>部隊總傷害</th><th>相對第一個方案</th></tr></thead><tbody>${rows.map((r, i) => `<tr class="${r.x === b ? "on" : ""}">
+        <td>${escapeHtml(r.x.name)} <span class="hint">${r.q ? escapeHtml(r.q.sol.name) + (r.q.join.on ? "" : "・未參戰") : "未選士兵"}</span></td><td>${fmt(r.h)}</td><td>${fmt(r.v)}</td><td><b>${fmt(r.t)}</b></td><td>${i && rows[0].t > 0 ? `${r.t >= rows[0].t ? "+" : ""}${((r.t / rows[0].t - 1) * 100).toFixed(1)}%` : "—"}</td></tr>`).join("")}</tbody></table></div>`;
+    })() : "";
+    return `
+      <div class="card" style="background:var(--surface-2);margin-bottom:12px">
+        <div class="card-head" style="margin-bottom:8px">
+          <div class="card-title">⚔️ 部隊傷害 <span class="hint">目標：${sol.magic ? "魔防" : "防禦"} ${fmt(base)}${d.armyTag ? `・${escapeHtml(GAME.army_tags[d.armyTag])}` : ""}（在「傷害試算」調整）</span></div>
+          <label class="hint" style="margin-left:auto">顯示 <select data-sol-mode style="width:auto">${[["normal", "無暴擊"], ["expected", "期望"], ["crit", "暴擊"]].map(([k, z]) => `<option value="${k}" ${k === state.dmgMode ? "selected" : ""}>${z}</option>`).join("")}</select></label>
+        </div>
+        <div class="sol-tiles">${tile("英雄", heroDmg, "與傷害試算相同")}${tile(`士兵（${sol.magic ? "魔法" : "物理"}）`, res.shown, join.on ? `${join.why}・占 ${pct}%` : `未計入：${join.why}`)}${tile("部隊總傷害", heroDmg + res.shown, modeZh, true)}</div>
+        <div class="sol-opts">
+          <label>人數 <input type="number" min="0" max="10" step="1" data-sol-opt="count" value="${res.count}" style="width:56px"></label>
+          <label>與目標距離 <select data-sol-opt="dist" style="width:auto">${[["auto", `自動（${opt.dist === "auto" ? (join.dist === 1 ? "相鄰" : "2 格以上") : "依技能與職業"}）`], ["1", "相鄰 1 格"], ["2", "2 格以上"]].map(([k, z]) => `<option value="${k}" ${k === String(opt.dist) ? "selected" : ""}>${z}</option>`).join("")}</select></label>
+          <label>士兵參戰 <select data-sol-opt="join" style="width:auto">${[["auto", "自動"], ["yes", "一定參戰"], ["no", "不參戰"]].map(([k, z]) => `<option value="${k}" ${k === opt.join ? "selected" : ""}>${z}</option>`).join("")}</select></label>
+          ${!sol.is_melee && join.dist === 1 ? `<label>近戰減免 <select data-sol-opt="melee" style="width:auto">${[["auto", `自動（${opt.melee !== "auto" ? "依說明判斷" : bn.meleeFree ? "不受影響：" + escapeHtml(bn.meleeFreeSrc) : "×0.7"}）`], ["yes", "不受影響"], ["no", "×0.7"]].map(([k, z]) => `<option value="${k}" ${k === opt.melee ? "selected" : ""}>${z}</option>`).join("")}</select></label>` : ""}
+          <label style="cursor:pointer"><input type="checkbox" data-sol-opt="manual" ${opt.manual ? "checked" : ""}> 手動加成也給士兵</label>
+        </div>
+        ${join.dist === 1 && job && !job.is_melee ? `<div class="hint" style="color:var(--accent);margin-top:6px">相鄰攻擊時遠程英雄也可能有近戰減免，上面的英雄傷害沒有扣這一項。</div>` : ""}
+        ${cmp}
+        <details style="margin-top:10px" open><summary class="hint" style="cursor:pointer">士兵傷害算式</summary><div class="hint" style="line-height:1.9;margin-top:4px">${formula}</div></details>
+        <div class="hint" style="margin-top:8px">假設敵方沒有帶兵。士兵傷害是依拆包資料推算，還沒有和遊戲實戰數字核對。</div>
+      </div>
+      <div class="card" style="background:var(--surface-2);margin-bottom:12px">
+        <div class="card-title" style="margin-bottom:6px">⚡ 加成與對象</div>
+        <div class="hint" style="margin-bottom:8px">共用條件和「傷害試算」同步，在哪邊勾選都一樣。士兵特性預設為滿血主動攻擊。</div>
+        <div class="qbuff-bar" style="margin-bottom:10px"><span class="q-title">常用 Buff（英雄＋士兵）：</span>${pills.join("")}</div>
+        <div class="sol-group">士兵特性與兵種科技</div>${ownHtml || `<div class="hint">沒有影響傷害的項目。</div>`}
+        <div class="sol-group">士兵也受惠的共用加成</div>${shared.sol.join("") || `<div class="hint">目前配置沒有這類加成。</div>`}
+        ${shared.hero.length ? `<details data-sol-heroonly ${solShowHero ? "open" : ""}><summary class="sol-group" style="cursor:pointer">只加英雄的加成 ${shared.hero.length} 項</summary>${shared.hero.join("")}</details>` : ""}
+      </div>`;
   }
 
   function renderSoldierPage() {
@@ -9127,7 +9514,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       const key = `${b.heroId}_${b.jobConnId}_${sol.id}`;
       const actual = solCfg.actual[key] || {};
       const filled = rows.filter(([st]) => Number(actual[st]) > 0);
-      const tech = (GAME.soldier_tech || {})[String(sol.army_id)] || { conditions: [] };
+      const tech = (GAME.soldier_tech || {})[String(sol.army_id)] || {};
       const cmdParts = c => [c.hero ? `英雄 ${c.hero}%` : "", c.legion ? `軍團羈絆 ${c.legion}%` : "", c.set ? `薪火 ${c.set}%` : ""].filter(Boolean).join("＋") || "無";
       detail = `
         <div class="card" style="background:var(--surface-2);margin-bottom:12px">
@@ -9150,8 +9537,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
               <td><b style="color:var(--accent);font-size:15px">${fmt(r.total)}</b></td></tr>`).join("")}</tbody>
           </table></div>
           <div class="hint" style="margin-top:8px;line-height:1.7">攻擊指揮：${cmdParts(rows[1][2].cmd)}。「本體」與「指揮」對應遊戲裡的白色數字與綠色「+」。神契 % 照遊戲「神契選擇」畫面的「全體士兵屬性提升」填，全帳號共用；沒填時以全滿計算。Lv70 已用遊戲畫面核對；其他等級為估算。</div>
-          ${sol.skill_desc ? `<div class="hint" style="margin-top:4px;line-height:1.7;white-space:pre-line"><b>士兵特性</b>（未計入面板）：${escapeHtml(sol.skill_desc)}</div>` : ""}
-          ${tech.conditions.length ? `<details style="margin-top:6px"><summary class="hint" style="cursor:pointer">條件型兵種科技 ${tech.conditions.length} 項（未計入面板）</summary>${tech.conditions.map(x => `<div class="hint" style="line-height:1.7"><b>${escapeHtml(x.name)}</b>：${escapeHtml(x.desc)}</div>`).join("")}</details>` : ""}
+          ${sol.skill_desc ? `<div class="hint" style="margin-top:4px;line-height:1.7;white-space:pre-line"><b>士兵特性</b>（不含在面板，已計入傷害）：${escapeHtml(sol.skill_desc)}</div>` : ""}
           <details style="margin-top:6px" data-sol-check ${filled.length ? "open" : ""}><summary class="hint" style="cursor:pointer">🔍 用遊戲數值核對</summary>
             <div class="hint" style="margin-top:6px;line-height:1.7">填入遊戲裡「+」左邊的本體數值，不用加上綠色「+」。數字變成綠色代表有戰鬥 buff 或士兵特性，請改用沒有加成時的數值。</div>
             <div style="overflow-x:auto"><table class="sol-table" style="margin-top:6px">
@@ -9167,7 +9553,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const list = (hero.soldier_ids || []).map(id => SOLDIER_MAP.get(id)).filter(Boolean)
       .map(x => ({ x, v: Object.fromEntries(SOL_STATS.map(([st]) => [st, computeSoldierStat(b, x, st).total])) }))
       .sort((p, q) => q.v[solSort] - p.v[solSort]);
-    panel.innerHTML = `${detail}
+    panel.innerHTML = `${renderSoldierDamage(b)}${detail}
       <div class="card-head" style="margin:4px 0 6px"><div class="card-title">${escapeHtml(hero.name)}可攜帶的士兵 <span class="hint">(${list.length})</span></div>
         <label class="hint">排序 <select id="solSort" style="width:auto">${SOL_STATS.map(([st, zh]) => `<option value="${st}" ${st === solSort ? "selected" : ""}>${zh}</option>`).join("")}</select></label></div>
       <div style="overflow-x:auto"><table class="sol-table">
@@ -9183,9 +9569,19 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     persistState();
     renderSoldierPage();
   });
+  document.getElementById("solPanel").addEventListener("toggle", e => {
+    if (e.target.dataset && e.target.dataset.solHeroonly != null) solShowHero = e.target.open;
+  }, true);
   document.getElementById("solPanel").addEventListener("click", e => {
     const row = e.target.closest("[data-sol-pick]");
     const b = getActiveGearBuild();
+    const qb = e.target.closest("[data-sol-qbuff]");
+    if (qb && b) {
+      toggleCommonBuff(b, qb.dataset.solQbuff);
+      renderAll();
+      renderSoldierPage();
+      return;
+    }
     if (!row || !b) return;
     b.soldierId = Number(row.dataset.solPick);
     persistState();
@@ -9196,6 +9592,26 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const el = e.target, b = getActiveGearBuild();
     const sol = b && SOLDIER_MAP.get(Number(b.soldierId));
     const v = Math.max(0, parseFloat(el.value) || 0);
+    if (b && sol) {
+      const ds = el.dataset, opt = solOpt(b);
+      let hit = true;
+      if (ds.solMode != null) { state.dmgMode = el.value; syncDmgModeUI(); }
+      else if (ds.solOpt === "count") opt.count = Math.min(10, Math.round(v));
+      else if (ds.solOpt === "manual") opt.manual = el.checked;
+      else if (ds.solOpt) opt[ds.solOpt] = el.value;
+      else if (ds.solOwn) opt.trig[ds.solOwn] = el.checked;
+      else if (ds.solOwnSlider) opt.sliders[ds.solOwnSlider] = v;
+      else if (ds.solShared) setTrigger(b, ds.solShared, el.checked);
+      else if (ds.solSharedSlider) setSliderVal(b, ds.solSharedSlider, v);
+      else if (ds.solHeart) setHeart(b, ds.solHeart, el.checked);
+      else hit = false;
+      if (hit) {
+        persistState();
+        renderAll();
+        renderSoldierPage();
+        return;
+      }
+    }
     if (el.id === "solSort") solSort = el.value;
     else if (!sol) return;
     else if (el.dataset.solLevel != null) solCfg.level = Math.min(70, Math.max(1, Math.round(v) || 70));
