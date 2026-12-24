@@ -2866,6 +2866,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
           srcs: [sl.src].filter(Boolean),
           descs: [sl.desc].filter(Boolean),
           effects: taggedEffects,
+          _defMax: 0,
         });
       } else {
         const cur = sliderMap.get(sl.name);
@@ -2875,6 +2876,10 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
         if (sl.src && !cur.srcs.includes(sl.src)) cur.srcs.push(sl.src);
         if (sl.desc && !cur.descs.includes(sl.desc)) cur.descs.push(sl.desc);
         cur.effects.push(...taggedEffects);
+      }
+      if (/^(裝備|共鳴|士兵):/.test(sl.src || "")) {
+        const cur = sliderMap.get(sl.name);
+        cur._defMax = Math.max(cur._defMax || 0, slMax);
       }
     };
 
@@ -3057,15 +3062,78 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       }
     }
 
-    return { passives, conditions, sliders: [...sliderMap.values()] };
+    const sliders = [...sliderMap.values()];
+    return { passives, conditions: markDefaultTriggers(b, conditions, sliders), sliders };
   }
 
-  const DEFAULT_ON_TRIGGERS = new Set(["eq_407_1", "eq_602_1"]);
-  function isTriggerOn(b, cid) {
+  // 使用者勾過或取消過的以使用者為準；沒動過的裝備、套裝與士兵特效預設觸發（defOn／defVal 由 markDefaultTriggers 標示）
+  function isTriggerOn(b, c) {
+    const cid = c && typeof c === "object" ? c.id : c;
     if (b && b.activeTriggers && Object.prototype.hasOwnProperty.call(b.activeTriggers, cid)) {
       return !!b.activeTriggers[cid];
     }
-    return DEFAULT_ON_TRIGGERS.has(cid);
+    return !!(c && c.defOn);
+  }
+  function getSliderVal(b, sl) {
+    const v = (b.sliderVals || {})[sl.name];
+    return Math.min(sl.max, Math.max(0, Number(v ?? sl.defVal ?? 0) || 0));
+  }
+
+  // 主動攻擊、我方滿血的前提下，這個條件是否該預設觸發
+  function isOffenseDefault(b, text, effects) {
+    const t = String(text || "");
+    if (/被(?!動)[^，。]{0,14}攻擊|遭受攻擊|受到攻擊/.test(t) && !/主動/.test(t)) return false;
+    if ((effects || []).length && effects.every(e => Number(e.val ?? e.per) < 0) && !/^主動進入戰鬥時/.test(t)) return false;
+    if (/普通攻擊(?:）|傷害)/.test(t) && Number(b.skillId)) return false;
+    if (/使用技能(?:攻擊|進戰)|（技能攻擊）/.test(t) && !Number(b.skillId)) return false;
+    if (/士兵生命(?:低於|小於)|百分比高於本部隊/.test(t)) return false;
+    if (/^\[4件\]暴擊時/.test(t) && state.dmgMode === "normal") return false;
+    if (/非玩家|非競技/.test(t) && state.arenaMode) return false;
+    const dTag = Number(state.defender.armyTag) || 0;
+    // 屠龍勳章、審判魔符、真十字架這類限定目標兵種的裝備：沒指定敵方兵種就不算，指定且符合才觸發
+    if (!dTag && /^與「[^」]+」戰鬥時/.test(t)) return false;
+    if (!dTag && /^與剋制的部隊/.test(t)) return Number(b.classCounter) > 0;
+    if (dTag) {
+      const dName = (GAME.army_tags || {})[dTag];
+      const m = t.match(/(?:與|對|和|攻擊)「([^」]+)」/);
+      const names = m ? m[1].replace(/魔族/g, "魔物").split(/[／/、]/) : [];
+      if (names.length && names.every(n => Object.values(GAME.army_tags).includes(n)) && !names.includes(dName)) return false;
+      const job = buildJob(b);
+      if (/剋制的部隊/.test(t) && job && !((RESTRAINT_MAP.get(`${Number(b.armyTagOverride) || job.army_tag}_${dTag}`) || 0) > 0)) return false;
+    }
+    return true;
+  }
+
+  // 裝備、套裝與士兵的條件預設觸發；互相矛盾的（周圍有／沒有友軍、高血量／低血量）只留先出現的那一種
+  function markDefaultTriggers(b, conditions, sliders) {
+    const seen = {};
+    const clash = t => {
+      const ally = /沒有友軍/.test(t) ? "none" : /有我方友軍|有友軍時/.test(t) ? "some" : "";
+      const hp = /(?:部隊|士兵|自身)生命[^，]{0,4}(?:以下)|部隊生命\d+%以下/.test(t) ? "low" : /(?:部隊|士兵|自身)生命[^，]{0,6}(?:以上|100%)|(?:部隊|士兵)生命(?:不低於|高於|大於|≥)/.test(t) ? "high" : "";
+      if ((ally && seen.ally && seen.ally !== ally) || (hp && seen.hp && seen.hp !== hp)) return true;
+      if (ally) seen.ally = ally;
+      if (hp) seen.hp = hp;
+      return false;
+    };
+    const out = conditions.map(c => /^(裝備|共鳴|士兵):/.test(c.src || "")
+      ? Object.assign({}, c, { defOn: isOffenseDefault(b, c.desc, c.effects) && !clash(String(c.desc || "")) }) : c);
+    for (const sl of sliders) {
+      if (sl._defMax && isOffenseDefault(b, sl.descs.join(" "), sl.effects)) sl.defVal = Math.min(sl.max, sl._defMax);
+      delete sl._defMax;
+    }
+    return out;
+  }
+
+  // 換上裝備或士兵時，清掉這個來源以前的勾選紀錄，回到預設觸發
+  function resetSourceTriggers(b, tag) {
+    const m = getMechanicsForBuild(b, true);
+    for (const c of m.conditions) if (c.src === tag && b.activeTriggers) delete b.activeTriggers[c.id];
+    for (const sl of m.sliders) if (sl.srcs.length && sl.srcs.every(x => x === tag) && b.sliderVals) delete b.sliderVals[sl.name];
+    const sol = tag.startsWith("士兵:") ? SOLDIER_MAP.get(Number(b.soldierId)) : null;
+    if (sol) {
+      const opt = solOpt(b);
+      for (const o of [opt.trig, opt.sliders]) for (const k of Object.keys(o)) if (k.startsWith(`${sol.id}:`)) delete o[k];
+    }
   }
 
   function getBonusFromChecklists(b) {
@@ -3082,8 +3150,8 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     const cbMap = b.commonBuffs || {};
     // Safety net: Faction Buff special effect (超絕特效) is unique; if any skill FB effect is active, skip generic fbDmg
     const hasActiveSkillFb = (
-      mech.conditions.some(c => c.fbGroup && isTriggerOn(b, c.id)) ||
-      mech.sliders.some(sl => sl.fbGroup && Number((b.sliderVals && b.sliderVals[sl.name]) ?? 0) > 0)
+      mech.conditions.some(c => c.fbGroup && isTriggerOn(b, c)) ||
+      mech.sliders.some(sl => sl.fbGroup && getSliderVal(b, sl) > 0)
     );
     for (const cb of COMMON_BUFFS) {
       if (!cbMap[cb.id]) continue;
@@ -3112,7 +3180,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     }
     for (const c of mech.conditions) {
       if (c.lockedStar6) continue;
-      if (isTriggerOn(b, c.id)) {
+      if (isTriggerOn(b, c)) {
         const cAllDex = isAllStatOrDex(c.desc);
         const cSrcLabel = c.fbGroup ? "超絕特效" : shortSrc(c.src || "條件");
         for (const e of c.effects || []) {
@@ -3125,7 +3193,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       }
     }
     for (const sl of mech.sliders) {
-      const val = Number((b.sliderVals && b.sliderVals[sl.name]) ?? 0);
+      const val = getSliderVal(b, sl);
       if (val > 0) {
         const slAllDex = isAllStatOrDex(`${sl.name || ""} ${(sl.descs || []).join(" ")}`);
         const slSrcLabel = sl.fbGroup ? "超絕特效" : sl.name;
@@ -4825,7 +4893,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
           <span style="font-size:10.5px;color:var(--ink-3)">拖動即時重繪右圖</span>
         </div>
         ${mech.sliders.map(sl => {
-          const cur = Number((b.sliderVals && b.sliderVals[sl.name]) ?? 0);
+          const cur = getSliderVal(b, sl);
           const effBadges = (sl.effects || []).map(e => {
             const effSteps = e.maxSteps ? Math.min(cur, e.maxSteps) : cur;
             const tot = Math.round(e.per * effSteps * 100) / 100;
@@ -4871,12 +4939,12 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     const triggersHtml = mech.conditions.length ? `
       <div class="trigger-box">
         <div class="trigger-box-title">
-          <span>⚡ 條件觸發（有條件才需勾選）</span>
+          <span>⚡ 條件觸發（裝備、套裝與士兵的進攻特效預設勾選，不成立時請取消）</span>
           ${bnSummary ? `<span class="bonus-summary">${bnSummary}</span>` : ""}
         </div>
         ${mech.conditions.map(c => {
           const locked6 = !!c.lockedStar6;
-          const on = !locked6 && isTriggerOn(b, c.id);
+          const on = !locked6 && isTriggerOn(b, c);
           const badges = (c.effects || []).map(e => `<span class="trig-badge">${escapeHtml(e.label)}</span>`).join("");
           const tIco = resolveSrcIcon(c.src);
           const icoHtml = tIco ? `<img class="trig-ico" src="${ICON_BASE}${encodeURIComponent(tIco)}.webp" alt="" loading="lazy" onerror="this.remove()">` : "";
@@ -4931,7 +4999,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     const effGreen = b.useProfile ? computeProfileGreenForBuild(b) : Number(b.greenStat || 0);
     const breakdownHtml = buildStatBreakdownHtml(b, res, bn);
 
-    const activeTrigCount = mech.conditions.filter(c => !c.lockedStar6 && isTriggerOn(b, c.id)).length
+    const activeTrigCount = mech.conditions.filter(c => !c.lockedStar6 && isTriggerOn(b, c)).length
       + hearts.filter(m => b.activeHearts && b.activeHearts[m.key]).length;
     const totalCheckItems = hearts.length + mech.conditions.length;
     const checksDrawerHtml = (totalCheckItems || mech.sliders.length || mech.passives.length) ? `
@@ -5372,6 +5440,9 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
           syncCountersForBuild(b);
           renderAll();
         } else if (["jobConnId", "star", "dmgType", "eqWeapon", "eqArmor", "eqHelm", "eqAcc", "resonanceId", "soldierId"].includes(field)) {
+          if (/^eq(?:Weapon|Armor|Helm|Acc)$/.test(field) && EQUIP_MAP.has(Number(b[field]))) resetSourceTriggers(b, `裝備:${EQUIP_MAP.get(Number(b[field])).name}`);
+          if (field === "soldierId" && SOLDIER_MAP.has(Number(b.soldierId))) resetSourceTriggers(b, `士兵:${SOLDIER_MAP.get(Number(b.soldierId)).name}`);
+          if (field === "resonanceId" && RES_MAP.has(Number(b.resonanceId))) resetSourceTriggers(b, `共鳴:${RES_MAP.get(Number(b.resonanceId)).name}`);
           if (field === "jobConnId") {
             pruneInvalidEquips(b);
             if (!Number(b.skillId)) resetToNormalAttackType(b);
@@ -8600,6 +8671,9 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     g.enchantScale = "custom";
     Object.assign(g.defGear, def);
     if ((acct.covenants || []).length) g.dawnBuffs = accountDawnBuffs(acct);
+    b.activeTriggers = {};
+    b.sliderVals = {};
+    if (b.sol) b.sol = { ...normSolOpt(b.sol), trig: {}, sliders: {} };
     applyGameDataToBuild(b, { keepManualBuffs: true });
     syncCountersForBuild(b);
     return true;
@@ -8882,7 +8956,14 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     if (lightning(oldRes) !== lightning(b.resonanceId)) syncCountersForBuild(b);
   }
 
+  // 部分套裝特效（暴擊時才有）會看傷害模式，比較視窗可選不同模式，計算期間先切過去
   function rankOwnGear(b, k, inv, mode) {
+    const keep = state.dmgMode;
+    state.dmgMode = mode;
+    try { return rankOwnGearIn(b, k, inv, mode); } finally { state.dmgMode = keep; }
+  }
+
+  function rankOwnGearIn(b, k, inv, mode) {
     const { slot } = OWN_SLOTS[k];
     const hero = HERO_MAP.get(Number(b.heroId));
     const job = hero ? hero.jobs.find(j => j.conn_id === Number(b.jobConnId)) || hero.jobs[0] : null;
@@ -8905,19 +8986,26 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       if (!current && !b.showAllEquips && !canJobUseEquip(eq, hero, job)) continue;
       const c = JSON.parse(src);
       putOwnItem(c, k, item, worn);
-      const dmg = calcDamage(c, state.defender, mode).shown;
-      // 這件裝備尚未勾選的條件效果：另外算出全部觸發時的傷害
       const tag = `裝備:${eq.name}`;
+      if (!current) resetSourceTriggers(c, tag); // 換上後特效預設觸發；身上這件維持目前的勾選
+      const dmg = calcDamage(c, state.defender, mode).shown;
       const mech = getMechanicsForBuild(c);
-      const off = mech.conditions.filter(x => x.src === tag && !isTriggerOn(c, x.id));
-      const sliders = mech.sliders.filter(x => x.srcs.includes(tag) && !Number((c.sliderVals || {})[x.name]));
-      let full = dmg;
-      if (off.length || sliders.length) {
-        c.activeTriggers = { ...(c.activeTriggers || {}), ...Object.fromEntries(off.map(x => [x.id, true])) };
-        c.sliderVals = { ...(c.sliderVals || {}), ...Object.fromEntries(sliders.map(x => [x.name, x.max])) };
+      const conds = mech.conditions.filter(x => x.src === tag), sliders = mech.sliders.filter(x => x.srcs.includes(tag));
+      let plain = dmg, full = dmg, shred = null;
+      if (conds.length || sliders.length) {
+        const trig = c.activeTriggers || {}, vals = c.sliderVals || {};
+        c.activeTriggers = { ...trig, ...Object.fromEntries(conds.map(x => [x.id, false])) };
+        c.sliderVals = { ...vals, ...Object.fromEntries(sliders.map(x => [x.name, 0])) };
+        plain = calcDamage(c, state.defender, mode).shown;
+        // 一般降防同類只取最高（上限 30%）：先看沒有這件時已經降了多少
+        const val = Math.max(0, ...conds.filter(x => isTriggerOn({ activeTriggers: trig }, x)).flatMap(x => x.effects || [])
+          .filter(e => e.stat === "bothDefDebuff" || e.stat === (c.dmgType === "magic" ? "mdefDebuff" : "defDebuff")).map(e => Number(e.val) || 0));
+        if (val) shred = { val, had: getEffectiveDefDebuff(state.defender, getBonusFromChecklists(c).defDebuff).generic };
+        c.activeTriggers = { ...trig, ...Object.fromEntries(conds.map(x => [x.id, true])) };
+        c.sliderVals = { ...vals, ...Object.fromEntries(sliders.map(x => [x.name, x.max])) };
         full = calcDamage(c, state.defender, mode).shown;
       }
-      rows.push({ item, eq, dmg, full, resId: c.resonanceId, resOn: c.resonanceActive, current });
+      rows.push({ item, eq, dmg, plain, full, shred, resId: c.resonanceId, resOn: c.resonanceActive, current });
     }
     rows.sort((x, y) => y.dmg - x.dmg || y.full - x.full || Number(y.item.level) - Number(x.item.level));
     return { rows, base, picked, mismatch, refId: ref.resonanceId, refOn: ref.resonanceActive, manual: Object.values(worn).filter(x => x === undefined).length };
@@ -8946,7 +9034,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       mismatch ? `⚠️ 試算頁的套裝選的是「${setText(b.resonanceId, b.resonanceActive)}」（傷害 ${fmt(picked)}），和身上裝備湊成的「${setText(refId, refOn)}」不同。以下以身上裝備為準，換上後套裝也會跟著改。` : "",
       b.overrideBase ? "⚠️ 這個方案使用自填面板數值，換裝帶來的白字與綠字變化不會反映。" : "",
       manual ? `⚠️ 有 ${manual} 個部位不是裝備庫裡的裝備，套裝與防禦類附魔為估計值。` : "",
-      `符合 ${shown.length} 件${shown.length > OWN_LIST_MAX ? `，只顯示前 ${OWN_LIST_MAX} 件` : ""}。只比較輸出，不含生命、坦度與功能性效果。`,
+      `符合 ${shown.length} 件${shown.length > OWN_LIST_MAX ? `，只顯示前 ${OWN_LIST_MAX} 件` : ""}。只比較輸出，不含生命、坦度與功能性效果。大字以進攻特效觸發計算${Number(state.defender.armyTag) ? "" : "；尚未指定敵方兵種，限定目標兵種的特效（屠龍、審判、十字架等）先不算"}。`,
     ].filter(Boolean);
     document.getElementById("ownStatus").innerHTML = notes.map(t => `<div>${escapeHtml(t)}</div>`).join("");
     document.getElementById("ownList").innerHTML = shown.slice(0, OWN_LIST_MAX).map((r, i) => {
@@ -8969,7 +9057,9 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
         <div style="flex:0 0 auto;text-align:right;font-size:13px">
           <div>${diffHtml(r.dmg)}</div>
           <div class="gear-sub">${fmt(r.dmg)}</div>
-          ${r.full - r.dmg > 0.5 ? `<div class="gear-sub" title="這件裝備有未勾選的條件效果，此為全部觸發時的傷害">條件全開 ${diffHtml(r.full)}</div>` : ""}
+          ${r.shred && r.shred.had > 0 ? `<div class="gear-sub" title="一般降防同類只取最高，上限 30%">${r.shred.had >= r.shred.val ? `降防 ${r.shred.val}% 無額外收益（已有 ${r.shred.had}%）` : `降防只多 ${r.shred.val - r.shred.had}%（已有 ${r.shred.had}%）`}</div>` : ""}
+          ${r.dmg - r.plain > 0.5 ? `<div class="gear-sub" title="這件裝備的條件特效都沒觸發時的傷害">不觸發特效 ${diffHtml(r.plain)}</div>` : ""}
+          ${r.full - r.dmg > 0.5 ? `<div class="gear-sub" title="還有目前沒算進去的特效（例如被攻擊時、目標兵種不符，或身上這件已取消勾選），此為全部觸發時的傷害">連同其他條件 ${diffHtml(r.full)}</div>` : ""}
         </div>
         <button type="button" class="sm ${r.current ? "ghost" : "primary"}" data-own-pick="${i}" ${r.current && !mismatch ? "disabled" : ""}>${r.current && mismatch ? "校正套裝" : "換上"}</button>
       </div>`;
@@ -9005,6 +9095,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     const worn = {};
     Object.keys(OWN_SLOTS).forEach(x => { worn[x] = resolveOwnItem(b, x, inv); });
     putOwnItem(b, ownUi.slot, row.item, worn);
+    if (!row.current) resetSourceTriggers(b, `裝備:${row.eq.name}`);
     // 並排模式可能換的是其他方案，讓「附魔與配置數值」頁切到同一個方案
     const bi = state.builds.indexOf(b);
     if (bi >= 0) state.activeBuildIdx = bi;
@@ -9189,8 +9280,9 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       const same = out.conditions.find(c => c.src === src && c.cond === cond && c.desc === desc);
       if (same) { same.effects.push(...effects); return; }
       const auto = solAutoState(b, sol, cond);
-      const on = auto != null ? auto : (solOpt(b).trig[id] ?? SOL_DEFAULT_ON_RX.test(cond.replace(/：.*$/, "").trim()));
-      out.conditions.push({ id, src, cond, desc, effects: [...effects], auto, on: !!on, ...extra });
+      const basic = SOL_DEFAULT_ON_RX.test(cond.replace(/：.*$/, "").trim());
+      const on = auto != null ? auto : (solOpt(b).trig[id] ?? (src === "特性" ? isOffenseDefault(b, cond, effects) : basic));
+      out.conditions.push({ id, src, cond, desc, effects: [...effects], auto, basic, on: !!on, ...extra });
     };
     (t.passives || []).filter(keep).forEach(e => out.passives.push({ src: "特性", ...e }));
     (t.conditions || []).forEach(c => {
@@ -9198,7 +9290,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       if (eff.length) push("特性", `${sol.id}:${c.id}`, c.cond, c.desc, eff);
     });
     const pushSlider = (src, id, x) => out.sliders.push({ src, id, desc: x.desc, unit: x.unit, max: x.max, effects: x.effects,
-      cur: Math.min(x.max, Math.max(0, Number(solOpt(b).sliders[id] ?? (/生命越高|血量越高/.test(x.desc) ? x.max : 0)))) });
+      cur: Math.min(x.max, Math.max(0, Number(solOpt(b).sliders[id] ?? (/生命越高|血量越高/.test(x.desc) || (src === "特性" && isOffenseDefault(b, x.desc, x.effects)) ? x.max : 0)))) });
     (t.sliders || []).forEach(x => pushSlider("特性", `${sol.id}:${x.id}`, x));
     // 同一前提已有加成條件（如「在水中時」）就併在一起，不用勾兩次
     const wet = typeof sol.melee_free === "string" && out.conditions.find(c => c.src === "特性" && (c.cond === sol.melee_free
@@ -9306,7 +9398,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
 
     const mech = getSharedMechanics(b, sol);
     const cbMap = b.commonBuffs || {};
-    const skillFb = mech.conditions.some(c => c.fbGroup && isTriggerOn(b, c.id)) || mech.sliders.some(sl => sl.fbGroup && Number((b.sliderVals || {})[sl.name] || 0) > 0);
+    const skillFb = mech.conditions.some(c => c.fbGroup && isTriggerOn(b, c)) || mech.sliders.some(sl => sl.fbGroup && getSliderVal(b, sl) > 0);
     for (const cb of COMMON_BUFFS) {
       if (!cbMap[cb.id] || (cb.id === "fbDmg" && skillFb)) continue;
       for (const e of (cb.effects || [cb])) add(e, e.val, cb.name);
@@ -9317,12 +9409,12 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     }
     for (const p of mech.passives) if (reaches(p, p)) add(p, p.val, short(p.src || "常駐"));
     for (const c of mech.conditions) {
-      if (c.lockedStar6 || !isTriggerOn(b, c.id)) continue;
+      if (c.lockedStar6 || !isTriggerOn(b, c)) continue;
       const effs = (c.effects || []).filter(e => reaches(c, e));
       for (const e of effs) add(e, e.val, c.fbGroup ? "超絕特效" : short(c.src || "條件"), effs);
     }
     for (const sl of mech.sliders) {
-      const v = Number((b.sliderVals || {})[sl.name] || 0);
+      const v = getSliderVal(b, sl);
       if (!(v > 0)) continue;
       const effs = (sl.effects || []).filter(e => reaches(sl, e) && !(e.requiresCond && !isTriggerOn(b, e.requiresCond)));
       for (const e of effs) add(e, e.per * (e.maxSteps ? Math.min(v, e.maxSteps) : v), sl.fbGroup ? "超絕特效" : sl.name, effs);
@@ -9408,6 +9500,66 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       shown: mode === "crit" ? crit : mode === "expected" ? expected : normal };
   }
 
+  // 士兵比較：每隻都換上去重算英雄與士兵傷害。特性條件預設觸發，並列出需要成立的條件
+  function rankSoldiers(b) {
+    const hero = HERO_MAP.get(Number(b.heroId));
+    const src = JSON.stringify(b);
+    const run = c => { const h = calcDamage(c).shown, q = calcSoldierDamage(c); return { h, v: q ? q.shown : 0, t: h + (q ? q.shown : 0), q }; };
+    const rows = [...new Set((hero && hero.soldier_ids) || [])].map(id => SOLDIER_MAP.get(id)).filter(Boolean).map(sol => {
+      const c = JSON.parse(src), current = Number(b.soldierId) === sol.id, tag = `士兵:${sol.name}`;
+      c.soldierId = sol.id;
+      if (!current) resetSourceTriggers(c, tag);
+      const r = run(c), opt = solOpt(c);
+      const own = getSoldierOwnItems(c, sol), mech = getMechanicsForBuild(c, true);
+      const needs = [];
+      const text = x => String(x || "").replace(/[。]$/, "");
+      own.conditions.filter(x => x.src === "特性" && x.auto == null && !x.basic).forEach(x => {
+        if (x.on) needs.push(text(x.cond));
+        opt.trig[x.id] = false;
+      });
+      own.sliders.filter(x => x.src === "特性" && !/生命越高|血量越高/.test(x.desc)).forEach(x => {
+        if (x.cur) needs.push(`${text(x.desc)}（以 ${x.cur} ${x.unit || "格"}計）`);
+        opt.sliders[x.id] = 0;
+      });
+      c.activeTriggers = c.activeTriggers || {};
+      c.sliderVals = c.sliderVals || {};
+      mech.conditions.filter(x => x.src === tag).forEach(x => {
+        const basic = !/75%|非玩家|水中|周圍|沒有|地形|後續|移動/.test(x.desc);
+        if (basic || !isTriggerOn(c, x)) return;
+        // 只加士兵的已在特性條件列過
+        if ((x.effects || []).some(e => e.who !== "sol")) needs.push(text(x.desc));
+        c.activeTriggers[x.id] = false;
+      });
+      mech.sliders.filter(x => x.srcs.includes(tag)).forEach(x => {
+        const cur = getSliderVal(c, x);
+        if (cur) needs.push(`${text(x.descs[x.srcs.indexOf(tag)] || x.descs[0])}（以 ${cur} ${x.unit}計）`);
+        c.sliderVals[x.name] = 0;
+      });
+      return { sol, current, ...r, plain: needs.length ? run(c).t : r.t, needs: [...new Set(needs)] };
+    });
+    return rows.sort((x, y) => y[solRankBy] - x[solRankBy] || y.t - x.t);
+  }
+
+  let solRankBy = "t", solRankOpen = true;
+  function renderSoldierRank(b) {
+    if (!solRankOpen) return `<details data-sol-rank style="margin-bottom:12px"><summary style="cursor:pointer">🏆 士兵比較：帶哪隻傷害最高</summary></details>`;
+    const rows = rankSoldiers(b);
+    const cur = rows.find(r => r.current), base = cur ? cur.t : 0;
+    const diff = v => {
+      if (!(base > 0)) return "—";
+      const p = (v / base - 1) * 100;
+      return `<b style="color:${p > 0.05 ? "var(--good)" : p < -0.05 ? "#f87171" : "var(--ink-3)"}">${p > 0.05 ? "+" : ""}${p.toFixed(1)}%</b>`;
+    };
+    const modeZh = { normal: "無暴擊", crit: "暴擊", expected: "期望" }[state.dmgMode] || "無暴擊";
+    return `<details open data-sol-rank style="margin-bottom:12px"><summary style="cursor:pointer">🏆 士兵比較：帶哪隻傷害最高 <span class="hint">（${modeZh}，${rows.length} 隻）</span></summary>
+      <div class="hint" style="margin:6px 0;line-height:1.7">以特性觸發計算，「需要成立」列出前提；小字是這些前提都不成立時的部隊總傷害。只比較輸出，不含生存。${state.dmgMode === "normal" ? "無暴擊模式看不出暴擊類士兵（例如黑天馬騎士）的效果，請切到「暴擊」或「期望」。" : state.dmgMode === "crit" ? "暴擊模式只反映暴擊傷害，要連暴擊率一起比請切到「期望」。" : ""}${Number(state.defender.armyTag) ? "" : "尚未指定敵方兵種，限定兵種的特性先當成立。"}
+        <label style="margin-left:6px">排序 <select data-sol-rankby style="width:auto">${[["t", "部隊總傷害"], ["h", "英雄傷害"], ["v", "士兵傷害"], ["plain", "條件不成立時"]].map(([k, z]) => `<option value="${k}" ${k === solRankBy ? "selected" : ""}>${z}</option>`).join("")}</select></label></div>
+      <div style="overflow-x:auto"><table class="sol-table"><thead><tr><th>士兵</th><th>部隊總傷害</th><th>相對目前</th><th>英雄</th><th>士兵</th><th class="sol-desc">需要成立</th></tr></thead>
+        <tbody>${rows.map((r, i) => `<tr data-sol-pick="${r.sol.id}" class="${r.current ? "on" : ""}"><td>${i + 1}. <b>${escapeHtml(r.sol.name)}</b> <span class="hint">${escapeHtml(r.sol.army)}${r.current ? "・目前" : ""}${r.q && !r.q.join.on ? "・未參戰" : ""}</span></td>
+          <td><b>${fmt(r.t)}</b>${Math.abs(r.t - r.plain) > 0.5 ? `<div style="font-size:11px;color:var(--ink-3)" title="前提都不成立時">${fmt(r.plain)}</div>` : ""}</td><td>${diff(r.t)}</td><td>${fmt(r.h)}</td><td>${fmt(r.v)}</td><td class="sol-desc">${r.needs.map(escapeHtml).join("；") || "—"}</td></tr>`).join("")}</tbody></table></div>
+    </details>`;
+  }
+
   function saveSolCfg() {
     try { localStorage.setItem(SOLDIER_KEY, JSON.stringify(solCfg)); } catch {}
   }
@@ -9436,12 +9588,12 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     }
     for (const c of bn.shared.conditions) {
       const ws = (c.effects || []).map(e => getEffectWho(b, c, e));
-      put(ws, check(`data-sol-shared="${escapeHtml(c.id)}"`, !c.lockedStar6 && isTriggerOn(b, c.id), c.src || "條件",
+      put(ws, check(`data-sol-shared="${escapeHtml(c.id)}"`, !c.lockedStar6 && isTriggerOn(b, c), c.src || "條件",
         (c.effects || []).map((e, i) => effTag(e.label, ws[i].who, ws[i].guess)).join(""), c.desc, c.lockedStar6 ? "需 6★ 解鎖" : ""));
     }
     for (const sl of bn.shared.sliders) {
       const ws = (sl.effects || []).map(e => getEffectWho(b, sl, e));
-      put(ws, slider(`data-sol-shared-slider="${escapeHtml(sl.name)}"`, Math.min(sl.max, Number((b.sliderVals || {})[sl.name] || 0)), sl.max, sl.unit, sl.srcs.join("/"),
+      put(ws, slider(`data-sol-shared-slider="${escapeHtml(sl.name)}"`, getSliderVal(b, sl), sl.max, sl.unit, sl.srcs.join("/"),
         (sl.effects || []).map((e, i) => effTag(e.label, ws[i].who, ws[i].guess)).join(""), sl.descs.join(" ｜ ") || sl.name));
     }
     for (const m of getHeartMilestonesForBuild(b)) {
@@ -9563,7 +9715,7 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     const list = (hero.soldier_ids || []).map(id => SOLDIER_MAP.get(id)).filter(Boolean)
       .map(x => ({ x, v: Object.fromEntries(SOL_STATS.map(([st]) => [st, computeSoldierStat(b, x, st).total])) }))
       .sort((p, q) => q.v[solSort] - p.v[solSort]);
-    panel.innerHTML = `${renderSoldierDamage(b)}${detail}
+    panel.innerHTML = `${renderSoldierDamage(b)}${renderSoldierRank(b)}${detail}
       <div class="card-head" style="margin:4px 0 6px"><div class="card-title">${escapeHtml(hero.name)}可攜帶的士兵 <span class="hint">(${list.length})</span></div>
         <label class="hint">排序 <select id="solSort" style="width:auto">${SOL_STATS.map(([st, zh]) => `<option value="${st}" ${st === solSort ? "selected" : ""}>${zh}</option>`).join("")}</select></label></div>
       <div style="overflow-x:auto"><table class="sol-table">
@@ -9580,7 +9732,9 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
     renderSoldierPage();
   });
   document.getElementById("solPanel").addEventListener("toggle", e => {
-    if (e.target.dataset && e.target.dataset.solHeroonly != null) solShowHero = e.target.open;
+    const td = e.target.dataset || {};
+    if (td.solHeroonly != null) solShowHero = e.target.open;
+    if (td.solRank != null && e.target.open !== solRankOpen) { solRankOpen = e.target.open; renderSoldierPage(); }
   }, true);
   document.getElementById("solPanel").addEventListener("click", e => {
     const row = e.target.closest("[data-sol-pick]");
@@ -9593,7 +9747,9 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
       return;
     }
     if (!row || !b) return;
+    if (b.soldierId === Number(row.dataset.solPick)) return;
     b.soldierId = Number(row.dataset.solPick);
+    resetSourceTriggers(b, `士兵:${(SOLDIER_MAP.get(b.soldierId) || {}).name}`);
     persistState();
     renderAll();
     renderSoldierPage();
@@ -9622,7 +9778,8 @@ window.LANGRISSER_CALC_DATA = {"meta":{"source":"LangrisserPc","hero_count":269,
         return;
       }
     }
-    if (el.id === "solSort") solSort = el.value;
+    if (el.dataset.solRankby != null) solRankBy = el.value;
+    else if (el.id === "solSort") solSort = el.value;
     else if (!sol) return;
     else if (el.dataset.solLevel != null) solCfg.level = Math.min(70, Math.max(1, Math.round(v) || 70));
     else if (el.dataset.solCov) solCfg.cov[el.dataset.solCov] = v;
