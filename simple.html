@@ -89,6 +89,30 @@ dialog::backdrop { background: rgba(5, 8, 12, .72); }
 .row > span:nth-child(2) { flex: 1; min-width: 0; }
 .row small { color: var(--ink-3); font-size: 13.5px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .row em { font-style: normal; font-weight: 700; white-space: nowrap; }
+.tabs { max-width: 1120px; margin: 0 auto; padding: 6px 16px 0; display: flex; gap: 8px; }
+.tabs button { flex: 1; max-width: 220px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; min-height: 44px; font-weight: 600; color: var(--ink-2); }
+.tabs button.on { background: #3a301b; border-color: var(--accent); color: var(--ink); }
+.one { max-width: 1120px; margin: 0 auto; padding: 10px 16px 40px; display: grid; gap: 14px; }
+.nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 10px; align-items: start; }
+.nums .label { margin-top: 0; }
+.nums .main-btn { align-self: center; }
+.nums input, .nums select { width: 100%; }
+.nums small { display: block; color: var(--ink-3); font-size: 13px; line-height: 1.4; margin-top: 3px; }
+.cmp { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 12px; }
+.cmp article { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--card-2); min-width: 0; }
+.cmp header { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
+.cmp header > span:nth-child(2) { flex: 1; min-width: 0; }
+.cmp header small { display: block; color: var(--ink-3); font-size: 13px; line-height: 1.35; }
+.lv { display: grid; grid-template-columns: 74px minmax(0, 1fr) 66px; gap: 8px; align-items: center; font-size: 14px; color: var(--ink-2); margin-top: 6px; }
+.lv .bar { margin: 0; background: var(--bg); }
+.lv b { text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; font-size: 12.5px; border: 1px solid var(--line); border-radius: 6px; padding: 0 7px; margin: 8px 6px 0 0; color: var(--ink-2); }
+.small-btn { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 5px 12px; font-size: 14px; min-height: 36px; }
+.small-btn:hover { border-color: var(--accent); }
+.rk { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); }
+.rk .row { border-bottom: 0; align-items: center; flex: 1; min-width: 0; }
+.rk .no { width: 30px; text-align: right; color: var(--ink-3); font-variant-numeric: tabular-nums; flex: none; }
+.rk .bar { height: 8px; margin: 5px 0 0; }
 .empty { text-align: center; padding: 34px 16px; color: var(--ink-2); }
 @media (max-width: 900px) {
   .wrap { grid-template-columns: minmax(0, 1fr); padding-bottom: 110px; }
@@ -102,14 +126,20 @@ dialog::backdrop { background: rgba(5, 8, 12, .72); }
 </head>
 <body>
 <div class="top"><h1>夢戰傷害簡單算</h1><span class="sub">選英雄就有結果，其他想改再改</span><a href="index.html">想自己調細節？用專業版</a></div>
-<main class="wrap">
+<nav class="tabs"><button type="button" data-tab="calc">算傷害</button><button type="button" data-tab="cmp">比英雄，看養誰</button></nav>
+<main class="wrap" id="pgCalc">
   <div class="steps">
     <section class="card"><h2><i>1</i>選英雄</h2><div id="uiHero"></div></section>
     <section class="card needs-hero" hidden><h2><i>2</i>裝備和士兵<button type="button" class="main-btn" id="uiBest">一鍵配最強</button></h2><div class="grid" id="uiGear"></div>
       <div class="sub" style="margin-top:10px">點格子換成你有的，清單會照傷害高低排好。</div></section>
     <section class="card needs-hero" hidden><h2><i>3</i>打誰、什麼情況</h2><div id="uiFoe"></div></section>
+    <section class="card needs-hero" hidden><h2><i>4</i>填自己的數字<span class="sub">可不填</span></h2><div id="uiOwn"></div></section>
   </div>
   <aside class="card res" id="uiRes" aria-live="polite"></aside>
+</main>
+<main class="one" id="pgCmp" hidden>
+  <section class="card"><h2>幾位英雄放在一起比</h2><div id="uiCmp"></div></section>
+  <section class="card"><h2>全部英雄排行</h2><div id="uiRank"></div><div id="uiRankList"></div></section>
 </main>
 <button type="button" class="mini" id="uiMini" hidden></button>
 <dialog id="uiDlg" aria-labelledby="uiDlgTitle"><div class="dh"><div><span id="uiDlgTitle"></span><button type="button" id="uiDlgClose">關閉</button></div><input type="search" id="uiDlgQ" placeholder="輸入名字搜尋" aria-label="搜尋"></div><div class="dl" id="uiDlgList"></div></dialog>
@@ -1998,23 +2028,81 @@ dialog::backdrop { background: rgba(5, 8, 12, .72); }
   const $ = id => document.getElementById(id);
   const KEY = "langrisser_simple_v1";
   const SLOTS = [["w", "武器", 0, "eqWeapon"], ["a", "衣服", 1, "eqArmor"], ["h", "頭盔", 2, "eqHelm"], ["o", "飾品", 3, "eqAcc"], ["set", "附魔套裝"], ["sol", "士兵"]];
-  const FOES = [["soft", "脆皮", 500, "法師、弓兵這類"], ["mid", "普通", 750, "大部分英雄"], ["tank", "坦克", 1000, "很硬的前排"]];
+  const FOES = [["soft", "脆皮", 500, "法師、弓兵這類"], ["mid", "普通", 750, "大部分英雄"], ["tank", "坦克", 1000, "很硬的前排"], ["own", "自己填", 0, "看得到敵人面板"]];
+  const DEBS = [[0, "沒有", "沒人幫忙降防"], [20, "降 20%", ""], [30, "降 30%", "一般降防的上限"]];
+  // 養成程度：各項養成佔滿級的比例（lv 是英雄等級、star 是星數）
+  const GROWS = [["start", "剛起步", "4 星、60 級，其他養了三到六成"], ["mid", "中等", "5 星、70 級，其他養了五到八成"], ["full", "全滿", "6 星，什麼都練滿"]];
+  const GROW = {
+    start: { lv: 60, star: 4, bond: 0.3, gear: 0.6, ench: 0.4, cast: 0, cov: 0.3, sol: 0.5 },
+    mid: { lv: 70, star: 5, bond: 0.7, gear: 1, ench: 0.6, cast: 0.5, cov: 0.7, sol: 0.8 },
+    full: { lv: 70, star: 6, bond: 1, gear: 1, ench: 1, cast: 1, cov: 1, sol: 1 },
+  };
+  const PARTS = { lv: ["英雄等級", "升到 70 級"], star: ["英雄星數", "升到 6 星"], bond: ["羈絆和職業精通", "全部練滿"], gear: ["裝備強化", "四件都強化到滿"], ench: ["裝備附魔", "攻擊或智力的附魔洗到滿"],
+    cast: ["鑄紋和精通石", "全部練滿"], cov: ["神契和聖鏡", "全部練滿"], sol: ["士兵科技", "士兵等級、練兵場、指揮練滿"] };
+  const TERRAINS = [[0, "平地"], [10, "山地（防禦 +10%）"], [20, "樹林（防禦 +20%）"], [30, "城牆（防禦 +30%）"]];
+  // 進階欄位：[欄位, 名稱, 說明, 最小, 最大]
+  const MORE_ME = [["xatk", "攻擊、智力再加 %", "其他隊友給的強化", 0, 300], ["xdmg", "造成傷害再加 %", "", 0, 300], ["xcr", "暴擊率再加 %", "只加英雄", 0, 100], ["xcd", "暴擊傷害再加 %", "", 0, 300]];
+  const MORE_FOE = [["ebuf", "敵人防禦強化 %", "例如超絕防禦 +20%", 0, 300], ["evul", "敵人遭受傷害增加 %", "易傷類的弱化", 0, 200], ["ered", "敵人遭受傷害降低 %", "減傷類的強化", 0, 100]];
+  const STAT_ZH = { AT: "攻擊", Magic: "智力", DF: "防禦", MagicDF: "魔防", DEX: "技巧", SOL: "士兵攻擊" };
   const RIVALS = [["pve", "電腦", "關卡、副本"], ["pvp", "玩家", "競技場、對戰"]];
   const CRITS = [["expected", "平均傷害", "把暴擊機率算進去"], ["normal", "沒暴擊", "運氣差的時候"], ["crit", "有暴擊", "運氣好的時候"]];
   const SWITCHES = [
     ["team", "有隊友幫忙加攻擊", "輔助放了「超絕」類強化，攻擊、智力 +20%"],
-    ["weak", "敵人已經被降防", "隊友或前一下攻擊先讓敵人雙防 -30%，也算敵人身上有弱化效果"],
     ["full", "英雄自己的狀態都疊滿", "天賦和技能裡要條件的加成全部成立，算的是最理想的情況"],
   ];
-  const fresh = () => ({ hero: 0, job: 0, skill: 0, w: 0, a: 0, h: 0, o: 0, set: 0, sol: 0, foe: "mid", rival: "pve", tag: 0, crit: "expected", team: true, weak: false, full: false, hp: 0 });
+  const fresh = () => ({ hero: 0, job: 0, skill: 0, w: 0, a: 0, h: 0, o: 0, set: 0, sol: 0, foe: "mid", df: 750, mdf: 750, rival: "pve", tag: 0, crit: "expected", team: true, deb: 0, full: false, hp: 0,
+    grow: "full", star: 0, part: 0, panel: {}, lay: {}, terr: 0, xatk: 0, xdmg: 0, xcr: 0, xcd: 0, ebuf: 0, evul: 0, ered: 0 });
   let S = fresh(), prev = null, dlgPick = null, bestMemo = {};
 
   // 士兵科技一律以練滿計算，不受專業版的個人設定影響
-  solCfg = { level: 70, army: {}, unit: {}, ult: {}, cov: {}, actual: {} };
+  const FULL_SOL = () => ({ level: 70, army: {}, unit: {}, ult: {}, cov: {}, actual: {} });
+  solCfg = FULL_SOL();
+
+  // 養成程度：記下遊戲資料的滿級值，再依比例改寫；全滿時就是原值，和專業版相同
+  const scaled = [];
+  let growNow = "", fullProfile = null;
+  function initGrow() {
+    fullProfile = { ...state.profile };
+    const reg = (o, part, keys = Object.keys(o || {})) => { for (const k of keys) if (typeof (o || {})[k] === "number") scaled.push([o, k, o[k], part]); };
+    for (const h of GAME.heroes) {
+      for (const o of [h.fetter_mul, h.mastery_add, h.heart_add, h.sp_stage_mul, h.sp_mastery_extra]) reg(o, "bond");
+      reg((h.casting || {}).flat, "cast");
+      reg(h.legion_cmd, "sol");
+      for (const j of h.jobs) reg(j.up, "lv");
+    }
+    for (const e of GAME.equips) for (const x of Object.values(e.stats || {})) reg(x, "gear", ["max"]);
+    for (const c of GAME.covenants || []) reg(c.flat, "cov", ["技巧"]);
+  }
+  const vecOf = s => s.vec || { ...GROW[s.grow], ...(s.star ? { star: s.star } : {}) };
+  function applyGrow(v) {
+    const key = JSON.stringify(v);
+    if (key === growNow) return;
+    growNow = key;
+    for (const [o, k, full, part] of scaled) {
+      const r = part === "lv" ? (v.lv - 1) / 69 : v[part];
+      o[k] = r === 1 ? full : part === "gear" ? Math.round(full * r) : full * r;
+    }
+    state.profile = { ...fullProfile };
+    if (v.cov !== 1) for (const k of Object.keys(fullProfile)) if (/^(?:cov|dawn|mirror)(?:Atk|Mag|Df|Mdf)$/.test(k)) state.profile[k] = Math.round(fullProfile[k] * v.cov);
+    solCfg = FULL_SOL();
+    if (v.sol !== 1) {
+      solCfg.level = Math.round(40 + 30 * v.sol);
+      for (const [id, t] of Object.entries(GAME.soldier_tech || {})) solCfg.army[id] = { flat: { AT: t.flat.AT * v.sol }, pct: { AT: t.pct.AT * v.sol } };
+      for (const x of GAME.soldiers) solCfg.unit[x.id] = Number((x.tech_pct || {}).AT || 0) * v.sol;
+    }
+    if (v.cov !== 1) solCfg.cov.AT = v.cov * (Number(((COV_MAP.get(Number(state.profile.covId)) || {}).soldier_pct || {}).AT || 0) + Number((GAME.soldier_dawn_max || {}).AT || 0));
+  }
+  function gearCfgOf(v) {
+    if (v.ench === 1 && v.cast === 1) return null;
+    const e = p => ({ pct: Math.round(p * v.ench), flat: 0 }), c = n => Math.round(n * v.cast);
+    return { enchant: { w: e(15), a: e(5), h: e(5), o: e(10) }, masteryAtk: c(80), masteryMag: c(80), masteryDex: c(50), arenaAtk: c(60), arenaMag: c(60) };
+  }
 
   const heroOf = s => HERO_MAP.get(s.hero);
   const jobOf = s => { const h = heroOf(s); return h && (h.jobs.find(j => j.conn_id === s.job) || h.jobs[0]); };
   const isAttack = sk => sk && (sk.is_attack != null ? sk.is_attack : !!sk.mult);
+  // 先範圍、再追擊單體的招式
+  const isMixedSkill = sk => !!sk && !!sk.is_aoe && (sk.segments || []).some(g => !g.is_aoe);
   const skillsOf = h => [0, ...h.skills.filter(id => isAttack(SKILL_MAP.get(id)))];
 
   // 一般情況下就會成立的天賦／技能條件；需要特定狀態、位置或目標的留給「狀態都疊滿」
@@ -2034,15 +2122,15 @@ dialog::backdrop { background: rgba(5, 8, 12, .72); }
   const LOW_HP = /生命[^，。]{0,4}\d+%以下|(?:部隊|自身|士兵)生命[^，。]{0,4}(?:低於|小於)/;
   // 把畫面上的選擇轉成核心的配裝資料；每次都重建，不會殘留舊的勾選
   function toBuild(s) {
-    const sk = isAttack(SKILL_MAP.get(s.skill)) ? SKILL_MAP.get(s.skill) : null;
+    const sk = isAttack(SKILL_MAP.get(s.skill)) ? SKILL_MAP.get(s.skill) : null, vec = vecOf(s);
     const over = { heroId: s.hero, jobConnId: s.job, skillId: sk ? sk.id : 0, eqWeapon: s.w, eqArmor: s.a, eqHelm: s.h, eqAcc: s.o, resonanceId: s.set, resonanceActive: true, soldierId: s.sol,
-      useProfile: true, baseWhite: 0, greenStat: 0, equipPct: 0, dmgGen: 0, critRate: 0, skillMult: 1, isAoe: false, hits: 20, commonBuffs: { fb: s.team }, dmgType: sk ? (sk.is_magic ? "magic" : "phys") : jobDmgType(jobOf(s)) };
+      star: vec.star, gearCfg: gearCfgOf(vec), useProfile: true, baseWhite: 0, greenStat: 0, equipPct: 0, dmgGen: 0, critRate: 0, skillMult: 1, isAoe: false, hits: 20, commonBuffs: { fb: s.team }, dmgType: sk ? (sk.is_magic ? "magic" : "phys") : jobDmgType(jobOf(s)) };
     if (sk) {
       const g = sk.segments || [];
       over.skillMult = g[0] ? g[0].mult : sk.mult || 1;
       over.isAoe = g[0] ? !!g[0].is_aoe : !!sk.is_aoe;
       over.hits = g[0] ? g[0].hits : sk.is_aoe ? 10 : 20;
-      if (g[1]) Object.assign(over, { subEnabled: true, subMult: g[1].mult, subIsAoe: !!g[1].is_aoe, subHits: g[1].hits, subDmgSkill: 0 });
+      if (g[1] && !(s.part && isMixedSkill(sk))) Object.assign(over, { subEnabled: true, subMult: g[1].mult, subIsAoe: !!g[1].is_aoe, subHits: g[1].hits, subDmgSkill: 0 });
       const req = sk.requires_state;
       if (req && heroOf(s).skills.includes(Number(req.skill_id))) over.passiveSkillIds = [Number(req.skill_id)];
     }
@@ -2050,11 +2138,12 @@ dialog::backdrop { background: rgba(5, 8, 12, .72); }
     applyGameDataToBuild(b, { keepManualBuffs: true });
     syncCountersForBuild(b);
     const mech = getMechanicsForBuild(b, true), own = x => !/^(裝備|共鳴|士兵):/.test(x);
-    let fb = null, ally = "";
+    const mine = sl => s.lay[sl.name] == null ? null : Math.max(0, Math.min(sl.max, Number(s.lay[sl.name]) || 0));
+    let fb = (mech.sliders.find(sl => sl.fbGroup && mine(sl) > 0) || {}).fbGroup || null, ally = "";
     for (const c of mech.conditions) {
       if (!own(c.src || "")) {
         const t = String(c.desc || ""), weak = /弱化/.test(t);
-        if (/^士兵:/.test(c.src) ? SOL_RARE.test(t) : LOW_HP.test(t) || NOT_THIS_HIT.test(t) || (weak ? !s.weak : !s.full && OWN_STATE.test(t))) b.activeTriggers[c.id] = false;
+        if (/^士兵:/.test(c.src) ? SOL_RARE.test(t) : LOW_HP.test(t) || NOT_THIS_HIT.test(t) || (weak ? !s.deb : !s.full && OWN_STATE.test(t))) b.activeTriggers[c.id] = false;
         continue;
       }
       if (!condOn(b, s, c)) continue;
@@ -2066,6 +2155,7 @@ dialog::backdrop { background: rgba(5, 8, 12, .72); }
       b.activeTriggers[c.id] = true;
     }
     for (const sl of mech.sliders) {
+      if (mine(sl) != null) { b.sliderVals[sl.name] = mine(sl); continue; } // 自己填的層數優先
       if (sl.defVal != null) {
         if (!s.full && sl.unit === "層" && sl.srcs.every(x => x.startsWith("裝備:"))) b.sliderVals[sl.name] = 0;
         continue;
@@ -2077,20 +2167,48 @@ dialog::backdrop { background: rgba(5, 8, 12, .72); }
     const sol = SOLDIER_MAP.get(s.sol);
     if (sol) for (const c of getSoldierOwnItems(b, sol).conditions) {
       const t = String(c.cond || "");
-      if (c.on && c.auto == null && (SOL_RARE.test(t) || (!s.weak && /(?:目標|敵軍)擁有弱化|“弱化效果”的部隊/.test(t)) || (!s.tag && /「魔物」/.test(t)))) solOpt(b).trig[c.id] = false;
+      if (c.on && c.auto == null && (SOL_RARE.test(t) || (!s.deb && /(?:目標|敵軍)擁有弱化|“弱化效果”的部隊/.test(t)) || (!s.tag && /「魔物」/.test(t)))) solOpt(b).trig[c.id] = false;
     }
+    if (s.xatk || s.xdmg || s.xcr || s.xcd) {
+      Object.assign(b, { buffPct: s.xatk, dmgGen: s.xdmg, critDmg: s.xcd, critRate: b.critRate + s.xcr });
+      solOpt(b).manual = true; // 士兵也吃得到
+    }
+    // 自填面板：記的是「和估算差多少」，所以換裝備時還是會跟著變
+    const p = s.panel;
+    if (p.DEX) b.critRate += p.DEX * (1 + computeEntryDex(b).dexMul / 100) / 10;
+    const main = b.dmgType === "magic" ? "Magic" : "AT";
+    if (p[main]) { b.entryWhite = getEntryWhite(b) + p[main]; b.overrideBase = true; }
+    for (const k of ["AT", "Magic", "DF", "MagicDF"]) if (k !== main && p[k]) (b.auxOverrides = b.auxOverrides || {})[k] = { override: true, entry: computeAuxStat(b, k).entry + p[k] };
     return b;
   }
 
+  // 目前這一招會用到哪些面板數值，以及畫面上該顯示多少
+  function panelStats(s) {
+    const r = score(s), b = r.b, main = b.dmgType === "magic" ? "Magic" : "AT", convs = getActiveStatConversions(b);
+    const keys = [...new Set([...(convs.some(c => c.replace) ? [] : [main]), ...convs.map(c => c.src)])].filter(k => ["AT", "Magic", "DF", "MagicDF"].includes(k));
+    const out = keys.map(k => [k, k === main ? getEntryWhite(b) : computeAuxStat(b, k).entry]);
+    out.push(["DEX", computeEntryDex(b).entryDex + (s.panel.DEX || 0)]);
+    if (r.q) out.push(["SOL", r.q.stat.body]);
+    return out;
+  }
+
   function useScene(s) {
-    const def = FOES.find(f => f[0] === s.foe)[2];
+    const own = s.foe === "own", def = own ? s.df : FOES.find(f => f[0] === s.foe)[2];
     state.dmgMode = s.crit;
     state.arenaMode = s.rival === "pvp";
-    state.defender = { def, mdef: def, splitDef: false, defBuff: 0, defDebuff: s.weak ? 30 : 0, specialDefDebuff: 0, vuln15: false, vulnCrit25: false, armyTag: s.tag, terrain: 0, drGen: 0, drMul: 0 };
+    state.defender = { def, mdef: own ? s.mdf : def, splitDef: own, defBuff: s.ebuf, defDebuff: s.deb, specialDefDebuff: 0, vuln15: false, vulnCrit25: false, armyTag: s.tag, terrain: s.terr, drGen: s.ered - s.evul, drMul: 0 };
   }
   function score(s) {
     useScene(s);
-    const b = toBuild(s), r = calcDamage(b), q = calcSoldierDamage(b);
+    applyGrow(vecOf(s));
+    const b = toBuild(s), r = calcDamage(b), sol = SOLDIER_MAP.get(s.sol);
+    let q;
+    if (sol && s.panel.SOL) {
+      const keep = solCfg.army, mine = keep[sol.army_id] || {}, max = (GAME.soldier_tech || {})[sol.army_id] || { flat: {} };
+      solCfg.army = { ...keep, [sol.army_id]: { ...mine, flat: { ...mine.flat, AT: Number((mine.flat || {}).AT ?? max.flat.AT ?? 0) + s.panel.SOL } } };
+      q = calcSoldierDamage(b);
+      solCfg.army = keep;
+    } else q = calcSoldierDamage(b);
     return { b, r, q, hero: r.shown, sol: q ? q.shown : 0, all: r.shown + (q ? q.shown : 0) };
   }
 
@@ -2110,7 +2228,7 @@ dialog::backdrop { background: rgba(5, 8, 12, .72); }
 
   // 逐格換成最痛的，直到換不動為止
   function bestOf(s) {
-    const key = JSON.stringify([s.hero, s.job, s.skill, s.foe, s.rival, s.tag, s.crit, s.team, s.weak, s.full]);
+    const { w, a, h, o, set, sol, hp, ...rest } = s, key = JSON.stringify(rest);
     if (bestMemo[key]) return bestMemo[key];
     const c = { ...s, w: 0, a: 0, h: 0, o: 0, set: 0, sol: 0 };
     let last = -1, now = 0;
@@ -2139,7 +2257,8 @@ dialog::backdrop { background: rgba(5, 8, 12, .72); }
     const top = Math.max(...sk.map(x => x.v));
     return `<button type="button" class="tile big" data-open="hero">${icon(h.icon, h.name)}<span><b>${escapeHtml(h.name)}</b><small>點這裡換英雄</small></span></button>
       ${h.jobs.length > 1 ? `<div class="label">職業</div><div class="chips">${h.jobs.map(j => `<button type="button" class="chip ${j.conn_id === jobOf(S).conn_id ? "on" : ""}" aria-pressed="${j.conn_id === jobOf(S).conn_id}" data-set="job" data-v="${j.conn_id}">${escapeHtml(j.name)}<small>${escapeHtml(j.army_name)}</small></button>`).join("")}</div>` : ""}
-      <div class="label">用哪一招打</div><div class="chips">${sk.map(({ id, s, v }) => `<button type="button" class="chip ${id === S.skill ? "on" : ""}" aria-pressed="${id === S.skill}" data-set="skill" data-v="${id}" title="${escapeHtml(s ? s.desc : "")}">${escapeHtml(s ? s.name : "普通攻擊")}<small>${s && s.is_aoe ? "打一片" : "打一個"}${v === top && v > 0 ? "・最痛" : ""}</small></button>`).join("")}</div>`;
+      <div class="label">用哪一招打</div><div class="chips">${sk.map(({ id, s, v }) => `<button type="button" class="chip ${id === S.skill ? "on" : ""}" aria-pressed="${id === S.skill}" data-set="skill" data-v="${id}" title="${escapeHtml(s ? s.desc : "")}">${escapeHtml(s ? s.name : "普通攻擊")}<small>${isMixedSkill(s) ? "範圍＋追擊" : s && s.is_aoe ? "範圍" : "單體"}${v === top && v > 0 ? "・最痛" : ""}</small></button>`).join("")}</div>
+      <div class="label">養成到什麼程度</div>${chips("grow", GROWS)}`;
   }
 
   const gearHtml = () => SLOTS.map(([k, zh]) => {
@@ -2147,10 +2266,27 @@ dialog::backdrop { background: rgba(5, 8, 12, .72); }
     return `<button type="button" class="tile" data-open="${k}">${icon(x && x.icon, x ? x.name : "＋")}<span><small>${zh}</small><b>${x ? escapeHtml(x.name) : "沒有裝"}</b></span></button>`;
   }).join("");
 
-  const chips = (key, list) => `<div class="chips">${list.map(([v, name, sub]) => `<button type="button" class="chip ${S[key] === v ? "on" : ""}" aria-pressed="${S[key] === v}" data-set="${key}" data-v="${v}">${name}<small>${sub}</small></button>`).join("")}</div>`;
+  const numBox = (k, name, sub, min, max) => `<label><div class="label">${name}</div><input type="number" inputmode="decimal" data-num="${k}" min="${min}" max="${max}" value="${S[k] || (min || k === "df" || k === "mdf" ? S[k] : "")}" placeholder="0">${sub ? `<small>${sub}</small>` : ""}</label>`;
+  const layerSliders = r => { const seen = getMechanicsForBuild(r.b, true).sliders; return seen.filter(x => (x.effects || []).length && x.max > 0); };
+  let moreOpen = false;
+  function ownHtml() {
+    const r = score(S), stats = panelStats(S), layers = layerSliders(r), any = Object.keys(S.panel).length > 0;
+    return `<div class="sub">打開遊戲的英雄畫面照抄，會比選「養成程度」更準。填你<b>現在這套裝備</b>的數字，白字加綠字的總和；之後換裝備會自動加減。</div>
+      <div class="nums" style="margin-top:12px">${stats.map(([k, v]) => `<label><div class="label">${STAT_ZH[k]}${S.panel[k] ? "（你填的）" : "（估算）"}</div><input type="number" inputmode="numeric" data-panel="${k}" min="0" max="99999" value="${S.panel[k] ? Math.round(v) : ""}" placeholder="${Math.round(v)}">${k === "SOL" ? "<small>士兵攻擊，加號前面的數字</small>" : k === "DEX" ? "<small>影響暴擊率</small>" : ""}</label>`).join("")}</div>
+      ${any ? `<button type="button" class="small-btn" id="uiPanelClear" style="margin-top:10px">清掉，改回估算</button>` : ""}
+      <details class="sec" id="uiMore" ${moreOpen ? "open" : ""}><summary>再調細一點：星數、天賦層數、其他加成、地形</summary>
+        <div class="nums" style="margin-top:12px"><label><div class="label">英雄星數</div><select data-numsel="star"><option value="0">照養成程度（${GROW[S.grow].star} 星）</option>${[1, 2, 3, 4, 5, 6].map(n => `<option value="${n}" ${S.star === n ? "selected" : ""}>${n} 星</option>`).join("")}</select></label>
+        <label><div class="label">敵人站的地形</div><select data-numsel="terr">${TERRAINS.map(([v, t]) => `<option value="${v}" ${S.terr === v ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>
+        ${layers.length ? `<h3 style="font-size:15px;margin:16px 0 8px">疊了幾層、移動幾格</h3><div class="nums">${layers.map(x => `<label title="${escapeHtml(x.descs.join("\n"))}"><div class="label">${escapeHtml(x.name)}</div><select data-lay="${escapeHtml(x.name)}">${Array.from({ length: Math.floor(x.max) + 1 }, (_, i) => `<option value="${i}" ${i === Math.round(getSliderVal(r.b, x)) ? "selected" : ""}>${i} ${escapeHtml(x.unit || "層")}</option>`).join("")}</select></label>`).join("")}</div>` : ""}
+        <h3 style="font-size:15px;margin:16px 0 8px">我方其他加成</h3><div class="nums">${MORE_ME.map(x => numBox(...x)).join("")}</div>
+        <h3 style="font-size:15px;margin:16px 0 8px">敵人的狀態</h3><div class="nums">${MORE_FOE.map(x => numBox(...x)).join("")}</div></details>`;
+  }
+  const chips = (key, list) => `<div class="chips">${list.map(([v, name, sub]) => `<button type="button" class="chip ${S[key] === v ? "on" : ""}" aria-pressed="${S[key] === v}" data-set="${key}" data-v="${v}">${name}${sub ? `<small>${sub}</small>` : ""}</button>`).join("")}</div>`;
   function foeHtml() {
     return `<div class="label">對手是誰</div>${chips("rival", RIVALS)}
       <div class="label">敵人有多硬</div>${chips("foe", FOES.map(f => [f[0], f[1], f[3]]))}
+      ${S.foe === "own" ? `<div class="nums" style="margin-top:10px">${numBox("df", "敵人的防禦", "面板上的數字", 0, 9999)}${numBox("mdf", "敵人的魔防", "", 0, 9999)}</div>` : ""}
+      <div class="label">有沒有先降敵人防禦</div>${chips("deb", DEBS)}
       <div class="label">想看哪種傷害</div>${chips("crit", CRITS)}
       <div class="label">有這些情況就打勾</div><div>${SWITCHES.map(([k, t, d]) => `<label class="sw"><input type="checkbox" data-sw="${k}" ${S[k] ? "checked" : ""}><span>${t}<small>${d}</small></span></label>`).join("")}</div>
       <div class="grid" style="margin-top:8px"><label><div class="label">敵人是什麼兵種</div><select id="uiTag" style="width:100%"><option value="0">不知道</option>${Object.entries(GAME.army_tags).map(([t, n]) => `<option value="${t}" ${S.tag === Number(t) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
@@ -2179,12 +2315,20 @@ dialog::backdrop { background: rgba(5, 8, 12, .72); }
       <div class="num">${fmt(r.all)}</div>
       <div class="delta">${Math.abs(chg) >= 0.05 ? `<span class="${chg > 0 ? "up" : "down"}">比剛剛${chg > 0 ? "多" : "少"} ${pctText(Math.abs(chg)).replace("+", "")}</span>` : ""}</div>
       ${r.all > 0 ? `<div class="bar"><span style="width:${pct}%;background:var(--accent)"></span><span style="flex:1;background:var(--sol)"></span></div>
-      <div class="legend"><span><span class="dot" style="background:var(--accent)"></span>英雄 ${fmt(r.hero)}</span><span><span class="dot" style="background:var(--sol)"></span>士兵 ${fmt(r.sol)}</span></div>` : `<div class="kill">打不穿敵人的防禦。試試更強的裝備，或勾「敵人已經被降防」。</div>`}
+      <div class="legend"><span><span class="dot" style="background:var(--accent)"></span>英雄 ${fmt(r.hero)}</span><span><span class="dot" style="background:var(--sol)"></span>士兵 ${fmt(r.sol)}</span></div>` : `<div class="kill">打不穿敵人的防禦。試試更強的裝備，或把敵人的防禦降下來。</div>`}
       ${why ? `<div class="sub" style="margin-top:4px">士兵沒算進去：${escapeHtml(why)}</div>` : ""}
+      ${S.part && isMixedSkill(SKILL_MAP.get(S.skill)) ? `<div class="sub" style="margin-top:4px">只算範圍傷害那一段，追擊沒算進去。再點一次這招就會整招一起算。</div>` : ""}
       ${S.hp > 0 ? `<div class="kill">${r.all >= S.hp ? `<b class="up">打得死</b>，還多出 ${fmt(r.all - S.hp)}` : `<b class="down">打不死</b>，敵人還剩 ${fmt(S.hp - r.all)}`}</div>` : ""}
       <div class="sec" id="uiTips"><div class="sub">正在找更痛的搭配…</div></div>
       <div class="sec"><details><summary>已經算進去的加成（${used.length} 項）</summary>${used.length ? `<ul>${used.map(t => `<li>${escapeHtml(t)}</li>`).join("")}</ul>` : ""}</details></div>
-      <div class="sec sub">以英雄 6 星、裝備滿級、附魔和士兵科技全滿來算，你的實際傷害通常會低一些，適合拿來比較哪個比較痛。假設雙方滿血、敵人身上有強化效果，沒有算敵方士兵。</div>`;
+      <div class="sec sub">${Object.keys(S.panel).length ? "你填過的面板數字照你的算，其他" : ""}以養成「${GROWS.find(g => g[0] === S.grow)[1]}」估算${S.grow === "full" ? "，實際傷害通常會低一些" : "，各項比例是抓大概"}，適合拿來比較哪個比較痛。假設雙方滿血、敵人身上有強化效果，沒有算敵方士兵。</div>`;
+  }
+
+  // 每次只把一項養成拉到滿，看傷害多多少
+  function growTips(r) {
+    const v = vecOf(S), list = Object.keys(PARTS).filter(k => v[k] < GROW.full[k]).map(k => ({ k, up: r.all > 0 ? (score({ ...S, vec: { ...v, [k]: GROW.full[k] } }).all / r.all - 1) * 100 : 0 })).filter(x => x.up >= 0.05).sort((p, q) => q.up - p.up).slice(0, 4);
+    if (!list.length) return "";
+    return `<div class="sec"><h3>先練哪個最有感</h3><div class="sub">只把一項練到滿，傷害會多：</div>${list.map(x => `<div class="lv" style="grid-template-columns:minmax(0,1fr) auto"><span>${PARTS[x.k][0]}<small style="display:block;color:var(--ink-3)">${PARTS[x.k][1]}</small></span><b class="up">${pctText(x.up)}</b></div>`).join("")}</div>`;
   }
 
   let tipTimer = 0;
@@ -2196,40 +2340,60 @@ dialog::backdrop { background: rgba(5, 8, 12, .72); }
       const box = $("uiTips");
       if (!box) return;
       box.innerHTML = `<h3>${rate >= 99.5 ? "這已經是最痛的搭配" : `目前是最痛搭配的 ${Math.floor(rate)}%`}</h3><div class="bar" style="margin-top:0"><span style="width:${rate}%;background:var(--good)"></span></div>
-        ${list.length ? `<div class="sub">只換一樣的話，這樣最有感：</div>${list.map(t => `<button type="button" class="tip" data-use="${t.k}" data-v="${t.id}"><span>${t.zh}換成 <b>${escapeHtml(t.name)}</b><small>${escapeHtml(t.text || "")}</small></span><b class="up">${r.all > 0 ? pctText(t.up / r.all * 100) : "打得穿"}</b></button>`).join("")}` : rate < 99.5 ? `<div class="sub">單換任何一樣都差不到 0.5%，這樣用就可以了。想再更高，按「一鍵配最強」整套換。</div>` : ""}`;
+        ${list.length ? `<div class="sub">只換一樣的話，這樣最有感：</div>${list.map(t => `<button type="button" class="tip" data-use="${t.k}" data-v="${t.id}"><span>${t.zh}換成 <b>${escapeHtml(t.name)}</b><small>${escapeHtml(t.text || "")}</small></span><b class="up">${r.all > 0 ? pctText(t.up / r.all * 100) : "打得穿"}</b></button>`).join("")}` : rate < 99.5 ? `<div class="sub">單換任何一樣都差不到 0.5%，這樣用就可以了。想再更高，按「一鍵配最強」整套換。</div>` : ""}${growTips(r)}`;
     }, 60);
   }
 
-  function render() {
-    const has = !!heroOf(S);
+  function render(skip = "") {
+    const has = !!heroOf(S), cmp = page === "cmp";
+    $("pgCalc").hidden = cmp;
+    $("pgCmp").hidden = !cmp;
+    document.querySelectorAll("[data-tab]").forEach(x => { x.classList.toggle("on", x.dataset.tab === page); x.setAttribute("aria-pressed", x.dataset.tab === page); });
+    if (cmp) { $("uiMini").hidden = true; save(); renderCmp(); return; }
     document.querySelectorAll(".needs-hero").forEach(x => { x.hidden = !has; });
     $("uiHero").innerHTML = heroHtml();
     $("uiMini").hidden = !has;
     if (!has) { $("uiRes").innerHTML = `<div class="empty">先選一位英雄，<br>這裡就會顯示傷害。</div>`; return; }
     $("uiGear").innerHTML = gearHtml();
-    $("uiFoe").innerHTML = foeHtml();
+    if (skip !== "foe") $("uiFoe").innerHTML = foeHtml();
+    if (skip !== "own") $("uiOwn").innerHTML = ownHtml();
     const r = score(S);
     $("uiRes").innerHTML = resHtml(r);
     $("uiMini").innerHTML = `<span class="sub">大約造成<br>點這裡看詳細</span><b>${fmt(r.all)}</b>`;
     tips(r);
     prev = { v: r.all };
-    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
+    save();
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); localStorage.setItem(KEY + "_cmp", JSON.stringify(C)); } catch {}
   }
 
   // 重畫會換掉按鈕，把鍵盤焦點放回同一顆
-  function change(patch) {
+  // skip：正在打字的那一塊不重畫，按 Tab 才不會跳掉
+  function change(patch, skip = "") {
     const a = document.activeElement, d = a && a.dataset ? a.dataset : {};
-    const sel = a && a.id ? `#${a.id}` : d.set ? `[data-set="${d.set}"][data-v="${d.v}"]` : d.sw ? `[data-sw="${d.sw}"]` : d.open ? `[data-open="${d.open}"]` : "";
+    const sel = a && a.id ? `#${a.id}` : d.set ? `[data-set="${d.set}"][data-v="${d.v}"]` : d.sw ? `[data-sw="${d.sw}"]` : d.lay ? `[data-lay="${CSS.escape(d.lay)}"]` : d.numsel ? `[data-numsel="${d.numsel}"]` : d.open ? `[data-open="${d.open}"]` : "";
+    // 改養成程度或星數時，自己填的面板數字維持不變
+    const hold = (patch.grow || patch.star != null) && Object.keys(S.panel).length ? panelStats(S).filter(([k]) => S.panel[k]) : [];
+    if (patch.hero || patch.job) Object.assign(S, { panel: {}, lay: {} });
     Object.assign(S, patch);
-    render();
+    for (const [k, v] of hold) setPanel(k, v);
+    render(skip);
     const t = sel && document.querySelector(sel);
     if (t) t.focus({ preventScroll: true });
+  }
+
+  function setPanel(k, v) {
+    const rest = { ...S.panel };
+    delete rest[k];
+    const base = (panelStats({ ...S, panel: rest }).find(x => x[0] === k) || [])[1];
+    S.panel = v > 0 && base != null && Math.abs(v - base) > 0.01 ? { ...rest, [k]: v - base } : rest;
   }
 
   function chooseHero(id) {
     const h = HERO_MAP.get(id), job = h.jobs.find(j => j.conn_id === h.default_job_conn_id) || h.jobs[0];
     prev = null;
-    S = { ...S, hero: id, job: job.conn_id, skill: 0, w: 0, a: 0, h: 0, o: 0, set: 0, sol: 0 };
+    S = { ...S, hero: id, job: job.conn_id, skill: 0, w: 0, a: 0, h: 0, o: 0, set: 0, sol: 0, star: 0, part: 0, panel: {}, lay: {} };
     autoSkill();
     change(bestOf(S).pick);
   }
@@ -2239,14 +2403,98 @@ dialog::backdrop { background: rgba(5, 8, 12, .72); }
     S.skill = skillsOf(heroOf(S)).map(id => ({ id, v: score({ ...c, skill: id }).all })).sort((p, q) => q.v - p.v)[0].id;
   }
 
+  // ================= 比英雄 =================
+  let page = "calc", C = { ids: [], aoe: 0, army: 0, all: 0 }, cmpMemo = {}, run = null;
+  // 比較時大家同一套條件：不帶個人面板、星數、層數
+  const common = () => ({ ...S, hp: 0, star: 0, part: C.aoe, panel: {}, lay: {}, full: false });
+  function evalHero(id) {
+    const h = HERO_MAP.get(id), job = h.jobs.find(j => j.conn_id === h.default_job_conn_id) || h.jobs[0];
+    const s0 = { ...common(), hero: id, job: job.conn_id, skill: 0, w: 0, a: 0, h: 0, o: 0, set: 0, sol: 0 };
+    const { hero, w, a, h: hh, o, set, sol, skill, job: jj, ...scene } = s0, key = `${id}|${C.aoe}|${JSON.stringify(scene)}`;
+    if (key in cmpMemo) return cmpMemo[key];
+    const ids = skillsOf(h).filter(x => { const k = SKILL_MAP.get(x); return isMixedSkill(k) || !!(k && k.is_aoe) === !!C.aoe; });
+    if (!ids.length) return cmpMemo[key] = null;
+    const wear = { ...s0, ...bestOf(s0).pick };
+    s0.skill = ids.map(x => ({ x, v: score({ ...wear, skill: x }).all })).sort((p, q) => q.v - p.v)[0].x;
+    const s = { ...s0, ...bestOf(s0).pick }, v = {};
+    for (const [g] of GROWS) v[g] = score({ ...s, grow: g }).all;
+    const own = SLOTS.slice(0, 4).map(([k]) => EQUIP_MAP.get(s[k])).filter(e => e && (e.hero_ids || []).length).map(e => e.name);
+    return cmpMemo[key] = { id, h, job, s, v, now: v[S.grow], full: score({ ...s, full: true }).all, own };
+  }
+  const skName = r => r.s.skill ? SKILL_MAP.get(r.s.skill).name : "普通攻擊";
+  const needStack = r => r.now > 0 && r.full / r.now > 1.15;
+  function sceneText() {
+    const f = FOES.find(x => x[0] === S.foe);
+    return [`對手是${RIVALS.find(x => x[0] === S.rival)[1]}`, S.foe === "own" ? `防禦 ${S.df}、魔防 ${S.mdf}` : `${f[1]}（防禦 ${f[2]}）`, S.deb ? `已降防 ${S.deb}%` : "沒降防", S.tag ? `敵人是${GAME.army_tags[S.tag]}` : "", S.team ? "有隊友加攻擊" : "沒有隊友加攻擊", CRITS.find(x => x[0] === S.crit)[1]].filter(Boolean).join("、");
+  }
+  function renderCmp() {
+    const res = C.ids.map(id => [id, evalHero(id)]), ok = res.map(x => x[1]).filter(Boolean);
+    const top = Math.max(1, ...ok.map(r => Math.max(r.v.full, r.full)));
+    const win = g => ok.length > 1 ? ok.reduce((p, q) => q.v[g] > p.v[g] ? q : p) : null;
+    const ws = win("start"), wf = win("full");
+    const line = (t, v, best, col) => `<div class="lv"><span>${t}</span><div class="bar"><span style="width:${v / top * 100}%;background:${col}"></span></div><b class="${best ? "up" : ""}">${fmt(v)}</b></div>`;
+    $("uiCmp").innerHTML = `<div class="sub">每位都自動配最痛的裝備、士兵和招式再比，最多放 6 位。</div>
+      <div class="label">比哪種攻擊</div>${cchips("aoe", [[0, "單體", "單體招式加士兵"], [1, "範圍", "範圍招式，打到每個人的傷害"]])}
+      <div class="label">比較條件</div><div class="sub">${escapeHtml(sceneText())}。${heroOf(S) ? `<button type="button" class="small-btn" data-tab="calc" style="margin-left:6px">去改條件</button>` : "選了英雄之後可以在「算傷害」改。"}</div>
+      ${ws ? `<div class="kill" style="margin:12px 0">${ws === wf ? `<b>${escapeHtml(wf.h.name)}</b> 從剛起步到練滿都最痛，只看輸出的話先養這位。` : `只看輸出的話，資源不多先養 <b>${escapeHtml(ws.h.name)}</b>，剛起步就最痛；打算練到滿的話，<b>${escapeHtml(wf.h.name)}</b> 最後會更痛。`}</div>` : ""}
+      <div class="cmp" style="margin-top:12px">${res.map(([id, r]) => { const h = HERO_MAP.get(id); return `<article><header>${icon(h.icon, h.name)}<span><b>${escapeHtml(h.name)}</b><small>${r ? `${escapeHtml(r.job.army_name)}・${escapeHtml(skName(r))}` : "沒有範圍招式"}</small></span><button type="button" class="small-btn" data-drop="${id}" aria-label="移除${escapeHtml(h.name)}">移除</button></header>
+        ${r ? GROWS.map(([g, t]) => line(t, r.v[g], ok.length > 1 && win(g) === r, "var(--accent)")).join("") + line("狀態疊滿", r.full, false, "var(--sol)") + `<div>${tagsOf(r)}</div><button type="button" class="small-btn" data-go="${id}" style="margin-top:10px">看詳細搭配</button>` : ""}</article>`; }).join("")}
+        ${C.ids.length < 6 ? `<button type="button" class="tile" data-open="cmp">${icon("", "＋")}<span><b>加一位英雄</b><small>可以打名字或綽號找</small></span></button>` : ""}</div>
+      <div class="sub" style="margin-top:12px">「狀態疊滿」是天賦和技能條件全部成立、養成照下面選的程度。這裡只比傷害，補師、坦克、輔助的價值看不出來。</div>`;
+    const armies = Object.entries(GAME.army_tags);
+    $("uiRank").innerHTML = `<div class="sub">照上面的攻擊方式和條件，把英雄從痛到不痛排好。第一次算要等一下。</div>
+      <div class="label">照哪個養成程度排</div>${chips("grow", GROWS)}
+      <div class="nums" style="margin-top:10px"><label><div class="label">兵種</div><select data-c="army"><option value="0">全部</option>${armies.map(([t, n]) => `<option value="${t}" ${C.army === Number(t) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+      <label><div class="label">稀有度</div><select data-c="all"><option value="0">只看 SSR</option><option value="1" ${C.all === 1 ? "selected" : ""}>SR 以下也看</option></select></label>
+      <button type="button" class="main-btn" id="uiRun"></button></div>`;
+    stopRun();
+    drawRank();
+  }
+  const cchips = (key, list) => `<div class="chips">${list.map(([v, name, sub]) => `<button type="button" class="chip ${C[key] === v ? "on" : ""}" aria-pressed="${C[key] === v}" data-cset="${key}" data-v="${v}">${name}<small>${sub}</small></button>`).join("")}</div>`;
+  const tagsOf = r => `${r.own.length ? `<span class="tag">有用到專屬裝備</span>` : ""}${needStack(r) ? `<span class="tag">疊狀態後多 ${Math.round((r.full / r.now - 1) * 100)}%</span>` : ""}`;
+  const pool = () => GAME.heroes.filter(h => { const j = h.jobs.find(x => x.conn_id === h.default_job_conn_id) || h.jobs[0]; return (C.all || h.rank === "SSR") && (!C.army || j.army_tag === C.army); });
+  function stopRun() { if (run) clearTimeout(run.t); run = null; }
+  let rankRows = [], rankShow = 30;
+  function drawRank() {
+    const list = [...rankRows].sort((p, q) => q.now - p.now), top = list.length ? list[0].now : 1;
+    $("uiRun").textContent = run ? `算了 ${run.i} / ${run.list.length}，按這裡停` : rankRows.length ? "重新算" : "開始排行";
+    $("uiRankList").innerHTML = list.slice(0, rankShow).map((r, i) => `<div class="rk"><span class="no">${i + 1}</span><button type="button" class="row" data-go="${r.id}">${icon(r.h.icon, r.h.name)}<span><b>${escapeHtml(r.h.name)}</b><small>${escapeHtml(r.job.army_name)}・${escapeHtml(skName(r))}</small>${tagsOf(r)}<span class="bar"><span style="width:${top > 0 ? r.now / top * 100 : 0}%;background:var(--accent)"></span></span></span><em>${fmt(r.now)}</em></button>${C.ids.includes(r.id) ? `<span class="sub">已加入</span>` : C.ids.length < 6 ? `<button type="button" class="small-btn" data-add="${r.id}" aria-label="把${escapeHtml(r.h.name)}加入比較">加入</button>` : ""}</div>`).join("")
+      + (list.length > rankShow ? `<button type="button" class="small-btn" id="uiMoreRank" style="margin-top:12px">再看 30 位</button>` : "");
+  }
+  function startRun() {
+    stopRun();
+    rankRows = [];
+    rankShow = 30;
+    const job = run = { list: pool(), i: 0, t: 0 };
+    let shown = 0;
+    const step = () => {
+      if (run !== job) return;
+      const t0 = performance.now();
+      while (job.i < job.list.length && performance.now() - t0 < 40) { const r = evalHero(job.list[job.i++].id); if (r) rankRows.push(r); }
+      if (job.i >= job.list.length) run = null;
+      if (!run || performance.now() - shown > 700) { shown = performance.now(); drawRank(); }
+      if (run) job.t = setTimeout(step, 0);
+    };
+    step();
+  }
+  // 條件改了，舊的排行就不算數
+  function changeC(patch, keepRank) { Object.assign(C, patch); if (!keepRank) rankRows = []; const rows = rankRows; save(); renderCmp(); rankRows = rows; }
+  function goHero(id) {
+    const r = evalHero(id);
+    page = "calc";
+    prev = null;
+    change(r ? { ...r.s } : {});
+    scrollTo(0, 0);
+  }
+
   function openPicker(k) {
-    const hero = k === "hero", zh = hero ? "選英雄" : `選${SLOTS.find(x => x[0] === k)[1]}`;
+    const cmp = k === "cmp", hero = k === "hero" || cmp, zh = hero ? "選英雄" : `選${SLOTS.find(x => x[0] === k)[1]}`;
     const base = hero ? 0 : score(S).all, list = hero ? null : rank(S, k);
     const draw = () => {
       const q = $("uiDlgQ").value.trim();
       if (hero) {
         const hs = GAME.heroes.filter(h => heroMatchesSavedSearch(h, q));
-        $("uiDlgList").innerHTML = hs.length ? `<div class="heroes">${hs.map(h => `<button type="button" class="${h.id === S.hero ? "on" : ""}" data-pick="${h.id}">${icon(h.icon, h.name)}${escapeHtml(h.name)}</button>`).join("")}</div>` : `<div class="empty">找不到這位英雄，換個寫法試試。</div>`;
+        $("uiDlgList").innerHTML = hs.length ? `<div class="heroes">${hs.map(h => `<button type="button" class="${(cmp ? C.ids.includes(h.id) : h.id === S.hero) ? "on" : ""}" data-pick="${h.id}">${icon(h.icon, h.name)}${escapeHtml(h.name)}</button>`).join("")}</div>` : `<div class="empty">找不到這位英雄，換個寫法試試。</div>`;
         return;
       }
       const rows = list.filter(({ x }) => !q || x.name.includes(q));
@@ -2255,7 +2503,7 @@ dialog::backdrop { background: rgba(5, 8, 12, .72); }
         return `<button type="button" class="row ${on ? "on" : ""}" data-pick="${x.id}">${icon(i.icon, i.name)}<span><b>${escapeHtml(i.name)}</b><small>${escapeHtml(i.text || "沒有特殊效果")}</small>${k !== "sol" && k !== "set" && collabTwin(x.id) ? `<small>聯動裝備，效果和${escapeHtml(collabTwin(x.id).name)}一樣</small>` : ""}${skip ? `<small style="color:var(--accent)">有特效要特定情況才會發動，沒算進去</small>` : ""}</span><em class="${on ? "" : p > 0.05 ? "up" : p < -0.05 ? "down" : ""}">${on ? "使用中" : base > 0 ? (Math.abs(p) <= 0.05 ? "一樣" : pctText(p)) : fmt(v)}</em></button>`;
       }).join("") || `<div class="empty">沒有符合的項目。</div>`) + (q ? "" : `<button type="button" class="row" data-pick="0">${icon("", "－")}<span><b>不裝</b></span></button>`);
     };
-    dlgPick = id => { $("uiDlg").close(); hero ? chooseHero(id) : change({ [k]: id }); };
+    dlgPick = id => { $("uiDlg").close(); cmp ? changeC({ ids: [...new Set([...C.ids, id])].slice(0, 6) }, true) : hero ? chooseHero(id) : change({ [k]: id }); };
     $("uiDlgTitle").textContent = zh;
     $("uiDlgQ").value = "";
     $("uiDlgQ").oninput = draw;
@@ -2270,41 +2518,68 @@ dialog::backdrop { background: rgba(5, 8, 12, .72); }
     const t = e.target.closest("button");
     if (!t) { if (e.target === $("uiDlg")) $("uiDlg").close(); return; }
     const d = t.dataset;
-    if (d.open) openPicker(d.open);
+    if (d.tab) {
+      page = d.tab;
+      if (page === "cmp" && !C.ids.length && S.hero) C.ids = [S.hero];
+      if (page === "cmp") rankRows = [];
+      render();
+      scrollTo(0, 0);
+    }
+    else if (d.open) openPicker(d.open);
+    else if (d.drop) changeC({ ids: C.ids.filter(x => x !== Number(d.drop)) }, true);
+    else if (d.add) changeC({ ids: [...C.ids, Number(d.add)].slice(0, 6) }, true);
+    else if (d.go) goHero(Number(d.go));
+    else if (d.cset) changeC({ [d.cset]: Number(d.v) });
+    else if (t.id === "uiRun") { if (run) { stopRun(); drawRank(); } else startRun(); }
+    else if (t.id === "uiMoreRank") { rankShow += 30; drawRank(); }
+    else if (t.id === "uiPanelClear") change({ panel: {} });
     else if (d.pick != null) dlgPick(Number(d.pick));
     else if (d.use) change({ [d.use]: Number(d.v) });
     else if (d.set === "job") {
       // 換職業：把新職業不能用的裝備拿掉，再補上最痛的
-      S.job = Number(d.v);
+      Object.assign(S, { job: Number(d.v), panel: {}, lay: {} });
       const best = bestOf(S).pick, keep = {};
       for (const [k] of SLOTS) keep[k] = optionsFor(S, k).some(x => x.id === S[k]) ? S[k] : best[k];
       change(keep);
     }
-    else if (d.set === "skill") change({ skill: Number(d.v) });
-    else if (d.set) change({ [d.set]: d.v });
+    else if (d.set === "skill") change({ skill: Number(d.v), part: 0 });
+    else if (d.set) { if (page === "cmp") rankRows = []; change({ [d.set]: typeof S[d.set] === "number" ? Number(d.v) : d.v }); }
     else if (t.id === "uiBest") change(bestOf(S).pick);
     else if (t.id === "uiDlgClose") $("uiDlg").close();
     else if (t.id === "uiMini") $("uiRes").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
   });
   document.addEventListener("change", e => {
     const el = e.target;
-    if (el.dataset.sw) change({ [el.dataset.sw]: el.checked });
+    const d = el.dataset, num = () => Math.min(Number(el.max) || 1e9, Math.max(0, Number(el.value) || 0));
+    if (d.num) { const v = num(), box = el.closest("#uiFoe") ? "foe" : "own"; if (el.value) el.value = v; change({ [d.num]: v }, box); }
+    else if (d.numsel) change({ [d.numsel]: Number(el.value) });
+    else if (d.lay) change({ lay: { ...S.lay, [d.lay]: Number(el.value) } });
+    else if (d.panel) { setPanel(d.panel, num()); change({}); }
+    else if (d.c) changeC({ [d.c]: Number(el.value) });
+    else if (el.dataset.sw) change({ [el.dataset.sw]: el.checked });
     else if (el.id === "uiTag") change({ tag: Number(el.value) });
-    else if (el.id === "uiHp") change({ hp: Math.max(0, Number(el.value) || 0) });
+    else if (el.id === "uiHp") change({ hp: Math.max(0, Number(el.value) || 0) }, "foe");
   });
+  document.addEventListener("toggle", e => { if (e.target.id === "uiMore") moreOpen = e.target.open; }, true);
 
   if (!GAME || !(GAME.heroes || []).length) {
     $("uiHero").innerHTML = "讀不到遊戲資料。請確認 langrisser_calc_data.js 和這個網頁放在同一個資料夾。";
     return;
   }
   indexGameData(GAME);
+  initGrow();
   try {
     const o = JSON.parse(localStorage.getItem(KEY)) || {}, f = fresh();
-    for (const k of Object.keys(f)) if (typeof o[k] === typeof f[k]) f[k] = o[k];
+    for (const k of Object.keys(f)) if (typeof o[k] === typeof f[k] && o[k] != null) f[k] = o[k];
+    if (o.weak === true) f.deb = 30;
     if (!FOES.some(x => x[0] === f.foe)) f.foe = "mid";
     if (!RIVALS.some(x => x[0] === f.rival)) f.rival = "pve";
     if (!CRITS.some(x => x[0] === f.crit)) f.crit = "expected";
+    if (!GROW[f.grow]) f.grow = "full";
     if (HERO_MAP.has(f.hero)) S = f;
+    const c = JSON.parse(localStorage.getItem(KEY + "_cmp")) || {};
+    for (const k of ["aoe", "army", "all"]) if (typeof c[k] === "number") C[k] = c[k];
+    if (Array.isArray(c.ids)) C.ids = c.ids.filter(id => HERO_MAP.has(id)).slice(0, 6);
   } catch {}
   render();
 })();

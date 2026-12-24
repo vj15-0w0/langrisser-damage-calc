@@ -18,6 +18,7 @@ ROOTS = [
     "state", "indexGameData", "makeBuild", "applyGameDataToBuild", "syncCountersForBuild", "calcDamage",
     "calcSoldierDamage", "getMechanicsForBuild", "isTriggerOn", "getSliderVal", "isOffenseDefault", "canJobUseEquip", "collabTwin",
     "jobDmgType", "heroMatchesSavedSearch", "escapeHtml", "fmt", "solCfg", "solOpt", "getSoldierOwnItems", "ICON_BASE",
+    "getEntryWhite", "computeAuxStat", "getActiveStatConversions", "computeEntryDex", "computeSoldierStat",
     "GAME", "HERO_MAP", "SKILL_MAP", "EQUIP_MAP", "SOLDIER_MAP", "RES_MAP",
 ]
 
