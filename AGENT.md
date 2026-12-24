@@ -23,4 +23,5 @@
    - `index.html`
    - `langrisser_damage_calc_standalone.html`（內嵌 `langrisser_calc_data.js` 時將 `</script>` 轉義為 `<\/script>`）
    - 建置後驗證三份 HTML 皆符合 `</script>=2`、`rel_leaks=0`、`missing_ids=[]`。
+   - 新手版 `simple.html` 由 `python build_simple.py` 從 `index.html` 抽出計算核心產生，請勿手改；畫面改 `simple_template.html`。
 4. **檔案邊界**：`README.md` 保留給使用者自行維護，僅在使用者明確指示時才編輯。

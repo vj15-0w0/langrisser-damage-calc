@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>夢戰傷害簡單算</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #10151d; --card: #18202c; --card-2: #212c3b; --line: #2f3c50;
+  --ink: #f0f4fa; --ink-2: #b4c1d4; --ink-3: #8b9bb2;
+  --accent: #e5a93c; --good: #3fd09b; --bad: #ff8b8b; --sol: #5cb6f2;
+  --font: "Segoe UI", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--font); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.top { max-width: 1120px; margin: 0 auto; padding: 18px 16px 6px; display: flex; align-items: baseline; gap: 6px 16px; flex-wrap: wrap; }
+h1 { font-size: 22px; margin: 0; }
+.top a { color: var(--ink-2); font-size: 14px; margin-left: auto; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 10px 16px 40px; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+.steps { display: grid; gap: 14px; min-width: 0; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; min-width: 0; }
+h2 { font-size: 17px; margin: 0 0 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+h2 i { font-style: normal; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #1a1406; display: grid; place-items: center; font-size: 15px; font-weight: 700; }
+h2 .main-btn { margin-left: auto; }
+.sub { color: var(--ink-3); font-size: 14px; }
+.label { color: var(--ink-2); font-size: 14px; margin: 14px 0 6px; }
+#uiFoe > .label:first-child, label .label { margin-top: 0; }
+.main-btn { background: var(--accent); color: #1a1406; border: 0; border-radius: 10px; padding: 8px 16px; font-weight: 700; font-size: 15px; min-height: 40px; }
+.main-btn:hover { filter: brightness(1.08); }
+.ico { width: 44px; height: 44px; border-radius: 8px; flex: none; background: var(--card-2); overflow: hidden; display: grid; place-items: center; color: var(--ink-3); font-size: 18px; position: relative; }
+.ico img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--card-2); }
+.tile { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; text-align: left; background: var(--card-2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; }
+.tile:hover { border-color: var(--accent); }
+.tile > span:last-child { min-width: 0; }
+.tile small { display: block; color: var(--ink-3); font-size: 13px; line-height: 1.4; }
+.tile b { display: block; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.tile.big .ico { width: 60px; height: 60px; }
+.tile.big b { font-size: 20px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { background: var(--card-2); border: 1px solid var(--line); border-radius: 10px; padding: 7px 14px; min-height: 42px; text-align: left; }
+.chip small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.3; }
+.chip:hover { border-color: var(--ink-3); }
+.chip.on { border-color: var(--accent); background: #3a301b; }
+.chip.on small { color: var(--ink-2); }
+.sw { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.sw:first-of-type { border-top: 0; }
+.sw input { width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--accent); flex: none; }
+.sw small { display: block; color: var(--ink-3); font-size: 13.5px; line-height: 1.45; }
+select, input[type=text], input[type=number], input[type=search] { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; min-height: 42px; max-width: 100%; }
+.res { position: sticky; top: 14px; max-height: calc(100vh - 28px); overflow-y: auto; }
+.num { font-size: 50px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.delta { font-size: 15px; min-height: 24px; }
+.up { color: var(--good); } .down { color: var(--bad); }
+.bar { height: 12px; border-radius: 6px; background: var(--card-2); overflow: hidden; display: flex; gap: 2px; margin: 10px 0 8px; }
+.bar span { display: block; height: 100%; }
+.legend { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--ink-2); flex-wrap: wrap; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.sec { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
+.sec h3 { font-size: 15px; margin: 0 0 8px; }
+.tip { display: flex; align-items: center; gap: 10px; width: 100%; background: var(--card-2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin-top: 8px; text-align: left; }
+.tip:hover { border-color: var(--accent); }
+.tip span { flex: 1; min-width: 0; }
+.tip small { color: var(--ink-3); font-size: 13px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tip b.up { white-space: nowrap; }
+.kill { border-radius: 10px; padding: 8px 12px; margin-top: 10px; background: var(--card-2); }
+details summary { cursor: pointer; color: var(--ink-2); font-size: 14.5px; }
+details ul { margin: 8px 0 0; padding-left: 20px; font-size: 14px; color: var(--ink-2); }
+dialog { width: min(720px, calc(100vw - 20px)); height: min(760px, calc(100dvh - 30px)); padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); }
+dialog[open] { display: flex; flex-direction: column; }
+dialog::backdrop { background: rgba(5, 8, 12, .72); }
+.dh { padding: 14px 16px 10px; border-bottom: 1px solid var(--line); }
+.dh div { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 18px; font-weight: 700; }
+.dh button { background: var(--card-2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 14px; font-size: 15px; }
+.dh input { width: 100%; margin-top: 10px; }
+.dl { overflow-y: auto; padding: 12px 16px 20px; flex: 1; }
+.heroes { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.heroes button { background: none; border: 1px solid transparent; border-radius: 10px; padding: 8px 4px; font-size: 14px; line-height: 1.3; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.heroes button:hover, .heroes button.on { background: var(--card-2); border-color: var(--accent); }
+.heroes .ico { width: 60px; height: 60px; }
+.row { display: flex; gap: 12px; align-items: flex-start; width: 100%; text-align: left; background: none; border: 1px solid transparent; border-bottom-color: var(--line); padding: 10px 8px; }
+.row:hover { background: var(--card-2); }
+.row.on { background: #3a301b; border-radius: 10px; border-color: var(--accent); }
+.row > span:nth-child(2) { flex: 1; min-width: 0; }
+.row small { color: var(--ink-3); font-size: 13.5px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.row em { font-style: normal; font-weight: 700; white-space: nowrap; }
+.empty { text-align: center; padding: 34px 16px; color: var(--ink-2); }
+@media (max-width: 900px) {
+  .wrap { grid-template-columns: minmax(0, 1fr); padding-bottom: 110px; }
+  .res { position: static; max-height: none; }
+  .mini { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--card); border: 0; border-top: 2px solid var(--accent); padding: 8px 16px calc(8px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; }
+  .mini b { font-size: 26px; line-height: 1.2; }
+}
+@media (min-width: 901px) { .mini { display: none; } }
+@media (max-width: 460px) { .grid { grid-template-columns: 1fr; } .num { font-size: 44px; } h1 { font-size: 20px; } }
+</style>
+</head>
+<body>
+<div class="top"><h1>夢戰傷害簡單算</h1><span class="sub">選英雄就有結果，其他想改再改</span><a href="index.html">想自己調細節？用專業版</a></div>
+<main class="wrap">
+  <div class="steps">
+    <section class="card"><h2><i>1</i>選英雄</h2><div id="uiHero"></div></section>
+    <section class="card needs-hero" hidden><h2><i>2</i>裝備和士兵<button type="button" class="main-btn" id="uiBest">一鍵配最強</button></h2><div class="grid" id="uiGear"></div>
+      <div class="sub" style="margin-top:10px">點格子換成你有的，清單會照傷害高低排好。</div></section>
+    <section class="card needs-hero" hidden><h2><i>3</i>打誰、什麼情況</h2><div id="uiFoe"></div></section>
+  </div>
+  <aside class="card res" id="uiRes" aria-live="polite"></aside>
+</main>
+<button type="button" class="mini" id="uiMini" hidden></button>
+<dialog id="uiDlg" aria-labelledby="uiDlgTitle"><div class="dh"><div><span id="uiDlgTitle"></span><button type="button" id="uiDlgClose">關閉</button></div><input type="search" id="uiDlgQ" placeholder="輸入名字搜尋" aria-label="搜尋"></div><div class="dl" id="uiDlgList"></div></dialog>
+<div hidden><select id="defArmy"></select><select id="profCovId"></select></div>
+<script src="langrisser_calc_data.js"></script>
+<script>
+(() => {
+  // ================= 計算核心：由 build_simple.py 從 index.html 抽出，請勿在這裡修改 =================
+  /*__CORE__*/
+  // ================= 簡單版畫面 =================
+  const $ = id => document.getElementById(id);
+  const KEY = "langrisser_simple_v1";
+  const SLOTS = [["w", "武器", 0, "eqWeapon"], ["a", "衣服", 1, "eqArmor"], ["h", "頭盔", 2, "eqHelm"], ["o", "飾品", 3, "eqAcc"], ["set", "附魔套裝"], ["sol", "士兵"]];
+  const FOES = [["soft", "脆皮", 500, "法師、弓兵這類"], ["mid", "普通", 750, "大部分英雄"], ["tank", "坦克", 1000, "很硬的前排"]];
+  const RIVALS = [["pve", "電腦", "關卡、副本"], ["pvp", "玩家", "競技場、對戰"]];
+  const CRITS = [["expected", "平均傷害", "把暴擊機率算進去"], ["normal", "沒暴擊", "運氣差的時候"], ["crit", "有暴擊", "運氣好的時候"]];
+  const SWITCHES = [
+    ["team", "有隊友幫忙加攻擊", "輔助放了「超絕」類強化，攻擊、智力 +20%"],
+    ["weak", "敵人已經被降防", "隊友或前一下攻擊先讓敵人雙防 -30%，也算敵人身上有弱化效果"],
+    ["full", "英雄自己的狀態都疊滿", "天賦和技能裡要條件的加成全部成立，算的是最理想的情況"],
+  ];
+  const fresh = () => ({ hero: 0, job: 0, skill: 0, w: 0, a: 0, h: 0, o: 0, set: 0, sol: 0, foe: "mid", rival: "pve", tag: 0, crit: "expected", team: true, weak: false, full: false, hp: 0 });
+  let S = fresh(), prev = null, dlgPick = null, bestMemo = {};
+
+  // 士兵科技一律以練滿計算，不受專業版的個人設定影響
+  solCfg = { level: 70, army: {}, unit: {}, ult: {}, cov: {}, actual: {} };
+
+  const heroOf = s => HERO_MAP.get(s.hero);
+  const jobOf = s => { const h = heroOf(s); return h && (h.jobs.find(j => j.conn_id === s.job) || h.jobs[0]); };
+  const isAttack = sk => sk && (sk.is_attack != null ? sk.is_attack : !!sk.mult);
+  const skillsOf = h => [0, ...h.skills.filter(id => isAttack(SKILL_MAP.get(id)))];
+
+  // 一般情況下就會成立的天賦／技能條件；需要特定狀態、位置或目標的留給「狀態都疊滿」
+  const NEEDS_SETUP = /若|如果|狀態|擁有|獲得|目標|周圍|範圍內|友軍|水中|地形|樹林|草地|山地|命中|\d+層|擊殺|非玩家|PVE|弱化|強化效果|反擊|被攻擊|交戰|剋制|對戰|移動|行動結束|低血|生命(?:值)?(?:低於|小於)|低於100%|消耗|持續|直線|舞伴|\[[^\]傷]{1,8}\](?!攻擊)|「|戰後|戰鬥後|冷卻|死亡|未受|變|被護衛|沒有士兵|未攜帶士兵|姿態|舞步|相同兵種|≥|超絕/;
+  function condOn(b, s, c) {
+    // 只對士兵有效、反擊才有的，打英雄時不算
+    if (c.lockedStar6 || /對士兵|反擊/.test(c.desc || "") || !isOffenseDefault(b, c.desc, c.effects)) return false;
+    return s.full || !NEEDS_SETUP.test(String(c.desc || "").replace(/\[(?:物理|魔法)傷害\]|\[被動\]|攻擊單個敵軍|範圍內(?:所有)?敵軍/g, ""));
+  }
+
+  // 「這一下攻擊」吃不到的裝備特效：打完才有、靠機率、要別人配合或特定對象。不管怎麼勾都不算
+  const NOT_THIS_HIT = /擊殺|死亡|受到傷害後|行動結束|機率|隨機|後續|暴擊後|下次|治療後|無強化效果|有特效|存在名為|友軍施加|防禦方向|抵擋致命|敵軍生命低於100%/;
+  // 要英雄自己先進入某種狀態的裝備特效：勾「狀態都疊滿」才算
+  const OWN_STATE = /擁有|觸發|再行動|額外行動|存在|沒有\[|自身沒有「|釋放技能時|技能後/;
+  // 士兵特性裡要地形、位置或別人配合的，一律不算
+  const SOL_RARE = /(?<!未處於)水中|水中”的敵軍|樹林|山地|草地|(?<!非)防禦地形|治療後|移動力降低|行動結束|後續|沒有友軍|沒有其他敵軍|人數低於|百分比低於本部隊|低於100%/;
+  const LOW_HP = /生命[^，。]{0,4}\d+%以下|(?:部隊|自身|士兵)生命[^，。]{0,4}(?:低於|小於)/;
+  // 把畫面上的選擇轉成核心的配裝資料；每次都重建，不會殘留舊的勾選
+  function toBuild(s) {
+    const sk = isAttack(SKILL_MAP.get(s.skill)) ? SKILL_MAP.get(s.skill) : null;
+    const over = { heroId: s.hero, jobConnId: s.job, skillId: sk ? sk.id : 0, eqWeapon: s.w, eqArmor: s.a, eqHelm: s.h, eqAcc: s.o, resonanceId: s.set, resonanceActive: true, soldierId: s.sol,
+      useProfile: true, baseWhite: 0, greenStat: 0, equipPct: 0, dmgGen: 0, critRate: 0, skillMult: 1, isAoe: false, hits: 20, commonBuffs: { fb: s.team }, dmgType: sk ? (sk.is_magic ? "magic" : "phys") : jobDmgType(jobOf(s)) };
+    if (sk) {
+      const g = sk.segments || [];
+      over.skillMult = g[0] ? g[0].mult : sk.mult || 1;
+      over.isAoe = g[0] ? !!g[0].is_aoe : !!sk.is_aoe;
+      over.hits = g[0] ? g[0].hits : sk.is_aoe ? 10 : 20;
+      if (g[1]) Object.assign(over, { subEnabled: true, subMult: g[1].mult, subIsAoe: !!g[1].is_aoe, subHits: g[1].hits, subDmgSkill: 0 });
+      const req = sk.requires_state;
+      if (req && heroOf(s).skills.includes(Number(req.skill_id))) over.passiveSkillIds = [Number(req.skill_id)];
+    }
+    const b = makeBuild(over);
+    applyGameDataToBuild(b, { keepManualBuffs: true });
+    syncCountersForBuild(b);
+    const mech = getMechanicsForBuild(b, true), own = x => !/^(裝備|共鳴|士兵):/.test(x);
+    let fb = null, ally = "";
+    for (const c of mech.conditions) {
+      if (!own(c.src || "")) {
+        const t = String(c.desc || ""), weak = /弱化/.test(t);
+        if (/^士兵:/.test(c.src) ? SOL_RARE.test(t) : LOW_HP.test(t) || NOT_THIS_HIT.test(t) || (weak ? !s.weak : !s.full && OWN_STATE.test(t))) b.activeTriggers[c.id] = false;
+        continue;
+      }
+      if (!condOn(b, s, c)) continue;
+      const side = /(?:沒有|無|不存在)[^，。]{0,4}友軍/.test(c.desc) ? "alone" : /友軍/.test(c.desc) ? "with" : "";
+      if (side && ally && side !== ally) continue; // 旁邊有人、沒人不會同時成立
+      if (c.fbGroup && fb && fb !== c.fbGroup) continue;
+      ally = ally || side;
+      fb = fb || c.fbGroup || null;
+      b.activeTriggers[c.id] = true;
+    }
+    for (const sl of mech.sliders) {
+      if (sl.defVal != null) {
+        if (!s.full && sl.unit === "層" && sl.srcs.every(x => x.startsWith("裝備:"))) b.sliderVals[sl.name] = 0;
+        continue;
+      }
+      if (sl.fbGroup && fb && fb !== sl.fbGroup) continue;
+      const t = sl.descs.join(" ");
+      if (isOffenseDefault(b, t, sl.effects) && (s.full || /(?:生命|血量)越高/.test(t))) { b.sliderVals[sl.name] = sl.max; fb = fb || sl.fbGroup || null; }
+    }
+    const sol = SOLDIER_MAP.get(s.sol);
+    if (sol) for (const c of getSoldierOwnItems(b, sol).conditions) {
+      const t = String(c.cond || "");
+      if (c.on && c.auto == null && (SOL_RARE.test(t) || (!s.weak && /(?:目標|敵軍)擁有弱化|“弱化效果”的部隊/.test(t)) || (!s.tag && /「魔物」/.test(t)))) solOpt(b).trig[c.id] = false;
+    }
+    return b;
+  }
+
+  function useScene(s) {
+    const def = FOES.find(f => f[0] === s.foe)[2];
+    state.dmgMode = s.crit;
+    state.arenaMode = s.rival === "pvp";
+    state.defender = { def, mdef: def, splitDef: false, defBuff: 0, defDebuff: s.weak ? 30 : 0, specialDefDebuff: 0, vuln15: false, vulnCrit25: false, armyTag: s.tag, terrain: 0, drGen: 0, drMul: 0 };
+  }
+  function score(s) {
+    useScene(s);
+    const b = toBuild(s), r = calcDamage(b), q = calcSoldierDamage(b);
+    return { b, r, q, hero: r.shown, sol: q ? q.shown : 0, all: r.shown + (q ? q.shown : 0) };
+  }
+
+  // 白板武器、魂系列（特殊模式專用）不列入新手清單
+  function optionsFor(s, k) {
+    const h = heroOf(s), job = jobOf(s);
+    if (k === "sol") return [...new Set(h.soldier_ids)].map(id => SOLDIER_MAP.get(id)).filter(Boolean);
+    if (k === "set") return GAME.resonances.filter(r => r.id < 9000);
+    const slot = SLOTS.find(x => x[0] === k)[2];
+    return GAME.equips.filter(e => e.slot === slot && (e.rank == null || e.rank >= 4 || e.whitelisted_sr) && !e.blankOf && !e.name.startsWith("魂·") && canJobUseEquip(e, h, job));
+  }
+  const rank = (s, k) => optionsFor(s, k).map(x => {
+    const r = score({ ...s, [k]: x.id }), t = k === "sol" ? { ...r.b.activeTriggers, ...solOpt(r.b).trig } : r.b.activeTriggers;
+    const mine = k === "sol" ? key => key.startsWith(`s_${x.id}_`) || key.startsWith(`${x.id}:`) : key => new RegExp(`^eq?_${x.id}_`).test(key);
+    return { x, v: r.all, skip: Object.keys(t).some(key => t[key] === false && mine(key)) };
+  }).sort((p, q) => q.v - p.v || (k !== "sol" && k !== "set" ? !!collabTwin(p.x.id) - !!collabTwin(q.x.id) : 0)); // 一樣痛時，聯動裝備排後面
+
+  // 逐格換成最痛的，直到換不動為止
+  function bestOf(s) {
+    const key = JSON.stringify([s.hero, s.job, s.skill, s.foe, s.rival, s.tag, s.crit, s.team, s.weak, s.full]);
+    if (bestMemo[key]) return bestMemo[key];
+    const c = { ...s, w: 0, a: 0, h: 0, o: 0, set: 0, sol: 0 };
+    let last = -1, now = 0;
+    for (let i = 0; i < 4 && now > last + 0.5; i++) {
+      last = i ? now : -1;
+      for (const k of ["set", "w", "o", "sol", "a", "h"]) { const t = rank(c, k)[0]; if (t && (t.v > score(c).all + 1e-6 || !c[k])) c[k] = t.x.id; }
+      now = score(c).all;
+    }
+    return bestMemo[key] = { pick: Object.fromEntries(SLOTS.map(([k]) => [k, c[k]])), v: now };
+  }
+
+  const icon = (stem, txt) => `<span class="ico">${escapeHtml(String(txt || "?").replace(/^\[SP\]\s*/, "").slice(0, 1))}${stem ? `<img src="${ICON_BASE}${encodeURIComponent(stem)}.webp" alt="" loading="lazy" onerror="this.remove()">` : ""}</span>`;
+  const armyIcon = x => (GAME.army_icons || {})[x.army_tag || x.army_id] || "";
+  const infoOf = (k, id) => {
+    if (k === "sol") { const x = SOLDIER_MAP.get(id); return x && { name: x.name, icon: x.icon || armyIcon(x), text: x.skill_desc }; }
+    if (k === "set") { const x = RES_MAP.get(id); return x && { name: x.name, icon: x.icon, text: x.desc4 || x.desc2 }; }
+    const x = EQUIP_MAP.get(id); return x && { name: x.name, icon: x.icon, text: x.skill_desc };
+  };
+  const pctText = p => `${p > 0 ? "+" : ""}${Math.abs(p) >= 10 ? Math.round(p) : p.toFixed(1)}%`;
+
+  function heroHtml() {
+    const h = heroOf(S);
+    if (!h) return `<button type="button" class="tile big" data-open="hero">${icon("", "＋")}<span><b>點這裡選英雄</b><small>可以打名字或綽號找</small></span></button>`;
+    const base = score({ ...S });
+    const sk = skillsOf(h).map(id => ({ id, s: SKILL_MAP.get(id), v: id === S.skill ? base.all : score({ ...S, skill: id }).all }));
+    const top = Math.max(...sk.map(x => x.v));
+    return `<button type="button" class="tile big" data-open="hero">${icon(h.icon, h.name)}<span><b>${escapeHtml(h.name)}</b><small>點這裡換英雄</small></span></button>
+      ${h.jobs.length > 1 ? `<div class="label">職業</div><div class="chips">${h.jobs.map(j => `<button type="button" class="chip ${j.conn_id === jobOf(S).conn_id ? "on" : ""}" aria-pressed="${j.conn_id === jobOf(S).conn_id}" data-set="job" data-v="${j.conn_id}">${escapeHtml(j.name)}<small>${escapeHtml(j.army_name)}</small></button>`).join("")}</div>` : ""}
+      <div class="label">用哪一招打</div><div class="chips">${sk.map(({ id, s, v }) => `<button type="button" class="chip ${id === S.skill ? "on" : ""}" aria-pressed="${id === S.skill}" data-set="skill" data-v="${id}" title="${escapeHtml(s ? s.desc : "")}">${escapeHtml(s ? s.name : "普通攻擊")}<small>${s && s.is_aoe ? "打一片" : "打一個"}${v === top && v > 0 ? "・最痛" : ""}</small></button>`).join("")}</div>`;
+  }
+
+  const gearHtml = () => SLOTS.map(([k, zh]) => {
+    const x = infoOf(k, S[k]);
+    return `<button type="button" class="tile" data-open="${k}">${icon(x && x.icon, x ? x.name : "＋")}<span><small>${zh}</small><b>${x ? escapeHtml(x.name) : "沒有裝"}</b></span></button>`;
+  }).join("");
+
+  const chips = (key, list) => `<div class="chips">${list.map(([v, name, sub]) => `<button type="button" class="chip ${S[key] === v ? "on" : ""}" aria-pressed="${S[key] === v}" data-set="${key}" data-v="${v}">${name}<small>${sub}</small></button>`).join("")}</div>`;
+  function foeHtml() {
+    return `<div class="label">對手是誰</div>${chips("rival", RIVALS)}
+      <div class="label">敵人有多硬</div>${chips("foe", FOES.map(f => [f[0], f[1], f[3]]))}
+      <div class="label">想看哪種傷害</div>${chips("crit", CRITS)}
+      <div class="label">有這些情況就打勾</div><div>${SWITCHES.map(([k, t, d]) => `<label class="sw"><input type="checkbox" data-sw="${k}" ${S[k] ? "checked" : ""}><span>${t}<small>${d}</small></span></label>`).join("")}</div>
+      <div class="grid" style="margin-top:8px"><label><div class="label">敵人是什麼兵種</div><select id="uiTag" style="width:100%"><option value="0">不知道</option>${Object.entries(GAME.army_tags).map(([t, n]) => `<option value="${t}" ${S.tag === Number(t) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+      <label><div class="label">敵人剩多少血（可不填）</div><input type="number" id="uiHp" min="0" inputmode="numeric" style="width:100%" value="${S.hp || ""}" placeholder="填了會告訴你打不打得死"></label></div>`;
+  }
+
+  function usedList(r) {
+    const out = [], add = (src, d) => { const t = `${String(src || "").replace(/^(裝備|共鳴|士兵|技能|天賦):?/, "").trim() || "英雄天賦"}：${d}`; if (!out.includes(t)) out.push(t); };
+    const m = getMechanicsForBuild(r.b, true);
+    m.conditions.filter(c => !c.lockedStar6 && isTriggerOn(r.b, c)).forEach(c => add(c.src, c.desc));
+    m.sliders.filter(x => getSliderVal(r.b, x) > 0).forEach(x => add(x.srcs.join("、").replace(/(裝備|共鳴|士兵|技能):/g, ""), `${x.name}以 ${getSliderVal(r.b, x)} ${x.unit || "層"}計算`));
+    const sol = SOLDIER_MAP.get(S.sol);
+    if (sol && r.q && r.q.join.on) {
+      const own = getSoldierOwnItems(r.b, sol);
+      own.conditions.filter(c => c.on && c.effects.length).forEach(c => add(c.src === "特性" ? sol.name : `士兵${c.src}`, c.desc));
+      own.sliders.filter(x => x.cur > 0).forEach(x => add(x.src === "特性" ? sol.name : `士兵${x.src}`, x.unit === "格" ? `${x.desc}，以 ${x.cur} 格計算` : x.desc));
+    }
+    return out;
+  }
+
+  function resHtml(r) {
+    const pct = r.all > 0 ? r.hero / r.all * 100 : 0, chg = prev && prev.v > 0 ? (r.all / prev.v - 1) * 100 : 0;
+    const why = !S.sol ? "還沒帶士兵" : r.q && !r.q.join.on ? r.q.join.why : "";
+    const used = usedList(r);
+    return `<div class="sub">${CRITS.find(c => c[0] === S.crit)[1]}，一次攻擊大約造成</div>
+      <div class="num">${fmt(r.all)}</div>
+      <div class="delta">${Math.abs(chg) >= 0.05 ? `<span class="${chg > 0 ? "up" : "down"}">比剛剛${chg > 0 ? "多" : "少"} ${pctText(Math.abs(chg)).replace("+", "")}</span>` : ""}</div>
+      ${r.all > 0 ? `<div class="bar"><span style="width:${pct}%;background:var(--accent)"></span><span style="flex:1;background:var(--sol)"></span></div>
+      <div class="legend"><span><span class="dot" style="background:var(--accent)"></span>英雄 ${fmt(r.hero)}</span><span><span class="dot" style="background:var(--sol)"></span>士兵 ${fmt(r.sol)}</span></div>` : `<div class="kill">打不穿敵人的防禦。試試更強的裝備，或勾「敵人已經被降防」。</div>`}
+      ${why ? `<div class="sub" style="margin-top:4px">士兵沒算進去：${escapeHtml(why)}</div>` : ""}
+      ${S.hp > 0 ? `<div class="kill">${r.all >= S.hp ? `<b class="up">打得死</b>，還多出 ${fmt(r.all - S.hp)}` : `<b class="down">打不死</b>，敵人還剩 ${fmt(S.hp - r.all)}`}</div>` : ""}
+      <div class="sec" id="uiTips"><div class="sub">正在找更痛的搭配…</div></div>
+      <div class="sec"><details><summary>已經算進去的加成（${used.length} 項）</summary>${used.length ? `<ul>${used.map(t => `<li>${escapeHtml(t)}</li>`).join("")}</ul>` : ""}</details></div>
+      <div class="sec sub">以英雄 6 星、裝備滿級、附魔和士兵科技全滿來算，你的實際傷害通常會低一些，適合拿來比較哪個比較痛。假設雙方滿血、敵人身上有強化效果，沒有算敵方士兵。</div>`;
+  }
+
+  let tipTimer = 0;
+  function tips(r) {
+    clearTimeout(tipTimer);
+    tipTimer = setTimeout(() => {
+      const best = bestOf(S), top = Math.max(best.v, r.all), rate = top > 0 ? r.all / top * 100 : 0;
+      const list = SLOTS.map(([k, zh]) => { const t = rank(S, k)[0]; return t && { k, zh, id: t.x.id, ...infoOf(k, t.x.id), up: t.v - r.all }; }).filter(t => t && t.up > Math.max(1, r.all * 0.005)).sort((p, q) => q.up - p.up).slice(0, 3);
+      const box = $("uiTips");
+      if (!box) return;
+      box.innerHTML = `<h3>${rate >= 99.5 ? "這已經是最痛的搭配" : `目前是最痛搭配的 ${Math.floor(rate)}%`}</h3><div class="bar" style="margin-top:0"><span style="width:${rate}%;background:var(--good)"></span></div>
+        ${list.length ? `<div class="sub">只換一樣的話，這樣最有感：</div>${list.map(t => `<button type="button" class="tip" data-use="${t.k}" data-v="${t.id}"><span>${t.zh}換成 <b>${escapeHtml(t.name)}</b><small>${escapeHtml(t.text || "")}</small></span><b class="up">${r.all > 0 ? pctText(t.up / r.all * 100) : "打得穿"}</b></button>`).join("")}` : rate < 99.5 ? `<div class="sub">單換任何一樣都差不到 0.5%，這樣用就可以了。想再更高，按「一鍵配最強」整套換。</div>` : ""}`;
+    }, 60);
+  }
+
+  function render() {
+    const has = !!heroOf(S);
+    document.querySelectorAll(".needs-hero").forEach(x => { x.hidden = !has; });
+    $("uiHero").innerHTML = heroHtml();
+    $("uiMini").hidden = !has;
+    if (!has) { $("uiRes").innerHTML = `<div class="empty">先選一位英雄，<br>這裡就會顯示傷害。</div>`; return; }
+    $("uiGear").innerHTML = gearHtml();
+    $("uiFoe").innerHTML = foeHtml();
+    const r = score(S);
+    $("uiRes").innerHTML = resHtml(r);
+    $("uiMini").innerHTML = `<span class="sub">大約造成<br>點這裡看詳細</span><b>${fmt(r.all)}</b>`;
+    tips(r);
+    prev = { v: r.all };
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
+  }
+
+  // 重畫會換掉按鈕，把鍵盤焦點放回同一顆
+  function change(patch) {
+    const a = document.activeElement, d = a && a.dataset ? a.dataset : {};
+    const sel = a && a.id ? `#${a.id}` : d.set ? `[data-set="${d.set}"][data-v="${d.v}"]` : d.sw ? `[data-sw="${d.sw}"]` : d.open ? `[data-open="${d.open}"]` : "";
+    Object.assign(S, patch);
+    render();
+    const t = sel && document.querySelector(sel);
+    if (t) t.focus({ preventScroll: true });
+  }
+
+  function chooseHero(id) {
+    const h = HERO_MAP.get(id), job = h.jobs.find(j => j.conn_id === h.default_job_conn_id) || h.jobs[0];
+    prev = null;
+    S = { ...S, hero: id, job: job.conn_id, skill: 0, w: 0, a: 0, h: 0, o: 0, set: 0, sol: 0 };
+    autoSkill();
+    change(bestOf(S).pick);
+  }
+  // 先用普攻配一套，再挑這套之下最痛的招式
+  function autoSkill() {
+    const c = { ...S, ...bestOf({ ...S, skill: 0 }).pick };
+    S.skill = skillsOf(heroOf(S)).map(id => ({ id, v: score({ ...c, skill: id }).all })).sort((p, q) => q.v - p.v)[0].id;
+  }
+
+  function openPicker(k) {
+    const hero = k === "hero", zh = hero ? "選英雄" : `選${SLOTS.find(x => x[0] === k)[1]}`;
+    const base = hero ? 0 : score(S).all, list = hero ? null : rank(S, k);
+    const draw = () => {
+      const q = $("uiDlgQ").value.trim();
+      if (hero) {
+        const hs = GAME.heroes.filter(h => heroMatchesSavedSearch(h, q));
+        $("uiDlgList").innerHTML = hs.length ? `<div class="heroes">${hs.map(h => `<button type="button" class="${h.id === S.hero ? "on" : ""}" data-pick="${h.id}">${icon(h.icon, h.name)}${escapeHtml(h.name)}</button>`).join("")}</div>` : `<div class="empty">找不到這位英雄，換個寫法試試。</div>`;
+        return;
+      }
+      const rows = list.filter(({ x }) => !q || x.name.includes(q));
+      $("uiDlgList").innerHTML = (rows.map(({ x, v, skip }) => {
+        const i = infoOf(k, x.id), p = base > 0 ? (v / base - 1) * 100 : 0, on = S[k] === x.id;
+        return `<button type="button" class="row ${on ? "on" : ""}" data-pick="${x.id}">${icon(i.icon, i.name)}<span><b>${escapeHtml(i.name)}</b><small>${escapeHtml(i.text || "沒有特殊效果")}</small>${k !== "sol" && k !== "set" && collabTwin(x.id) ? `<small>聯動裝備，效果和${escapeHtml(collabTwin(x.id).name)}一樣</small>` : ""}${skip ? `<small style="color:var(--accent)">有特效要特定情況才會發動，沒算進去</small>` : ""}</span><em class="${on ? "" : p > 0.05 ? "up" : p < -0.05 ? "down" : ""}">${on ? "使用中" : base > 0 ? (Math.abs(p) <= 0.05 ? "一樣" : pctText(p)) : fmt(v)}</em></button>`;
+      }).join("") || `<div class="empty">沒有符合的項目。</div>`) + (q ? "" : `<button type="button" class="row" data-pick="0">${icon("", "－")}<span><b>不裝</b></span></button>`);
+    };
+    dlgPick = id => { $("uiDlg").close(); hero ? chooseHero(id) : change({ [k]: id }); };
+    $("uiDlgTitle").textContent = zh;
+    $("uiDlgQ").value = "";
+    $("uiDlgQ").oninput = draw;
+    draw();
+    $("uiDlg").showModal();
+    $("uiDlgList").scrollTop = 0;
+    // 手機不自動跳出鍵盤
+    if (matchMedia("(pointer: coarse)").matches) $("uiDlgClose").focus();
+  }
+
+  document.addEventListener("click", e => {
+    const t = e.target.closest("button");
+    if (!t) { if (e.target === $("uiDlg")) $("uiDlg").close(); return; }
+    const d = t.dataset;
+    if (d.open) openPicker(d.open);
+    else if (d.pick != null) dlgPick(Number(d.pick));
+    else if (d.use) change({ [d.use]: Number(d.v) });
+    else if (d.set === "job") {
+      // 換職業：把新職業不能用的裝備拿掉，再補上最痛的
+      S.job = Number(d.v);
+      const best = bestOf(S).pick, keep = {};
+      for (const [k] of SLOTS) keep[k] = optionsFor(S, k).some(x => x.id === S[k]) ? S[k] : best[k];
+      change(keep);
+    }
+    else if (d.set === "skill") change({ skill: Number(d.v) });
+    else if (d.set) change({ [d.set]: d.v });
+    else if (t.id === "uiBest") change(bestOf(S).pick);
+    else if (t.id === "uiDlgClose") $("uiDlg").close();
+    else if (t.id === "uiMini") $("uiRes").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  });
+  document.addEventListener("change", e => {
+    const el = e.target;
+    if (el.dataset.sw) change({ [el.dataset.sw]: el.checked });
+    else if (el.id === "uiTag") change({ tag: Number(el.value) });
+    else if (el.id === "uiHp") change({ hp: Math.max(0, Number(el.value) || 0) });
+  });
+
+  if (!GAME || !(GAME.heroes || []).length) {
+    $("uiHero").innerHTML = "讀不到遊戲資料。請確認 langrisser_calc_data.js 和這個網頁放在同一個資料夾。";
+    return;
+  }
+  indexGameData(GAME);
+  try {
+    const o = JSON.parse(localStorage.getItem(KEY)) || {}, f = fresh();
+    for (const k of Object.keys(f)) if (typeof o[k] === typeof f[k]) f[k] = o[k];
+    if (!FOES.some(x => x[0] === f.foe)) f.foe = "mid";
+    if (!RIVALS.some(x => x[0] === f.rival)) f.rival = "pve";
+    if (!CRITS.some(x => x[0] === f.crit)) f.crit = "expected";
+    if (HERO_MAP.has(f.hero)) S = f;
+  } catch {}
+  render();
+})();
+</script>
+</body>
+</html>

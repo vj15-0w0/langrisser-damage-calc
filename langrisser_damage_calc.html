@@ -3073,14 +3073,22 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     return Math.min(sl.max, Math.max(0, Number(v ?? sl.defVal ?? 0) || 0));
   }
 
+  // 混合部隊：英雄與士兵兵種不同（遊戲敘述定義）；沒帶士兵時回傳 null
+  function isMixedTroop(b, sol = SOLDIER_MAP.get(Number(b.soldierId))) {
+    const job = buildJob(b);
+    return job && sol ? Number(job.army_id) !== Number(sol.army_id) : null;
+  }
+
   // 主動攻擊、我方滿血的前提下，這個條件是否該預設觸發
   function isOffenseDefault(b, text, effects) {
     const t = String(text || "");
     if (/被(?!動)[^，。]{0,14}攻擊|遭受攻擊|受到攻擊/.test(t) && !/主動/.test(t)) return false;
+    if (/反擊(?:時|傷害)|護衛友軍時/.test(t) && !/主動/.test(t)) return false;
     if ((effects || []).length && effects.every(e => Number(e.val ?? e.per) < 0) && !/^主動進入戰鬥時/.test(t)) return false;
     if (/普通攻擊(?:）|傷害)/.test(t) && Number(b.skillId)) return false;
     if (/使用技能(?:攻擊|進戰)|（技能攻擊）/.test(t) && !Number(b.skillId)) return false;
     if (/士兵生命(?:低於|小於)|百分比高於本部隊/.test(t)) return false;
+    if (/^自身為\[?混合部隊/.test(t)) return isMixedTroop(b) === true;
     if (/^\[4件\]暴擊時/.test(t) && state.dmgMode === "normal") return false;
     if (/非玩家|非競技/.test(t) && state.arenaMode) return false;
     const dTag = Number(state.defender.armyTag) || 0;
@@ -3247,6 +3255,12 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       }
     }
     return bonus;
+  }
+
+  // 聯動裝備 → 數值與效果完全相同的一般版；顯示時一般版優先
+  const COLLAB_TWIN = { 265: 282, 266: 283, 267: 284, 268: 285, 288: 299, 289: 400, 290: 401, 291: 402 };
+  function collabTwin(id) {
+    return EQUIP_MAP.get(COLLAB_TWIN[Number(id)]) || null;
   }
 
   function canJobUseEquip(eq, hero, job) {
@@ -4634,11 +4648,16 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         const exSet = new Set(hero ? hero.exclusive_equips : []);
         const list = GAME.equips.filter(e => e.slot === slot && (e.rank == null || e.rank >= 4 || e.whitelisted_sr) && (e.blankOf ? canJobUseEquip(e, hero, curJob) : (b.showAllEquips || canJobUseEquip(e, hero, curJob))));
         list.sort((a, c) => (exSet.has(c.id) ? 1 : 0) - (exSet.has(a.id) ? 1 : 0) || c.rank - a.rank);
+        // 聯動裝備排到同效果一般版的後面
+        for (const e of list.filter(x => collabTwin(x.id) && list.includes(collabTwin(x.id)))) {
+          list.splice(list.indexOf(e), 1);
+          list.splice(list.indexOf(collabTwin(e.id)) + 1, 0, e);
+        }
         return {
           count: list.length,
           html: `<option value="0">— 無 —</option>` + list.map(e => {
             const star = exSet.has(e.id) ? "★專屬 " : "";
-            return `<option value="${e.id}" ${e.id === Number(curId) ? "selected" : ""}>${star}${e.name}</option>`;
+            return `<option value="${e.id}" ${e.id === Number(curId) ? "selected" : ""}>${star}${e.name}${collabTwin(e.id) ? `（聯動，同${collabTwin(e.id).name}）` : ""}</option>`;
           }).join(""),
         };
       };
@@ -9248,6 +9267,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
   function solAutoState(b, sol, text) {
     if (/(?:^|，)近戰攻擊(?:進入戰鬥)?時$/.test(text)) return getSoldierJoin(b, sol).dist === 1;
     if (/(?:^|，)遠程攻擊(?:進入戰鬥)?時$/.test(text)) return getSoldierJoin(b, sol).dist > 1;
+    if (/^部隊為非混合部隊時/.test(text)) return isMixedTroop(b, sol) === false;
     const dTag = Number(state.defender.armyTag) || 0;
     const dName = dTag ? (GAME.army_tags || {})[dTag] : "";
     let m = text.match(/^(?:在)?[對和與]?「?(步兵|槍兵|騎兵|飛兵|水兵|弓兵|法師|僧侶|魔物|刺客)」?戰鬥時/);
@@ -9260,6 +9280,9 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     }
     return null;
   }
+
+  // 進攻型兵種科技預設成立的前提：雙方滿血、敵人身上有強化與弱化效果（法力虛空、自我暗示、空海奇襲、暗影打擊、壓制戰法…）
+  const SOL_TECH_ON_RX = /“(?:弱化|強化)效果”的部隊|攻擊100%生命值的(?:部隊|敵軍)|生命值?百分比等於和(?:高|低)於/;
 
   // 士兵自己的特性與條件型兵種科技（都只加士兵）
   function getSoldierOwnItems(b, sol) {
@@ -9275,7 +9298,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       if (same) { same.effects.push(...effects); return; }
       const auto = solAutoState(b, sol, cond);
       const basic = SOL_DEFAULT_ON_RX.test(cond.replace(/：.*$/, "").trim());
-      const on = auto != null ? auto : (solOpt(b).trig[id] ?? (src === "特性" ? isOffenseDefault(b, cond, effects) : basic));
+      const on = auto != null ? auto : (solOpt(b).trig[id] ?? (src === "特性" ? isOffenseDefault(b, cond, effects) : basic || SOL_TECH_ON_RX.test(cond)));
       out.conditions.push({ id, src, cond, desc, effects: [...effects], auto, basic, on: !!on, ...extra });
     };
     (t.passives || []).filter(keep).forEach(e => out.passives.push({ src: "特性", ...e }));
@@ -9284,7 +9307,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       if (eff.length) push("特性", `${sol.id}:${c.id}`, c.cond, c.desc, eff);
     });
     const pushSlider = (src, id, x) => out.sliders.push({ src, id, desc: x.desc, unit: x.unit, max: x.max, effects: x.effects,
-      cur: Math.min(x.max, Math.max(0, Number(solOpt(b).sliders[id] ?? (/生命越高|血量越高/.test(x.desc) || (src === "特性" && isOffenseDefault(b, x.desc, x.effects)) ? x.max : 0)))) });
+      cur: Math.min(x.max, Math.max(0, Number(solOpt(b).sliders[id] ?? (/生命越高|血量越高/.test(x.desc) || isOffenseDefault(b, x.desc, x.effects) ? x.max : 0)))) });
     (t.sliders || []).forEach(x => pushSlider("特性", `${sol.id}:${x.id}`, x));
     // 同一前提已有加成條件（如「在水中時」）就併在一起，不用勾兩次
     const wet = typeof sol.melee_free === "string" && out.conditions.find(c => c.src === "特性" && (c.cond === sol.melee_free
@@ -9507,11 +9530,11 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       const own = getSoldierOwnItems(c, sol), mech = getMechanicsForBuild(c, true);
       const needs = [];
       const text = x => String(x || "").replace(/[。]$/, "");
-      own.conditions.filter(x => x.src === "特性" && x.auto == null && !x.basic).forEach(x => {
-        if (x.on) needs.push(text(x.cond));
+      own.conditions.filter(x => x.auto == null && !x.basic).forEach(x => {
+        if (x.on) needs.push(text(x.src === "特性" ? x.cond : `${x.src}：${x.cond}`));
         opt.trig[x.id] = false;
       });
-      own.sliders.filter(x => x.src === "特性" && !/生命越高|血量越高/.test(x.desc)).forEach(x => {
+      own.sliders.filter(x => !/生命越高|血量越高/.test(x.desc)).forEach(x => {
         if (x.cur) needs.push(`${text(x.desc)}（以 ${x.cur} ${x.unit || "格"}計）`);
         opt.sliders[x.id] = 0;
       });

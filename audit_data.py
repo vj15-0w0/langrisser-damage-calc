@@ -197,6 +197,13 @@ def audit_html_and_js() -> list[str]:
         if missing:
             errs.append(f"{fn}: missing DOM IDs referenced by getElementById: {missing[:8]}")
 
+    # simple.html 由 index.html 的計算核心產生，兩邊不同步就代表公式會不一致
+    if (ROOT / "simple_template.html").exists():
+        import build_simple
+        sp = ROOT / "simple.html"
+        if not sp.exists() or sp.read_text(encoding="utf-8") != build_simple.build():
+            errs.append("simple.html out of sync: run python build_simple.py")
+
     idx_path = ROOT / "index.html"
     if idx_path.exists():
         html = idx_path.read_text(encoding="utf-8")
