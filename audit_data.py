@@ -247,6 +247,22 @@ def run_audit(verbose: bool = True) -> int:
     equips = data.get("equips", [])
 
     errors = []
+
+    # Soldier page inputs: base stats, training tech and command bonuses
+    tech = data.get("soldier_tech", {})
+    bad_sol = [x["id"] for x in data.get("soldiers", []) if not x.get("tech_pct") or str(x.get("army_id")) not in tech
+               or any((x.get("up") or {}).get(k, 0) <= 0 for k in ("HP", "AT", "DF", "MagicDF"))]
+    if bad_sol or not data.get("soldiers"):
+        errors.append(f"Soldiers missing stats/training tech ({len(bad_sol)}): {bad_sol[:8]}")
+    if any(sum((x.get("soldier_pct") or {}).values()) != 24 for x in data["covenants"]) or min((data.get("soldier_dawn_max") or {"": 0}).values()) <= 0:
+        errors.append("Covenant soldier bonuses missing (board +6% per stat / dawn cap)")
+    if any(t.get("ultimate") != 10 for t in (data.get("soldier_tech") or {}).values()):
+        errors.append("Soldier ultimate training (max 10%) missing for some army")
+    if 333 not in next(h["soldier_ids"] for h in data["heroes"] if h["id"] == 12):
+        errors.append("SP reward soldiers missing (Elwin 12 should carry 333)")
+    bad_cmd = [h["id"] for h in data["heroes"] if not h.get("soldier_cmd") or not sum((h.get("legion_cmd") or {}).values())]
+    if bad_cmd:
+        errors.append(f"Heroes missing soldier command/legion bonus ({len(bad_cmd)}): {bad_cmd[:8]}")
     warnings = []
 
     # 1. Attack skill classification & multiplier sanity
@@ -418,6 +434,14 @@ def run_audit(verbose: bool = True) -> int:
                 bad_jobs.append((h["id"], h["name"], j.get("name")))
     if bad_jobs:
         errors.append(f"Hero jobs missing 6-stat white values ({len(bad_jobs)}): {bad_jobs[:5]}")
+
+    # 6b. 遊戲實測：芙蕾雅 SP 6 星滿養成白字
+    bad_sp = [h["id"] for h in heroes if h.get("sp_stage_mul") and sum(h["sp_stage_mul"].values()) != 1000]
+    if bad_sp:
+        errors.append(f"SP stage reward must be two stats at +5%: {bad_sp}")
+    fr = next(j for h in heroes if h["id"] == 33 for j in h["jobs"] if j["is_sp"])["max_white_6star"]
+    if (fr["HP"], fr["AT"], fr["Magic"], fr["DF"], fr["MagicDF"], fr["DEX"]) != (4839, 433, 397, 364, 326, 92):
+        errors.append(f"Freya SP white stats drifted from in-game values: {fr}")
 
     # 7. Hero skill references must exist in skills map
     dangling = []

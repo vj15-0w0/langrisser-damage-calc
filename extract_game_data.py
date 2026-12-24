@@ -598,6 +598,8 @@ NEEDED_TABLES = {
     "ConfigDataGCSubGridBuffTmpInfo",
     "ConfigDataSoldierInfo",
     "ConfigDataSPSoldierInfo",
+    "ConfigDataTrainingTechInfo",
+    "ConfigDataTrainingTechLevelInfo",
     "ConfigDataCharImageInfo",
 }
 
@@ -1285,12 +1287,17 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
 
     covenants = []
     dawn_shared = {}
+    # 神契對士兵的百分比：石板（隨所選神契）與晨曦（全帳號合計上限）
+    zh_sol = {"生命": "HP", "攻擊": "AT", "防禦": "DF", "魔防": "MagicDF"}
+    rx_cov_sol = re.compile(r"全體士兵的(生命|攻擊|防禦|魔防)提升(?:<color=#DC143C>)?(\d+)%")
+    soldier_dawn_max = dict.fromkeys(zh_sol.values(), 0)
     for cov in T.get("ConfigDataGodCovenantInfo", []):
         cid = cov.get("ID")
         cname = cov.get("Name")
         if not cid or not cname:
             continue
         flat = {}
+        soldier_pct = dict.fromkeys(zh_sol.values(), 0)
         for gid in as_list(cov.get("LicenceBoardGridIDList")):
             g = lb_grids.get(gid)
             if not g:
@@ -1302,6 +1309,9 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
             if m and not m.group(3):
                 k = m.group(1)
                 flat[k] = flat.get(k, 0) + int(m.group(2))
+            m = rx_cov_sol.search(e.get("Des") or "")
+            if m:
+                soldier_pct[zh_sol[m.group(1)]] += int(m.group(2))
         dawn = {}
         center_buffs = []
         for sgid in as_list(cov.get("SubGridList")):
@@ -1321,6 +1331,9 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                             pn = prop_names.get(pid, code)
                             mx = max((x.get("Max", 0) for x in wlist if isinstance(x, dict)), default=0)
                             dawn[pn] = dawn.get(pn, 0) + mx
+                        for st in soldier_dawn_max:
+                            if code == f"PropertyModifyType_Soldier1_{st}Mul":
+                                soldier_dawn_max[st] += max((x.get("Max", 0) for x in wlist if isinstance(x, dict)), default=0) / 100
             elif sg.get("GridType") == 2:
                 t_gen = gc_bufftmps.get(sg.get("GeneralPrayID")) or {}
                 t_rew = gc_bufftmps.get(sg.get("RewardPrayTmplID")) or {}
@@ -1352,6 +1365,7 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
             "dawn": dawn,
             "total": total,
             "center_buffs": center_buffs,
+            "soldier_pct": soldier_pct,
         })
 
     # Build Equipment list
@@ -1525,11 +1539,14 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
     heart_rows_all = T.get("ConfigDataHeroHeartFetterInfo", [])
     fetter_rows_all = T.get("ConfigDataHeroFetterInfo", [])
     fetter_mul_by_hero = {}
+    heart_add_by_hero = {}  # 心之羈絆 Lv10 固定值（生命／雙防）
+    legion_cmd_by_hero = {}  # 軍團羈絆 Lv10 指揮加成
     for i, hr in enumerate(heart_rows_all):
         hid_f = hr.get("ID")
         if not hid_f:
             continue
         muls = {"HP": 0, "AT": 0, "Magic": 0, "DF": 0, "MagicDF": 0, "DEX": 0}
+        legion = {"HP": 0, "AT": 0, "DF": 0, "MagicDF": 0}
         code_to_stat = {
             "PropertyModifyType_Hero3_HPMul": "HP",
             "PropertyModifyType_Hero3_ATMul": "AT",
@@ -1547,6 +1564,9 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                 sk_k = code_to_stat.get(p["prop_code"])
                 if sk_k:
                     muls[sk_k] += p["value"]
+                for cmd_k in legion:
+                    if p["prop_code"] == f"PropertyModifyType_Hero3_{cmd_k}CmdAdd":
+                        legion[cmd_k] += p["value"] / 100
         # Heart Fetter Lv10 (+5% all stats)
         for u in as_list(hr.get("UnlockSkills_ID")):
             if isinstance(u, dict) and (u.get("HeartFetterLevel") or u.get("Value")) == 10:
@@ -1555,7 +1575,15 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                     sk_k = code_to_stat.get(p["prop_code"])
                     if sk_k:
                         muls[sk_k] += p["value"]
+        hearts = as_list(hr.get("HeroHeartFetterSkills"))
+        heart_add = dict.fromkeys(muls, 0)
+        for p in extract_buff_props(skills_by_id.get(hearts[-1])) if hearts else []:
+            m_h = re.fullmatch(r"PropertyModifyType_Hero3_(HP|AT|Magic|DF|MagicDF|DEX)Add", p["prop_code"])
+            if m_h:
+                heart_add[m_h.group(1)] += p["value"]
+        heart_add_by_hero[hid_f] = heart_add
         fetter_mul_by_hero[hid_f] = muls
+        legion_cmd_by_hero[hid_f] = legion
 
     # Factions (陣營) from ConfigDataHeroTagInfo
     factions = []
@@ -1647,7 +1675,18 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                     if sk_k:
                         sp_mastery_extra[sk_k] += sp_j.get(f"Property{k}_Value", 0)
 
+        # SP 第二階段獎勵（固定兩項屬性 +5%，與羈絆同區相加）
+        sp_stage_mul = {k: 0 for k in sp_mastery_extra}
+        if sp and sp_conn_id:
+            rb = buffs_by_id.get(sp.get("SecondStageRewardBuffId")) or {}
+            for n in range(1, 7):
+                m_sp = re.fullmatch(r"PropertyModifyType_Hero3_(HP|AT|Magic|DF|MagicDF|DEX)Mul", pmt_enum.get(rb.get(f"Property{n}_ID"), "") or "")
+                if m_sp:
+                    sp_stage_mul[m_sp.group(1)] += rb.get(f"Property{n}_Value", 0)
+
         fetter_mul = fetter_mul_by_hero.get(hid, {"HP": 3000, "AT": 3000, "Magic": 3000, "DF": 3000, "MagicDF": 3000, "DEX": 3000})
+
+        heart_add = heart_add_by_hero.get(hid) or dict.fromkeys(sp_stage_mul, 0)
 
         hero_jobs = []
         hero_skill_ids = []
@@ -1724,8 +1763,8 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                 sm = s_arr[-1] if s_arr else 0
                 bare = (iv + uv * 69 / 10.0) * (1.0 + sm / 10000.0)
                 lv70_6star[stat_k] = round(bare)
-                fm = fetter_mul.get(stat_k, 3000)
-                ma = mastery_add.get(stat_k, 0) + (sp_mastery_extra.get(stat_k, 0) if is_sp else 0)
+                fm = fetter_mul.get(stat_k, 3000) + (sp_stage_mul.get(stat_k, 0) if is_sp else 0)
+                ma = mastery_add.get(stat_k, 0) + heart_add.get(stat_k, 0) + (sp_mastery_extra.get(stat_k, 0) if is_sp else 0)
                 max_white_6star[stat_k] = round(bare * (1.0 + fm / 10000.0) + ma)
 
             return {
@@ -1787,6 +1826,8 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                     jl_s = joblv_by_id.get(jlvid)
                     if jl_s and jl_s.get("GotSoldier_ID"):
                         h_sids.add(jl_s["GotSoldier_ID"])
+        # SP 英雄解鎖後額外獲得的士兵
+        h_sids.update(as_list((sp_by_hero.get(hid) or {}).get("SecondStageRewardSoldiers")))
         soldiers_by_id_map = idx("ConfigDataSoldierInfo")
         usable_soldiers = set()
         for sid in h_sids:
@@ -1884,6 +1925,8 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
             "fetter_mul": fetter_mul,
             "mastery_add": mastery_add,
             "sp_mastery_extra": sp_mastery_extra if sp_conn_id else None,
+            "sp_stage_mul": sp_stage_mul if sp_conn_id else None,
+            "heart_add": heart_add,
             "talent_name": talent_name,
             "talent_desc": strip_tags(talent_desc),
             "talent_icon": talent_icon,
@@ -1896,6 +1939,9 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
             "casting": build_casting_for_hero(h),
             "exclusive_equips": equip_by_hero.get(hid, []),
             "soldier_ids": sorted(usable_soldiers),
+            "soldier_cmd": {k: (h.get(f"{k}Cmd_INI") or 0) / 100 for k in ("HP", "AT", "DF", "MagicDF")},
+            "sp_soldier_cmd": {k: (sp_by_hero[hid].get(f"{k}Cmd_INI") or 0) / 100 for k in ("HP", "AT", "DF", "MagicDF")} if sp_conn_id and hid in sp_by_hero else None,
+            "legion_cmd": legion_cmd_by_hero.get(hid),
         })
 
     # Enchants (Resonance sets): Effect1 = 2件, Effect2 = 4件
@@ -1944,6 +1990,33 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
     for h_entry in heroes:
         all_hero_sids.update(h_entry.get("soldier_ids", []))
     soldiers_by_id = idx("ConfigDataSoldierInfo")
+
+    # 練兵場滿級科技：TechType 1/3 = 兵種科技（常駐加成或條件加成），TechType 2 = 單一士兵專屬
+    tech_lv = idx("ConfigDataTrainingTechLevelInfo")
+    SOL_STATS = ("HP", "AT", "DF", "MagicDF")
+    soldier_tech = {}
+    unit_tech_pct = {}
+    for t in T.get("ConfigDataTrainingTechInfo", []):
+        lv_ids = as_list(t.get("TechLevelupInfoList"))
+        top = tech_lv.get(lv_ids[-1], {}) if lv_ids else {}
+        props = extract_buff_props(skills_by_id.get(top.get("SoldierSkillID"), {}))
+        always = [(p["prop_code"].replace("PropertyModifyType_Soldier1_", ""), p["value"]) for p in props if "_Soldier1_" in p["prop_code"]]
+        if t.get("TechType") == 2:
+            pct = {st: sum(v for k, v in always if k == f"{st}Mul") / 100 for st in SOL_STATS}
+            for sid_t in as_list(t.get("SoldierIDRelated")):
+                unit_tech_pct[sid_t] = pct
+            continue
+        for aid in as_list(t.get("ArmyIDRelated")):
+            e = soldier_tech.setdefault(str(aid), {"flat": dict.fromkeys(SOL_STATS, 0), "pct": dict.fromkeys(SOL_STATS, 0), "ultimate": 0, "conditions": []})
+            for st in SOL_STATS:
+                e["flat"][st] += sum(v for k, v in always if k == f"{st}Add")
+                e["pct"][st] += sum(v for k, v in always if k == f"{st}Mul") / 100
+            if "終極特訓" in (t.get("Name") or ""):
+                # 每級 +1%，獨立記錄讓使用者可直接選等級
+                e["ultimate"] = max((v for k, v in always if k == "ATMul"), default=0) / 100
+            if not always:
+                e["conditions"].append({"id": t["ID"], "name": t.get("Name", ""), "desc": strip_tags(top.get("Description", ""))})
+
     soldiers = []
     for sid in sorted(all_hero_sids):
         s = soldiers_by_id.get(sid)
@@ -1959,6 +2032,11 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
             "is_sp": is_sp,
             "army": army_obj.get("Name", ""),
             "skill_desc": strip_tags(sk.get("Desc", "")),
+            "army_id": s.get("Army_ID"),
+            "is_melee": bool(s.get("IsMelee")),
+            "ini": {k: s.get(f"{k}_INI") or 0 for k in SOL_STATS},
+            "up": {k: s.get(f"{k}_UP") or 0 for k in SOL_STATS},
+            "tech_pct": unit_tech_pct.get(sid),
         })
 
     army_icons = {}
@@ -2031,6 +2109,8 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
         "skills": active_skills_map,
         "summons": HERO_SUMMONS,
         "soldiers": soldiers,
+        "soldier_tech": soldier_tech,
+        "soldier_dawn_max": soldier_dawn_max,
         "resonances": resonances,
         "covenants": covenants,
         "dawn_shared": dawn_shared,

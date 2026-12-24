@@ -753,6 +753,14 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
 .profile-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
 .enchant-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
 .enchant-table th, .enchant-table td { padding: 6px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+.sol-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.sol-table th, .sol-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.sol-table th:first-child, .sol-table td:first-child { text-align: left; }
+.sol-table input[type="number"] { width: 66px; text-align: right; font-family: var(--mono); padding: 4px 6px; }
+.sol-table tr[data-sol-pick] { cursor: pointer; }
+.sol-table tr[data-sol-pick]:hover, .sol-table tr.on { background: var(--surface-2); }
+.sol-table tr.on td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.sol-table .sol-desc { text-align: left; white-space: normal; min-width: 260px; color: var(--ink-3); font-size: 11.5px; line-height: 1.5; }
 .enchant-table.en-main input[type="number"]:not(#enO_crit) { width: 54px; }
 .enchant-table:not(.en-main) input, .enchant-table.en-main #enO_crit, .enchant-table input[type="number"] { width: 72px; text-align: right; font-family: var(--mono); padding: 4px 6px; }
 
@@ -1290,6 +1298,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
   <div class="toolbar">
     <div class="page-nav" id="pageNav">
       <button class="active" data-page="pageCalc">⚔️ 傷害試算</button>
+    <button class="ghost" data-page="pageSoldier">🛡️ 士兵試算</button>
       <button class="ghost" data-page="pageBuildConfig">✨ 附魔與配置數值</button>
       <button class="ghost" data-page="pageProfile">🛠️ 帳號養成</button>
       <button class="ghost" data-page="pageSaved">📦 已儲存配置 <span id="savedBuildsBadge"></span></button>
@@ -1615,6 +1624,18 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
 </div>
 
 <!-- 獨立頁面：我的帳號養成數值設定 -->
+<!-- 士兵試算頁：與傷害試算共用同一組方案，只看攜帶士兵 -->
+<div id="pageSoldier" class="page-section">
+  <section class="card">
+    <div class="card-head">
+      <div class="card-title">🛡️ 士兵試算</div>
+      <button id="btnSolTechMax">練兵場與神契重設為全滿</button>
+    </div>
+    <div id="solTabs" class="build-tabs-bar" style="margin-bottom:10px"></div>
+    <div id="solPanel"></div>
+  </section>
+</div>
+
 <!-- 裝備附魔與配置數值頁（隨個別方案與存檔儲存：附魔 / 精通 / 鑄紋 / 晨曦中詞條） -->
 <div id="pageBuildConfig" class="page-section">
   <section class="card">
@@ -1909,17 +1930,17 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         </div>
         <div class="picker-row">
           <div class="field">
-            <label>聖鏡 防禦 (+) <span class="hint">防轉攻用，滿 50</span></label>
-            <input type="number" id="profMirrorDf" value="50" step="5">
+            <label>聖鏡 防禦 (+) <span class="hint">防轉攻用，Lv50 為 30</span></label>
+            <input type="number" id="profMirrorDf" value="30" step="5">
           </div>
           <div class="field">
-            <label>聖鏡 魔防 (+) <span class="hint">魔防轉攻/智用，滿 50</span></label>
-            <input type="number" id="profMirrorMdf" value="50" step="5">
+            <label>聖鏡 魔防 (+) <span class="hint">魔防轉攻/智用，Lv50 為 30</span></label>
+            <input type="number" id="profMirrorMdf" value="30" step="5">
           </div>
         </div>
         <div style="font-size:11.5px;color:var(--ink-3);margin-top:12px;line-height:1.6">
           <b>精確計算結構：</b><br>
-          <code>白字 = Lv70(星數) × (1 + 5小心+大心30%) + 全職業精通獎勵</code><br>
+          <code>白字 = Lv70(星數) × (1 + 5小心+大心30% + SP第二階段5%) + 職業精通 + 心之羈絆固定值</code><br>
           <code>綠字 = 裝備白值 + 白字 × (附魔2件% + 4部位附魔%) + 附魔+值 + 鑄紋 + 一般精通 + 神契 + 聖鏡</code><br>
           <code>最終攻智 = (1 + 強化比率) × (白字 + 綠字) + [競技模式時 + 競技精通]</code>
         </div>
@@ -2203,8 +2224,8 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       dawnMdf: 45,
       mirrorAtk: 50,
       mirrorMag: 50,
-      mirrorDf: 50,
-      mirrorMdf: 50,
+      mirrorDf: 30,
+      mirrorMdf: 30,
     };
   }
 
@@ -3315,7 +3336,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const fallbackDawnVal = Math.round(dawnBase * (Number(state.profile.dawnScale ?? 90) / 100));
     const dawnVal = Number(isMdf ? (state.profile.dawnMdf ?? fallbackDawnVal) : (state.profile.dawnDf ?? fallbackDawnVal)) || 0;
     const covVal = covFlat + dawnVal;
-    const mirrorVal = Number(isMdf ? (state.profile.mirrorMdf ?? 50) : (state.profile.mirrorDf ?? 50)) || 0;
+    const mirrorVal = Number(isMdf ? (state.profile.mirrorMdf ?? 30) : (state.profile.mirrorDf ?? 30)) || 0;
     const autoGreen = eqFlat + enTotal + castVal + masteryVal + covVal + mirrorVal;
     const green = useProf ? autoGreen : Number(ov.green ?? autoGreen);
     const sm = getActiveSummon(b);
@@ -3658,8 +3679,10 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const sIdx = Math.max(0, Math.min(sArr.length - 1, (Number(star) || 6) - 1));
     const sm = sArr[sIdx] || 0;
     const bare = (ini + up * 69 / 10) * (1 + sm / 10000);
-    const fm = (hero.fetter_mul && hero.fetter_mul[statK] != null) ? hero.fetter_mul[statK] : 3000;
+    const fm = ((hero.fetter_mul && hero.fetter_mul[statK] != null) ? hero.fetter_mul[statK] : 3000)
+      + ((job.is_sp && hero.sp_stage_mul && hero.sp_stage_mul[statK]) || 0);
     const ma = ((hero.mastery_add && hero.mastery_add[statK]) || 0)
+      + ((hero.heart_add && hero.heart_add[statK]) || 0)
       + ((job.is_sp && hero.sp_mastery_extra && hero.sp_mastery_extra[statK]) || 0);
     return Math.round(bare * (1 + fm / 10000) + ma);
   }
@@ -6539,6 +6562,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     });
     if (pageId === "pageProfile") syncProfileUI();
     else if (pageId === "pageBuildConfig") syncGearCfgUI();
+    else if (pageId === "pageSoldier") renderSoldierPage();
     else if (pageId === "pageSaved") renderSavedBuildsPage();
     else if (pageId === "pageGear") { gearUi.shown = GEAR_PAGE_SIZE; renderGearPage(); }
     else renderAll();
@@ -7058,13 +7082,13 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     }
     document.getElementById("profMirrorAtk").value = p.mirrorAtk ?? 50;
     document.getElementById("profMirrorMag").value = p.mirrorMag ?? 50;
-    setV("profMirrorDf", p.mirrorDf ?? 50);
-    setV("profMirrorMdf", p.mirrorMdf ?? 50);
+    setV("profMirrorDf", p.mirrorDf ?? 30);
+    setV("profMirrorMdf", p.mirrorMdf ?? 30);
 
     const accAtk = covTotAtk + Number(p.mirrorAtk || 0);
     const accMag = covTotMag + Number(p.mirrorMag || 0);
-    const accDf = covTotDf + Number(p.mirrorDf ?? 50);
-    const accMdf = covTotMdf + Number(p.mirrorMdf ?? 50);
+    const accDf = covTotDf + Number(p.mirrorDf ?? 30);
+    const accMdf = covTotMdf + Number(p.mirrorMdf ?? 30);
     document.getElementById("profileSummaryBar").innerHTML = `
       <span>帳號共用（神契石板 + 晨曦共用 + 聖鏡）：<strong>攻 +${accAtk} ／ 智 +${accMag}</strong></span>
       <span>防／魔防合計：<strong>防 +${accDf} ／ 魔防 +${accMdf}</strong>（全方案共用）</span>
@@ -7412,8 +7436,8 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
   document.getElementById("btnMirrorMax").addEventListener("click", () => {
     state.profile.mirrorAtk = 50;
     state.profile.mirrorMag = 50;
-    state.profile.mirrorDf = 50;
-    state.profile.mirrorMdf = 50;
+    state.profile.mirrorDf = 30;
+    state.profile.mirrorMdf = 30;
     syncProfileUI();
     renderAll();
   });
@@ -7471,8 +7495,8 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     recalcProfileDawn();
     state.profile.mirrorAtk = 50;
     state.profile.mirrorMag = 50;
-    state.profile.mirrorDf = 50;
-    state.profile.mirrorMdf = 50;
+    state.profile.mirrorDf = 30;
+    state.profile.mirrorMdf = 30;
     syncProfileUI();
     renderAll();
   });
@@ -9024,6 +9048,168 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     }
   });
 
+  // ---------------- 士兵試算 ----------------
+  const SOL_STATS = [["HP", "生命"], ["AT", "攻擊"], ["DF", "防禦"], ["MagicDF", "魔防"]];
+  // 練兵場是整個帳號共用，與方案分開儲存；沒改過的欄位一律採拆包滿級
+  const SOLDIER_KEY = "langrisser_soldier_tech_v1";
+  let solCfg = { level: 70, army: {}, unit: {}, ult: {}, cov: {}, actual: {} };
+  try { solCfg = { ...solCfg, ...(JSON.parse(localStorage.getItem(SOLDIER_KEY)) || {}) }; } catch {}
+  let solSort = "AT";
+
+  function getSoldierCommand(b, stat) {
+    const hero = HERO_MAP.get(Number(b.heroId));
+    if (!hero) return { hero: 0, legion: 0, set: 0, total: 0 };
+    const job = hero.jobs.find(j => j.conn_id === Number(b.jobConnId)) || hero.jobs[0];
+    const own = (job && job.is_sp && hero.sp_soldier_cmd) || hero.soldier_cmd || {};
+    const res = RES_MAP.get(Number(b.resonanceId));
+    const cmdProp = b.resonanceActive && res ? (res.props4 || []).find(p => p.prop_code === `PropertyModifyType_Hero1_${stat}CmdAdd`) : null;
+    const out = { hero: own[stat] || 0, legion: (hero.legion_cmd || {})[stat] || 0, set: cmdProp ? cmdProp.value / 100 : 0 };
+    out.total = out.hero + out.legion + out.set;
+    return out;
+  }
+
+  // 60 級後每級成長減半（1～60 級為成長值的 1/10）；三種士兵共十二項數值與遊戲面板相符
+  const SOL_GROWTH_AFTER_60 = 0.05;
+  function soldierBase(sol, stat, lv) {
+    return sol.ini[stat] + sol.up[stat] * ((Math.min(lv, 60) - 1) / 10 + Math.max(0, lv - 60) * SOL_GROWTH_AFTER_60);
+  }
+
+  function computeSoldierStat(b, sol, stat) {
+    const max = (GAME.soldier_tech || {})[String(sol.army_id)] || { flat: {}, pct: {} };
+    const mine = solCfg.army[sol.army_id] || {};
+    const pick = (kind) => Number((mine[kind] || {})[stat] ?? max[kind][stat] ?? 0);
+    const base = soldierBase(sol, stat, Number(solCfg.level));
+    const ult = Number(solCfg.ult[sol.army_id] ?? max.ultimate ?? 0);
+    const armyPct = (mine.pct || {})[stat] != null ? Number(mine.pct[stat]) : (max.pct[stat] || 0) - (max.ultimate || 0) + ult;
+    const flat = pick("flat");
+    const unitPct = Number(solCfg.unit[sol.id] ?? (sol.tech_pct || {})[stat] ?? 0);
+    // 遊戲「神契選擇 → 全體士兵屬性提升」顯示的數值：石板（所選神契）＋九個神契的晨曦
+    const covMax = Number(((COV_MAP.get(Number(state.profile.covId)) || {}).soldier_pct || {})[stat] || 0) + Number((GAME.soldier_dawn_max || {})[stat] || 0);
+    const covPct = Number(solCfg.cov[stat] ?? covMax);
+    const mirrorPct = Math.min(100, Math.max(0, Number(state.profile.mirrorAtk ?? 50))) / 5; // 聖鏡每級：英雄攻擊 +1、士兵全屬性 +0.2%
+    const cmd = getSoldierCommand(b, stat);
+    // 遊戲內顯示「本體 +指揮」：指揮以本體為基準另外加上
+    const body = base * (1 + (armyPct + unitPct + covPct + mirrorPct) / 100) + flat;
+    const bonus = body * cmd.total / 100;
+    return { base, armyPct, unitPct, covPct, covMax, mirrorPct, ult, flat, cmd, body, bonus, total: body + bonus };
+  }
+
+  function saveSolCfg() {
+    try { localStorage.setItem(SOLDIER_KEY, JSON.stringify(solCfg)); } catch {}
+  }
+
+  function renderSoldierPage() {
+    const b = getActiveGearBuild();
+    const tabs = document.getElementById("solTabs"), panel = document.getElementById("solPanel");
+    tabs.innerHTML = state.builds.map((sb, i) => {
+      const h = HERO_MAP.get(Number(sb.heroId));
+      const ico = h && h.icon ? `<img src="${ICON_BASE}${encodeURIComponent(h.icon)}.webp" style="width:20px;height:20px;border-radius:50%;object-fit:cover" alt="" onerror="this.remove()">` : "";
+      return `<button type="button" class="build-tab ${sb === b ? "active" : ""}" data-sol-tab="${i}">${ico}<span class="tab-label">${escapeHtml(sb.name || "")}</span></button>`;
+    }).join("");
+    const hero = b && HERO_MAP.get(Number(b.heroId));
+    if (!hero) { panel.innerHTML = `<div class="hint" style="padding:18px;text-align:center">請先到「傷害試算」選擇英雄。</div>`; return; }
+
+    const sol = SOLDIER_MAP.get(Number(b.soldierId));
+    const num = (attr, v, title) => `<input type="number" step="any" ${attr} value="${v}" title="${title}">`;
+    let detail = `<div class="hint" style="padding:14px 4px">尚未選擇士兵，請從下方清單點選。</div>`;
+    if (sol) {
+      const rows = SOL_STATS.map(([st, zh]) => [st, zh, computeSoldierStat(b, sol, st)]);
+      const key = `${b.heroId}_${b.jobConnId}_${sol.id}`;
+      const actual = solCfg.actual[key] || {};
+      const filled = rows.filter(([st]) => Number(actual[st]) > 0);
+      const tech = (GAME.soldier_tech || {})[String(sol.army_id)] || { conditions: [] };
+      const cmdParts = c => [c.hero ? `英雄 ${c.hero}%` : "", c.legion ? `軍團羈絆 ${c.legion}%` : "", c.set ? `薪火 ${c.set}%` : ""].filter(Boolean).join("＋") || "無";
+      detail = `
+        <div class="card" style="background:var(--surface-2);margin-bottom:12px">
+          <div class="card-head" style="margin-bottom:8px">
+            <div class="card-title">${escapeHtml(sol.name)} <span class="hint">${escapeHtml(sol.army)}・${sol.is_melee ? "近戰" : "遠程"}</span></div>
+            <label class="hint" style="margin-left:auto">${escapeHtml(sol.army)}終極特訓 <select data-sol-ult style="width:auto">${Array.from({ length: (tech.ultimate || 0) + 1 }, (_, i) => `<option value="${i}" ${i === rows[0][2].ult ? "selected" : ""}>Lv${i}</option>`).join("")}</select></label>
+            <label class="hint">等級 ${num('data-sol-level min="1" max="70" style="width:60px"', solCfg.level, "士兵等級")}</label>
+          </div>
+          <div style="overflow-x:auto"><table class="sol-table">
+            <thead><tr><th>屬性</th><th>基礎</th><th>兵種科技 %</th><th>專屬科技 %</th><th>神契 %</th><th>聖鏡 %</th><th>科技固定值</th><th>本體</th><th>指揮</th><th>合計</th></tr></thead>
+            <tbody>${rows.map(([st, zh, r]) => `<tr>
+              <td>${zh}</td><td>${fmt(r.base)}</td>
+              <td>${num(`data-sol-army="pct" data-st="${st}"`, r.armyPct, "滿級 80%")}</td>
+              <td>${st === "HP" ? num("data-sol-unit", r.unitPct, "四項屬性共用") : `${r.unitPct}%`}</td>
+              <td>${num(`data-sol-cov="${st}"`, r.covPct, `滿值 ${r.covMax}%`)}</td>
+              <td title="依「帳號養成」的聖鏡攻擊推算">${r.mirrorPct}%</td>
+              <td>${num(`data-sol-army="flat" data-st="${st}"`, r.flat, "滿級固定值")}</td>
+              <td><b>${fmt(r.body)}</b></td>
+              <td title="${cmdParts(r.cmd)}" style="color:var(--good)">+${fmt(r.bonus)} <span class="hint">(${r.cmd.total}%)</span></td>
+              <td><b style="color:var(--accent);font-size:15px">${fmt(r.total)}</b></td></tr>`).join("")}</tbody>
+          </table></div>
+          <div class="hint" style="margin-top:8px;line-height:1.7">攻擊指揮：${cmdParts(rows[1][2].cmd)}。「本體」與「指揮」對應遊戲裡的白色數字與綠色「+」。神契 % 照遊戲「神契選擇」畫面的「全體士兵屬性提升」填，全帳號共用；沒填時以全滿計算。Lv70 已用遊戲畫面核對；其他等級為估算。</div>
+          ${sol.skill_desc ? `<div class="hint" style="margin-top:4px;line-height:1.7;white-space:pre-line"><b>士兵特性</b>（未計入面板）：${escapeHtml(sol.skill_desc)}</div>` : ""}
+          ${tech.conditions.length ? `<details style="margin-top:6px"><summary class="hint" style="cursor:pointer">條件型兵種科技 ${tech.conditions.length} 項（未計入面板）</summary>${tech.conditions.map(x => `<div class="hint" style="line-height:1.7"><b>${escapeHtml(x.name)}</b>：${escapeHtml(x.desc)}</div>`).join("")}</details>` : ""}
+          <details style="margin-top:6px" data-sol-check ${filled.length ? "open" : ""}><summary class="hint" style="cursor:pointer">🔍 用遊戲數值核對</summary>
+            <div class="hint" style="margin-top:6px;line-height:1.7">填入遊戲裡「+」左邊的本體數值，不用加上綠色「+」。數字變成綠色代表有戰鬥 buff 或士兵特性，請改用沒有加成時的數值。</div>
+            <div style="overflow-x:auto"><table class="sol-table" style="margin-top:6px">
+              <thead><tr><th></th>${rows.map(r => `<th>${r[1]}</th>`).join("")}</tr></thead>
+              <tbody>
+                <tr><td>遊戲本體數值</td>${rows.map(([st]) => `<td>${num(`data-sol-actual="${st}" data-key="${key}"`, actual[st] || "", "遊戲內士兵本體數值")}</td>`).join("")}</tr>
+                <tr><td>工具算出</td>${rows.map(r => `<td>${fmt(r[2].body)}</td>`).join("")}</tr>
+                <tr><td>差距</td>${rows.map(([st, , r]) => { const df = Number(actual[st]) > 0 ? Math.round(r.body - Number(actual[st])) : null; return `<td>${df == null ? "—" : Math.abs(df) <= 1 ? `<b style="color:var(--good)">✔ 吻合</b>` : `<b style="color:#f87171">${df > 0 ? "+" : ""}${df}</b>`}</td>`; }).join("")}</tr>
+              </tbody></table></div>
+          </details>
+        </div>`;
+    }
+    const list = (hero.soldier_ids || []).map(id => SOLDIER_MAP.get(id)).filter(Boolean)
+      .map(x => ({ x, v: Object.fromEntries(SOL_STATS.map(([st]) => [st, computeSoldierStat(b, x, st).total])) }))
+      .sort((p, q) => q.v[solSort] - p.v[solSort]);
+    panel.innerHTML = `${detail}
+      <div class="card-head" style="margin:4px 0 6px"><div class="card-title">${escapeHtml(hero.name)}可攜帶的士兵 <span class="hint">(${list.length})</span></div>
+        <label class="hint">排序 <select id="solSort" style="width:auto">${SOL_STATS.map(([st, zh]) => `<option value="${st}" ${st === solSort ? "selected" : ""}>${zh}</option>`).join("")}</select></label></div>
+      <div style="overflow-x:auto"><table class="sol-table">
+        <thead><tr><th>士兵</th>${SOL_STATS.map(x => `<th>${x[1]}</th>`).join("")}<th class="sol-desc">特性</th></tr></thead>
+        <tbody>${list.map(({ x, v }) => `<tr data-sol-pick="${x.id}" class="${sol && sol.id === x.id ? "on" : ""}"><td><b>${escapeHtml(x.name)}</b> <span class="hint">${escapeHtml(x.army)}</span></td>${SOL_STATS.map(([st]) => `<td>${fmt(v[st])}</td>`).join("")}<td class="sol-desc">${escapeHtml(x.skill_desc)}</td></tr>`).join("")}</tbody>
+      </table></div>`;
+  }
+
+  document.getElementById("solTabs").addEventListener("click", e => {
+    const t = e.target.closest("[data-sol-tab]");
+    if (!t) return;
+    state.activeBuildIdx = Number(t.dataset.solTab) || 0;
+    persistState();
+    renderSoldierPage();
+  });
+  document.getElementById("solPanel").addEventListener("click", e => {
+    const row = e.target.closest("[data-sol-pick]");
+    const b = getActiveGearBuild();
+    if (!row || !b) return;
+    b.soldierId = Number(row.dataset.solPick);
+    persistState();
+    renderAll();
+    renderSoldierPage();
+  });
+  document.getElementById("solPanel").addEventListener("change", e => {
+    const el = e.target, b = getActiveGearBuild();
+    const sol = b && SOLDIER_MAP.get(Number(b.soldierId));
+    const v = Math.max(0, parseFloat(el.value) || 0);
+    if (el.id === "solSort") solSort = el.value;
+    else if (!sol) return;
+    else if (el.dataset.solLevel != null) solCfg.level = Math.min(70, Math.max(1, Math.round(v) || 70));
+    else if (el.dataset.solCov) solCfg.cov[el.dataset.solCov] = v;
+    else if (el.dataset.solUlt != null) {
+      solCfg.ult[sol.army_id] = v;
+      if (solCfg.army[sol.army_id]) delete solCfg.army[sol.army_id].pct; // 改選等級時，取代先前手填的百分比
+    }
+    else if (el.dataset.solUnit != null) solCfg.unit[sol.id] = v;
+    else if (el.dataset.solArmy) {
+      const a = solCfg.army[sol.army_id] = solCfg.army[sol.army_id] || {};
+      a[el.dataset.solArmy] = { ...(a[el.dataset.solArmy] || {}), [el.dataset.st]: v };
+    } else if (el.dataset.solActual) {
+      solCfg.actual[el.dataset.key] = { ...(solCfg.actual[el.dataset.key] || {}), [el.dataset.solActual]: v };
+    } else return;
+    saveSolCfg();
+    renderSoldierPage();
+  });
+  document.getElementById("btnSolTechMax").addEventListener("click", () => {
+    solCfg = { ...solCfg, level: 70, army: {}, unit: {}, ult: {}, cov: {} };
+    saveSolCfg();
+    renderSoldierPage();
+  });
+
   // ---------------- Boot ----------------
   indexGameData(GAME);
   const saved = localStorage.getItem(STORAGE_KEY);
@@ -9047,8 +9233,9 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
             dawnMdf: legacyProf.dawnMdf ?? defP.dawnMdf,
             mirrorAtk: legacyProf.mirrorAtk ?? defP.mirrorAtk,
             mirrorMag: legacyProf.mirrorMag ?? defP.mirrorMag,
-            mirrorDf: legacyProf.mirrorDf ?? (legacyProf.defStats && legacyProf.defStats.mirrorDf) ?? defP.mirrorDf,
-            mirrorMdf: legacyProf.mirrorMdf ?? (legacyProf.defStats && legacyProf.defStats.mirrorMdf) ?? defP.mirrorMdf,
+            // 舊版把聖鏡雙防預設成 50，Lv50 實際是 30
+            mirrorDf: (legacyProf.mirrorDf === 50 ? null : legacyProf.mirrorDf) ?? (legacyProf.defStats && legacyProf.defStats.mirrorDf) ?? defP.mirrorDf,
+            mirrorMdf: (legacyProf.mirrorMdf === 50 ? null : legacyProf.mirrorMdf) ?? (legacyProf.defStats && legacyProf.defStats.mirrorMdf) ?? defP.mirrorMdf,
           };
           if (legacyProf.covDf == null || legacyProf.covMdf == null) recalcProfileCov();
           if (legacyProf.dawnDf == null || legacyProf.dawnMdf == null) recalcProfileDawn();
