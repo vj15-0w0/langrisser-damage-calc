@@ -3,7 +3,7 @@
 用法：python build_simple.py          產生 simple.html
       python build_simple.py --check  只檢查 simple.html 是否與主檔同步
 
-simple.html 是產生出來的檔案，請勿手改：公式改 index.html，畫面改 simple_template.html。
+新手版已停止更新，平常不要執行。這支檔案仍要保留：build_pvp.py 用這裡的 extract_core 抽出計算核心。
 """
 from __future__ import annotations
 
@@ -43,13 +43,13 @@ def split_top_level(src: str) -> list[tuple[str, str]]:
     return out
 
 
-def extract_core(html: str) -> str:
+def extract_core(html: str, roots: list[str] = ROOTS) -> str:
     script = re.findall(r"<script>([\s\S]*?)</script>", html)[-1]
     chunks = split_top_level(script)
     by_name = {}
     for name, code in chunks:
         by_name.setdefault(name, code)
-    need, todo = set(), list(ROOTS)
+    need, todo = set(), list(roots)
     while todo:
         name = todo.pop()
         if name in need:

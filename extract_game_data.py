@@ -597,6 +597,7 @@ NEEDED_TABLES = {
     "ConfigDataGCSubGridPropTmpInfo",
     "ConfigDataGCSubGridBuffTmpInfo",
     "ConfigDataSoldierInfo",
+    "ConfigDataFlyObjectInfo",
     "ConfigDataSPSoldierInfo",
     "ConfigDataTrainingTechInfo",
     "ConfigDataTrainingTechLevelInfo",
@@ -716,6 +717,11 @@ def parse_skill_segments(s: dict):
                     "hits": 10 if seg_aoe else st_hits,
                     "is_aoe": seg_aoe,
                 })
+
+    # 沒有前提就打 2 次的招式（破壞連擊）多加一段；有前提的由 mechanics_overrides.json 的條件開關處理
+    twice = next((cl for cl in re.split(r"[。；;\n]+", desc) if re.search(r"此技能會攻擊\s*2\s*次", cl)), "")
+    if len(segments) == 1 and twice and not re.search(r"若|如果", twice):
+        segments.append(dict(segments[0], label="第二次攻擊"))
 
     if not segments:
         fallback = parse_skill_multiplier(desc, s.get("Power"), s.get("SkillType", 0), s.get("TypeText") or "")
@@ -902,6 +908,27 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
 
     # Restrain buffs on skills & talents (with ArmyInfo.ID -> ArmyTag mapping & recursive unpacking)
     DRAGON_ARMY_IDS = {12, 23, 24, 25, 26, 27, 44}
+
+    # 完整部隊交戰模擬用的普攻時間軸（毫秒）。type：1 近戰、2 投射、3 衝鋒、4 定點；fly 212 是魔法彈
+    attack_moves = {}
+    fly_by_id = idx("ConfigDataFlyObjectInfo")
+
+    def use_attack(melee_id, range_id):
+        ids = [melee_id or range_id, range_id or melee_id]
+        for i in ids:
+            sk = skills_by_id.get(i)
+            if not sk or str(i) in attack_moves:
+                continue
+            g = lambda k: sk.get(k) or 0
+            shoot = sk.get("SkillType") == 2
+            attack_moves[str(i)] = {
+                "name": sk.get("Name", ""), "type": sk.get("SkillType"),
+                "mv": g("HeroMoveDelay"), "sing": g("Time_Sing"), "cast": g("Time_EffCast1"), "hit": g("Time_Hit"), "end": g("Time_End"),
+                "n": g("HitCountMax"), "ac": g("AttackCount"), "gap": (as_list(sk.get("Time_MultiHit")) or [0])[0],
+                "v": (fly_by_id.get(g("SkillTypeParam1")) or {}).get("Speed") if shoot else None,
+                "fly": sk.get("SkillTypeParam1") if shoot else None,
+            }
+        return ids
 
     def army_id_to_tag(aid):
         if aid is None:
@@ -1609,6 +1636,7 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
 
     heroes = []
     hero_talent_skill_ids = {}
+    hero_talent_stars = {}  # 同上，但保留 1～6 星各階段的技能編號
     for h in T.get("ConfigDataHeroInfo", []):
         if not h.get("Useable"):
             continue
@@ -1742,6 +1770,7 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                     j_tconvs = fallback_parse_stat_conversions(j_tdesc, j_tname)
                 if not is_sp and not talent_desc:
                     talent_name, talent_desc, talent_icon, talent_restrain, talent_conversions = j_tname, j_tdesc, j_ticon, j_trestrain, j_tconvs
+                hero_talent_stars.setdefault(f"{hid}_sp" if is_sp else str(hid), tids)
                 if is_sp:
                     hero_talent_skill_ids[f"{hid}_sp"] = tids[-1]
                 elif str(hid) not in hero_talent_skill_ids:
@@ -1784,6 +1813,9 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                 "army_name": army.get("Name", ""),
                 "army_tag": army.get("ArmyTag", 0),
                 "is_melee": bool(j.get("IsMelee")),
+                # 完整部隊交戰用：[一般普攻, 對空或隔 2 格的普攻]、會不會飛（MoveType 4）
+                "atk": use_attack(j.get("MeleeATK_ID"), j.get("RangeATK_ID")),
+                "fly": j.get("MoveType") == 4,
                 # 普攻的物魔類型以普攻技能的 IsMagic 為準（白字高低無法判斷索妮婭等混合職業）
                 "atk_magic": bool((skills_by_id.get(j.get("RangeATK_ID") or j.get("MeleeATK_ID")) or {}).get("IsMagic")),
                 "ini": ini,
@@ -2040,6 +2072,9 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
             "skill_desc": strip_tags(sk.get("Desc", "")),
             "army_id": s.get("Army_ID"),
             "is_melee": bool(s.get("IsMelee")),
+            "atk": use_attack(s.get("MeleeATK_ID"), s.get("RangeATK_ID")),
+            "spd": s.get("MoveSPD_INI") or 400,
+            "fly": s.get("MoveType") == 4,
             "ini": {k: s.get(f"{k}_INI") or 0 for k in SOL_STATS},
             "up": {k: s.get(f"{k}_UP") or 0 for k in SOL_STATS},
             "tech_pct": unit_tech_pct.get(sid),
@@ -2124,6 +2159,7 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
         "army_tags": army_tag_cn,
         "army_icons": army_icons,
         "factions": factions,
+        "attack_moves": attack_moves,
     }
     try:
         import build_mechanics as bm
@@ -2319,6 +2355,18 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
         {r.get("ID"): r.get("Effect2") for r in T.get("ConfigDataResonanceInfo", [])},
     )
 
+    bm.move_to_restrain(payload, buffs_by_id)
+
+    # 完整部隊交戰的防禦、減傷、戰前降防，以及天賦各星級的數值
+    import battle_fx
+    battle_fx.annotate(
+        payload, skills_by_id, buffs_by_id, pmt_enum, hero_talent_stars,
+        {sid: (as_list(s.get("Skills_ID")) or [None])[-1] for sid, s in soldiers_by_id.items()},
+        {eid: (as_list(eq.get("SkillIds")) or [None])[-1] for eid, eq in equips_by_id.items()},
+        {r.get("ID"): r.get("Effect2") for r in T.get("ConfigDataResonanceInfo", [])},
+        strip_tags, bm.parse_text_mechanics,
+    )
+
     return payload
 
 
@@ -2367,6 +2415,14 @@ def run_extract(game_dir: str | Path | None = None, out_dir: str | Path | None =
         if standalone:
             standalone_html.write_text(standalone, encoding="utf-8")
             print(f"      Updated {standalone_html.name} ({standalone_html.stat().st_size / 1024:.1f} KB)")
+    # PVP 戰場速判也是內嵌資料的單檔，資料更新後要一起重建
+    if (out_path / "pvp_template.html").exists() and base_html.exists():
+        try:
+            import build_pvp
+            (out_path / "pvp.html").write_text(build_pvp.build(out_path), encoding="utf-8")
+            print("      Updated pvp.html")
+        except (ImportError, SystemExit, OSError) as err:
+            print(f"      pvp.html 未更新：{err}")
     print(
         f"Done! Heroes: {payload['meta']['hero_count']}, "
         f"Equips: {payload['meta']['equip_count']}, "

@@ -327,7 +327,7 @@ def tag_faction_buff_effects(sid_str: str, desc: str, entry: dict):
             if idesc.startswith("[物理傷害]") or idesc.startswith("[魔法傷害]"):
                 continue
             # All remaining items on pure FB skills or FB-clause items on hybrid 3Cs belong to this FB
-            if is_pure_fb or re.search(r"超絕|攻防能力大幅提升|額外提升|額外\+", idesc) or iid.endswith("_fb"):
+            if is_pure_fb or re.search(r"超絕|額外增傷|攻防能力大幅提升|額外提升|額外\+", idesc) or iid.endswith("_fb"):
                 item["fbGroup"] = sid_str
 
 
@@ -566,7 +566,7 @@ def judge_scope(stat, vals, rows, text):
     return "hero", "guess"
 
 
-def annotate_scope(entry, rows, more=None):
+def annotate_scope(entry, rows, more=None, name=""):
     if not entry:
         return
     for key in ("passives", "conditions", "sliders"):
@@ -580,7 +580,9 @@ def annotate_scope(entry, rows, more=None):
                 full = text + " " + str(e.get("label") or "")
                 e["who"], e["whoSrc"] = judge_scope(e["stat"], vals, rows, full)
                 if e["whoSrc"] == "guess" and more:
-                    for extra in more(re.findall(r"\[([^\[\]]{2,8})\]", full)):
+                    # 超絕常由召喚物或衍生技能施放，沒有直接連結，改用同名 buff 比對
+                    tokens = re.findall(r"\[([^\[\]]{2,8})\]", full) + ([name] if name and it.get("fbGroup") else [])
+                    for extra in more(tokens):
                         w, src = judge_scope(e["stat"], vals, extra, full)
                         if src == "data":
                             e["who"], e["whoSrc"] = w, "family"
@@ -738,6 +740,78 @@ def scope_list(rows):
     return out
 
 
+def recv_list(rows):
+    """減傷的作用對象：[phys/magic, 數值%, hero/sol/both]，部隊互打頁用。"""
+    got = {}
+    for v in rows:
+        for kind, name in (("phys", "PsyDmgRecvMul"), ("magic", "MagicDmgRecvMul")):
+            for w, pre in (("hero", "Hero"), ("sol", "Soldier")):
+                for q in (1, 2):
+                    x = v.get(f"{pre}{q}_{name}")
+                    if x and x < 0:
+                        got.setdefault((kind, -x / 100), set()).add(w)
+    return [[k, x, "both" if len(who) == 2 else next(iter(who))] for (k, x), who in sorted(got.items())]
+
+
+def soldier_def_list(rows):
+    """會作用於士兵的防禦、魔防百分比：[DF/MagicDF, 數值%（可為負）]，部隊互打頁用。"""
+    got = set()
+    for v in rows:
+        for kind, names in (("DF", ("DFMul", "AllMul")), ("MagicDF", ("MagicDFMul", "AllMul"))):
+            for n in names:
+                for q in (1, 2):
+                    x = v.get(f"Soldier{q}_{n}")
+                    if x:
+                        got.add((kind, x / 100))
+    return [list(x) for x in sorted(got)]
+
+
+# 寫成「攻擊提升」、拆包卻是克制類的效果（BuffType 98 對有特定標記的敵人；21 沒有指定兵種）：進克制係數，不進攻擊加成。
+# (類別, 編號, 項目 id, 拆包 buff)。數值與攻／智欄位都和拆包核對，對不上就保留原樣並警告
+RESTRAIN_ITEMS = [
+    ("skills", "12997", "stiff", 13008),       # 霞 櫻花亂舞：對硬直
+    ("skills", "12651", "c_0", 12895),         # 尤彌爾 燃血審判：對有弱化的敵軍
+    ("skills", "12535", "c_0", 12645),         # 薩格尼 極冬之裁
+    ("skills", "12666", "c_0", 12912),         # 聖雷獨角獸 聖雷裁決
+    ("skills", "12988", "c_4", 9312995),       # 斷翼鳥 獵魂絕殺：對注視、識破
+    ("skills", "13068", "butterfly", 13105),   # 蝴姆巴巴 山罡禍流
+    ("skills", "13149", "debuff", 9413208),    # 雅希 噬魂永墮
+    ("skills", "13163", "hp", 13224),          # 狺 審判之眼
+    ("heroes", "99265", "wound", 978867),      # 黎加 隱傷
+    ("heroes", "99280", "c_2", 8964),          # 沙律 破綻感知
+    ("heroes", "99286", "feather", 999019),    # 迦樓羅王力加 迦樓羅王之羽
+    ("equips", "603", "1", 9952027),           # 絕末之視：對咒縛
+]
+_RESTRAIN_ANY_VALUE = {13224}  # 拆包分三檔（10＋5＋5），計算器用拉桿近似
+
+
+def move_to_restrain(payload, buffs):
+    mech, bad = payload.get("mechanics", {}), []
+    for cat, key, tail, bid in RESTRAIN_ITEMS:
+        b, entry = buffs.get(bid) or {}, (mech.get(cat) or {}).get(key) or {}
+        p = _ints(b.get("BuffTypeParam4")) + [0] * 4
+        at, mg = p[0], p[2]
+        stat = "restrain" if at and mg else "restrainPhys" if at else "restrainMag"
+        done = 0
+        if b.get("BuffType") in (21, 98) and max(at, mg) > 0:
+            for part in (entry, entry.get("passive_only") or {}):
+                for it in (part.get("conditions") or []) + (part.get("sliders") or []):
+                    if not str(it.get("id")).endswith("_" + tail):
+                        continue
+                    for e in it["effects"]:
+                        v = e.get("val", e.get("per"))
+                        if not str(e["stat"]).startswith("buffPct") or (v != max(at, mg) and bid not in _RESTRAIN_ANY_VALUE):
+                            continue
+                        e["stat"], e["label"] = stat, re.sub(r"^\S+", "克制", e["label"])
+                        e["who"], e["whoSrc"] = "both", "data"  # Param2 空白＝整個部隊
+                        done += 1
+        if not done:
+            bad.append(f"{cat}:{key}_{tail}")
+    if bad:
+        print("      [warn] 克制類效果對不上拆包，仍算在攻擊加成：", "、".join(bad))
+    return bad
+
+
 def annotate_soldier_scope(payload, skills, buffs, prop_enum, equip_skill, talent_skill, soldier_skill, heart_unlock, set_skill):
     def rows_of(sid):
         return collect_buff_rows(skill_buff_ids(skills.get(sid)), buffs, skills, prop_enum) if sid else []
@@ -761,12 +835,19 @@ def annotate_soldier_scope(payload, skills, buffs, prop_enum, equip_skill, talen
                 yield collect_buff_rows(by_name.get(re.sub(r"\s", "", t), []), buffs, skills, prop_enum)
         return find
 
+    for sid, k in payload.get("skills", {}).items():
+        if not k.get("is_active") and str(sid).isdigit():
+            got = soldier_def_list(rows_of(int(sid)))
+            if got:
+                k["sol_def"] = got
     mech = payload.get("mechanics", {})
+    names = {str(k): v.get("name", "") for k, v in payload.get("skills", {}).items()}
     for sid, e in mech.get("skills", {}).items():
         rows = rows_of(int(sid)) if sid.isdigit() else []
         more = more_of(int(sid)) if sid.isdigit() else None
-        annotate_scope(e, rows, more)
-        annotate_scope(e.get("passive_only"), rows, more)
+        name = names.get(sid, "")
+        annotate_scope(e, rows, more, name)
+        annotate_scope(e.get("passive_only"), rows, more, name)
     for eid, e in mech.get("equips", {}).items():
         annotate_scope(e, rows_of(equip_skill.get(int(eid))), more_of(equip_skill.get(int(eid))))
     for hid, e in mech.get("heroes", {}).items():
@@ -781,18 +862,38 @@ def annotate_soldier_scope(payload, skills, buffs, prop_enum, equip_skill, talen
         s["magic"] = bool(re.search(r"普通攻擊造成的.?物理傷害.?[，,]?全部視為.?魔法傷害", d))
         s["trait_data"] = sorted([list(x) for x in trait_data_values(rows_of(soldier_skill.get(s["id"])))])
     for eq in payload.get("equips", []):
-        eq["scope"] = scope_list([r for sid in eq.pop("_scope_skills", []) for r in rows_of(sid)])
+        rows = [r for sid in eq.pop("_scope_skills", []) for r in rows_of(sid)]
+        eq["scope"] = scope_list(rows)
+        if recv_list(rows):
+            eq["recv"] = recv_list(rows)
     for r in payload.get("resonances", []):
         r["scope4"] = scope_list(rows_of(set_skill.get(r["id"])))
+        if recv_list(rows_of(set_skill.get(r["id"]))):
+            r["recv"] = recv_list(rows_of(set_skill.get(r["id"])))
     for cov in payload.get("covenants", []):
         for cb in cov.get("center_buffs", []):
             cb["scope"] = scope_list(collect_buff_rows([cb.pop("_buff", None)], buffs, skills, prop_enum))
     for h in payload.get("heroes", []):
+        for key, tid in (("recv", h["id"]), ("sp_recv", f"{h['id']}_sp")):
+            got = recv_list(rows_of(talent_skill.get(str(tid)) or talent_skill.get(tid)))
+            if got:
+                h[key] = got
+            got = soldier_def_list(rows_of(talent_skill.get(str(tid)) or talent_skill.get(tid)))
+            if got:
+                h[key.replace("recv", "sol_def")] = got
         cast = h.get("casting")
         if cast and "_skill" in cast:
-            cast["scope"] = scope_list(rows_of(cast.pop("_skill")))
+            rows = rows_of(cast.pop("_skill"))
+            cast["scope"] = scope_list(rows)
+            if recv_list(rows):
+                cast["recv"] = recv_list(rows)
+            if soldier_def_list(rows):
+                cast["sol_def"] = soldier_def_list(rows)
         for m in (h.get("heart_fetter") or {}).get("milestones", []):
             effs = trait_data_values(rows_of(heart_unlock.get((h["id"], m.get("lv"), m.get("desc")))))
+            got = recv_list(rows_of(heart_unlock.get((h["id"], m.get("lv"), m.get("desc")))))
+            if got:
+                m["recv"] = got
             hero_vals = [v for r in rows_of(heart_unlock.get((h["id"], m.get("lv"), m.get("desc")))) for v in r if v.startswith("Hero")]
             if effs:
                 m["sol_effects"] = [{"stat": a, "val": b} for a, b in sorted(effs)]

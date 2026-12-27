@@ -259,6 +259,7 @@ dialog::backdrop { background: rgba(5, 8, 12, .72); }
       const req = sk.requires_state;
       if (req && heroOf(s).skills.includes(Number(req.skill_id))) over.passiveSkillIds = [Number(req.skill_id)];
     }
+    over.noFbExt = true; // 簡單版不列隊友的超絕
     const b = makeBuild(over);
     applyGameDataToBuild(b, { keepManualBuffs: true });
     syncCountersForBuild(b);

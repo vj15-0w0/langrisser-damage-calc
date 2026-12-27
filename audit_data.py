@@ -197,12 +197,12 @@ def audit_html_and_js() -> list[str]:
         if missing:
             errs.append(f"{fn}: missing DOM IDs referenced by getElementById: {missing[:8]}")
 
-    # simple.html 由 index.html 的計算核心產生，兩邊不同步就代表公式會不一致
-    if (ROOT / "simple_template.html").exists():
-        import build_simple
-        sp = ROOT / "simple.html"
-        if not sp.exists() or sp.read_text(encoding="utf-8") != build_simple.build():
-            errs.append("simple.html out of sync: run python build_simple.py")
+    # pvp.html 是獨立單檔：核心來自 index.html、交戰引擎在 pvp_template.html、資料內嵌
+    if (ROOT / "pvp_template.html").exists():
+        import build_pvp
+        pp = ROOT / "pvp.html"
+        if not pp.exists() or pp.read_text(encoding="utf-8") != build_pvp.build():
+            errs.append("pvp.html out of sync: run python build_pvp.py")
 
     idx_path = ROOT / "index.html"
     if idx_path.exists():
@@ -451,6 +451,13 @@ def run_audit(verbose: bool = True) -> int:
         errors.append(f"Freya SP white stats drifted from in-game values: {fr}")
 
     # 6c. 士兵適用範圍：每項效果都要有對象，且抽樣結論須與拆包一致
+    # 完整部隊交戰的拆包效果：用實測過的三個例子當哨兵（docs/battle-formula.md「每下傷害為何失準」）
+    fx = data.get("battle_fx") or {}
+    guard = sum(e["v"] for e in (fx.get("soldiers") or {}).get("5203", []) if e["k"] == "df")
+    landius = [e["v"] for e in ((fx.get("talents") or {}).get("55") or [None] * 6)[3] or [] if e["k"] == "sp"]
+    dark = [e["v"] for e in (fx.get("soldiers") or {}).get("5610", []) if e["w"] == "fs"]
+    if guard != 45 or landius != [-13, -13] or dark != [-25]:
+        errors.append(f"battle_fx 哨兵不符：近衛步兵防禦 {guard}（應 45）、蘭迪烏斯 4 星減傷 {landius}（應 -13）、暗精靈射手降防 {dark}（應 -25）")
     mechanics = data.get("mechanics", {})
     no_who, unsure = [], 0
     for cat, table in mechanics.items():
@@ -485,6 +492,20 @@ def run_audit(verbose: bool = True) -> int:
             vals = got.get(stat, [])
             if val >= 1 and val not in vals and not any(a + b == val for a in vals for b in vals):
                 errors.append(f"Soldier trait value missed: {s['id']} {s['name']} {stat} {val}")
+
+    # 6d. 拆包是克制類的效果要在克制係數；「攻擊 2 次」的招式要有第二下
+    import build_mechanics as bm
+    for cat, key, tail, _bid in bm.RESTRAIN_ITEMS:
+        ent = (mechanics.get(cat) or {}).get(key) or {}
+        its = [it for it in (ent.get("conditions") or []) + (ent.get("sliders") or []) if str(it.get("id")).endswith("_" + tail)]
+        if not its or not any(str(e.get("stat")).startswith("restrain") for it in its for e in it["effects"]):
+            errors.append(f"克制類效果沒有放進克制係數：{cat}:{key}_{tail}")
+    for s in attack_skills:
+        if re.search(r"此技能會攻擊\s*2\s*次", s.get("desc") or ""):
+            conds = (mechanics["skills"].get(str(s["id"])) or {}).get("conditions") or []
+            hit2 = any(e.get("stat") == "multAdd" and abs(e.get("val", 0) - s["mult"]) < 1e-9 for c in conds for e in c["effects"])
+            if len(s.get("segments") or []) < 2 and not hit2:
+                errors.append(f"攻擊 2 次的招式少算第二下：{s['id']} {s['name']}")
 
     # 7. Hero skill references must exist in skills map
     dangling = []
