@@ -583,6 +583,7 @@ NEEDED_TABLES = {
     "ConfigDataPropertyModifyInfo",
     "ConfigDataAwakenInfo",
     "ConfigDataSPHeroInfo",
+    "ConfigDataSSRProHeroInfo",
     "ConfigDataHeroFetterInfo",
     "ConfigDataHeroHeartFetterInfo",
     "ConfigDataCastingLawTemplateInfo",
@@ -677,6 +678,9 @@ def parse_skill_segments(s: dict):
     Filters out heal / fixed-damage multipliers.
     """
     desc = strip_tags(s.get("Desc") or "")
+    quoted = re.search(r'\[[^\]]+\][:：]\s*["“]\[(?:物理|魔法)傷害\]', desc)
+    if quoted and re.search(r"造成[0-9.]+倍", desc[:quoted.start()]):
+        desc = desc[:quoted.start()]  # 說明尾端引述的替換技能，不是這一招的倍率（月相墜引）
     primary_aoe = is_aoe_skill(s)
     segments = []
 
@@ -734,6 +738,14 @@ def parse_skill_segments(s: dict):
             })
 
     return segments
+
+
+def as_magic(s: dict, mag: bool) -> dict:
+    """「此次／本次傷害視為魔法傷害」；閃煌要對手防禦大於魔防才算"""
+    m = re.search(r"([^。；\n]*)(?:此次|本次|本次則|則本次)傷害視為\[?魔法傷害|([^。；\n]*)則本次視為\[?魔法傷害", strip_tags(s.get("Desc") or ""))
+    if mag or not m or "物理" not in (s.get("TypeText") or ""):
+        return {}
+    return {"as_magic": "higher" if "防禦大於魔防" in m.group(0) else True}
 
 
 def is_magic_skill(s: dict) -> bool:
@@ -960,6 +972,8 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                 "mag_pct": (p4[2] / 100.0) if len(p4) > 2 else 0,
                 "dmg_pct": (p4[4] / 100.0) if len(p4) > 4 else 0,
             }
+            if b.get("ConditionType") == 4 and len(as_list(b.get("ConditionParam"))) == 1:  # 自身英雄要是某兵種才成立（阿魯哈薩特之影的魔物 60%）
+                restrain_buffs[bid]["self_tag"] = army_id_to_tag(as_list(b.get("ConditionParam"))[0])
         elif bt == 36:  # BuffType_RelationModify (counter effectiveness boost)
             p4 = as_list(b.get("BuffTypeParam4"))
             atk_p = (p4[0] / 100.0) if len(p4) > 0 else ((b.get("BuffTypeParam1") or 0) / 100.0)
@@ -1008,7 +1022,7 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
         seen = set()
         out = []
         for r in r_list:
-            k = (r.get("kind"), r.get("tag"), r.get("exclude", False), r.get("atk_pct", 0), r.get("mag_pct", 0), r.get("dmg_pct", 0), r.get("is_passive", False))
+            k = (r.get("kind"), r.get("tag"), r.get("exclude", False), r.get("atk_pct", 0), r.get("mag_pct", 0), r.get("dmg_pct", 0), r.get("is_passive", False), r.get("self_tag"))
             if k not in seen:
                 seen.add(k)
                 out.append(r)
@@ -1552,6 +1566,7 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                 "is_aoe": aoe,
                 "is_magic": mag,
                 "segments": segments,
+                **as_magic(s, mag),
                 "restrain": r_list,
                 "stat_conversions": stat_convs,
                 "excl_groups": sorted(excl_groups),
@@ -1569,6 +1584,7 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
 
     # Index SP Heroes & 5 Fetter Tracks (5 per hero in same order as HeartFetterInfo)
     sp_by_hero = idx("ConfigDataSPHeroInfo")
+    pro_by_hero = idx("ConfigDataSSRProHeroInfo")  # R、SR 英雄升階（利亞特）：成長、天賦換掉，另給技能、士兵與常駐加成
     heart_rows_all = T.get("ConfigDataHeroHeartFetterInfo", [])
     fetter_rows_all = T.get("ConfigDataHeroFetterInfo", [])
     fetter_mul_by_hero = {}
@@ -1645,6 +1661,8 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
         if not hid or not name:
             continue
 
+        pro = pro_by_hero.get(hid) or {}
+        h = {**h, **{k: v for k, v in pro.items() if v and (k.endswith("Star") or k.endswith("Cmd_INI"))}}
         star_mul = {
             "HP": as_list(h.get("HPStar")),
             "AT": as_list(h.get("ATStar")),
@@ -1720,6 +1738,14 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
 
         fetter_mul = fetter_mul_by_hero.get(hid, {"HP": 3000, "AT": 3000, "Magic": 3000, "DF": 3000, "MagicDF": 3000, "DEX": 3000})
 
+        fetter_mul = dict(fetter_mul)
+        for bid in as_list(pro.get("Buffer_IDs")):  # 升階的常駐加成（生命、防禦 +5%），和羈絆同一區相加
+            rb = buffs_by_id.get(bid, {})
+            for n in range(1, 6):
+                m_pro = re.search(r"Hero\d_(HP|AT|Magic|DF|MagicDF|DEX)Mul$", pmt_enum.get(rb.get(f"Property{n}_ID"), "") or "")
+                if m_pro:
+                    fetter_mul[m_pro.group(1)] += rb.get(f"Property{n}_Value", 0)
+
         heart_add = heart_add_by_hero.get(hid) or dict.fromkeys(sp_stage_mul, 0)
 
         hero_jobs = []
@@ -1739,6 +1765,10 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
         if aw_sid and register_skill(aw_sid) and aw_sid not in hero_skill_ids:
             hero_skill_ids.append(aw_sid)
 
+        for sid in as_list(pro.get("StageRewardSkills")):
+            if register_skill(sid) and sid not in hero_skill_ids:
+                hero_skill_ids.append(sid)
+
         if sp:
             for sid in as_list(sp.get("SecondStageRewardSkills")):
                 if register_skill(sid) and sid not in hero_skill_ids:
@@ -1751,7 +1781,7 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                 return None
             j = jobs_by_id.get(jc.get("Job_ID"), {})
             jrank = j.get("Rank", 0)
-            tids = as_list(jc.get("TalentSkill_IDs"))
+            tids = (not is_sp and as_list(pro.get("TalentSkill_IDs"))) or as_list(jc.get("TalentSkill_IDs"))
             j_tname, j_tdesc, j_ticon, j_trestrain, j_tconvs = "", "", "", [], []
             if tids:
                 ts = skills_by_id.get(tids[-1], {})
@@ -1816,6 +1846,7 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                 # 完整部隊交戰用：[一般普攻, 對空或隔 2 格的普攻]、會不會飛（MoveType 4）
                 "atk": use_attack(j.get("MeleeATK_ID"), j.get("RangeATK_ID")),
                 "fly": j.get("MoveType") == 4,
+                "move": j.get("BF_MovePoint") or 0,
                 # 普攻的物魔類型以普攻技能的 IsMagic 為準（白字高低無法判斷索妮婭等混合職業）
                 "atk_magic": bool((skills_by_id.get(j.get("RangeATK_ID") or j.get("MeleeATK_ID")) or {}).get("IsMagic")),
                 "ini": ini,
@@ -1866,6 +1897,7 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
                         h_sids.add(jl_s["GotSoldier_ID"])
         # SP 英雄解鎖後額外獲得的士兵
         h_sids.update(as_list((sp_by_hero.get(hid) or {}).get("SecondStageRewardSoldiers")))
+        h_sids.update(as_list(pro.get("StageRewardSoldiers")))
         soldiers_by_id_map = idx("ConfigDataSoldierInfo")
         usable_soldiers = set()
         for sid in h_sids:
@@ -2357,7 +2389,19 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
 
     bm.move_to_restrain(payload, buffs_by_id)
 
-    # 完整部隊交戰的防禦、減傷、戰前降防，以及天賦各星級的數值
+    # 拆包欄位為準：修正對象、條件、常駐與否，補上文字解析漏收的效果
+    import decode_fx
+    fix_log = decode_fx.apply(
+        payload, skills_by_id, buffs_by_id, pmt_enum, hero_talent_skill_ids,
+        {eid: (as_list(eq.get("SkillIds")) or [None])[-1] for eid, eq in equips_by_id.items()},
+        {sid: (as_list(s.get("Skills_ID")) or [None])[-1] for sid, s in soldiers_by_id.items()},
+    )
+    print("      拆包校正：" + "、".join(f"{k} {len(v)}" for k, v in fix_log.items()))
+    log_path = out_dir / "experiments" / "dmgcheck" / "decode_log.json"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    log_path.write_text(json.dumps(fix_log, ensure_ascii=False, indent=0), encoding="utf-8")
+
+    # 防禦、減傷、戰前降防，以及天賦各星級的數值（計算器用到裝備的條件防禦與天賦星級）
     import battle_fx
     battle_fx.annotate(
         payload, skills_by_id, buffs_by_id, pmt_enum, hero_talent_stars,
@@ -2415,14 +2459,6 @@ def run_extract(game_dir: str | Path | None = None, out_dir: str | Path | None =
         if standalone:
             standalone_html.write_text(standalone, encoding="utf-8")
             print(f"      Updated {standalone_html.name} ({standalone_html.stat().st_size / 1024:.1f} KB)")
-    # PVP 戰場速判也是內嵌資料的單檔，資料更新後要一起重建
-    if (out_path / "pvp_template.html").exists() and base_html.exists():
-        try:
-            import build_pvp
-            (out_path / "pvp.html").write_text(build_pvp.build(out_path), encoding="utf-8")
-            print("      Updated pvp.html")
-        except (ImportError, SystemExit, OSError) as err:
-            print(f"      pvp.html 未更新：{err}")
     print(
         f"Done! Heroes: {payload['meta']['hero_count']}, "
         f"Equips: {payload['meta']['equip_count']}, "

@@ -3,21 +3,21 @@
 這是唯一的主說明文件。規則有變就改這裡，不另開說明檔，保持 100 行內。
 
 ## 範圍
-- 使用者沒講清楚要改哪一頁、哪個功能或改到什麼程度，**先直接問，不要讀程式去推測**。最常要問的是：主計算器（PVE）還是 PVP 頁？只查原因還是要改？
+- 使用者沒講清楚要改哪一頁、哪個功能或改到什麼程度，**先直接問，不要讀程式去推測**。最常要問的是：只查原因還是要改？
 - 只做講定的範圍。發現別處也受影響時，在回報中提一句，不主動去改。
-- 完整部隊交戰、盲測、錄影、訓練場：用 skill `battle-lab`。
+- PVP 頁與完整部隊交戰模擬已於 2026-12-29 暫停，完整封存在 `封存_PVP_2026-12-29/`（自成一套，可獨立執行）。不讀、不改、不同步；使用者說要續做時，先讀裡面的 `README_封存說明.md`。
 
 ## 檔案
 | 要改什麼 | 改哪裡 |
 |---|---|
 | 傷害公式、主計算器畫面 | `index.html` |
-| PVP 畫面、交戰模擬（`simulateBattle`、`bt*`） | `pvp_template.html` |
-| 交戰的防禦、減傷、對手弱化 | `battle_fx.py`（讀拆包欄位，不要改回解析說明文字） |
-| 技能、裝備、士兵效果的解析 | `build_mechanics.py`；單筆例外寫 `mechanics_overrides.json` |
+| 裝備的條件防禦、天賦各星級數值 | `battle_fx.py`（讀拆包欄位，不要改回解析說明文字） |
+| 攻擊端效果的數值、對象、條件 | `decode_fx.py`（共用拆包解讀器，以它為準） |
+| 拆包沒有單一欄位的效果（文字版） | `build_mechanics.py`；單筆例外寫 `mechanics_overrides.json` |
 | 拆包資料欄位 | `extract_game_data.py` |
 
-- 產生檔不手改：`langrisser_damage_calc.html`、`langrisser_damage_calc_standalone.html`、`pvp.html`、`langrisser_calc_data.js`、`langrisser_calc_data.json`。
-- **新手版已停止更新**：`simple.html`、`simple_template.html` 保留現狀，不改、不重建、不驗證。`build_simple.py` 不可刪，`build_pvp.py` 要用它抽出計算核心。
+- 產生檔不手改：`langrisser_damage_calc.html`、`langrisser_damage_calc_standalone.html`、`langrisser_calc_data.js`、`langrisser_calc_data.json`。
+- **新手版已停止更新**：`simple.html`、`simple_template.html` 保留現狀，不改、不重建、不驗證。`build_simple.py` 一併保留。
 - `README.md` 由使用者維護，沒有明確指示不要動。
 
 ## index.html 地圖（用函式名稱搜尋，行號會變）
@@ -31,11 +31,22 @@
 - 畫面：`renderActiveBuildEditor`（左側設定）、`renderRightSummary`（總值）、`renderSoldierDamage`（士兵試算）
 
 ## 讀取規則
-- 先用 `rg -n` 找位置，再讀該函式。一次最多讀 150 行，不要一次讀好幾個大段。
-- 搜尋結果加 `| cut -c1-200 | head -40`；一次工具呼叫的輸出控制在 15,000 字元內。
-- 資料檔與產生檔有數 MB，不可整份讀。用 `jq` 或 Python 只取需要的那一筆和欄位。
-- `docs/battle-formula.md` 約 11 萬字元，只搜關鍵字讀該段。
-- 看畫面優先用 `javascript_tool` 取數值，版面有改才截圖。
+每次呼叫前先想好「要回答哪一個問題」，只印能回答它的那幾行。
+
+| 情況 | 做法 | 不要 |
+|---|---|---|
+| 找程式 | `rg -n 關鍵字` 加 `cut -c1-200`、`head`，再 `sed -n` 讀該函式（150 行內） | 一次讀好幾個大段；同一段重讀 |
+| 用名稱查資料 | 先只印筆數與編號，確認唯一再用編號取欄位。英雄、士兵、技能都有大量同名資料 | 迴圈裡直接印每一筆同名資料 |
+| 有等級或星級的資料 | 只取最高級那一筆 | 1～10 級全印 |
+| 查技能、天賦的標記 | `python experiments/raw_buff.py 名稱`，加 `grep -o '^#.*\|FightTags.: \[[0-9, ]*\]'` | 整棵 Buff 樹印出來 |
+| 看 JSON 或 dict | 先印 key 或筆數，再取要用的欄位 | 印整個物件；第一次就對全部資料跑沒試過的查詢 |
+| 跑檢查工具 | 完整輸出存成檔案，只印傷害與損血段，要追原因才 `grep` 該條 | 用 `--全部` 直接印到畫面 |
+| 重跑舊場次 | 和上次的檔案比對，相同印「同」，不同才印差異 | 每場結果都貼出來 |
+| 看網頁 | `javascript_tool` 回傳要核對的數值 | 回傳整頁文字；沒改版面卻截圖 |
+| `docs/battle-formula.md`、對話紀錄 | 搜關鍵字，只讀該段 | 整份讀 |
+
+- 資料檔與產生檔有數 MB，不可整份讀。輸出量沒把握時，先接 `wc -c` 看大小，超過 4,000 字元就再篩。
+- 輸出意外過長時，下一次呼叫就改掉查法，不要用同樣寫法再跑。
 - 要讀超過 5 個大段才能動手時，先停下來說明原因。
 
 ## 拆包依據
@@ -59,8 +70,9 @@
 1. 只改頁面：`python rebuild.py`
    改了解析、例外或拆包：`python rebuild.py --data`（出現新圖示時補跑 `python extract_icons.py`）
 2. 必須看到「稽核 PASS」，再用一個實際例子核對數字。
-3. 改到 `battle_fx.py` 或交戰模擬時，跑 `experiments/dmgcheck/mk.py` 的回歸測試。
-4. 公式規則有變才更新 `docs/battle-formula.md`。
-5. 不主動 commit 或 push。
+3. 和遊戲實測比對時，每下傷害差 1 以內才算對；不對就列為未解，不說「相符」。
+4. 改到 `decode_fx.py` 或 `battle_fx.py` 時，跑 `python experiments/dmgcheck/full_audit.py 輸出.json` 對帳。
+5. 公式規則有變才更新 `docs/battle-formula.md`。
+6. 不主動 commit 或 push。
 
 執行 Python 前設 `PYTHONUTF8=1`、`PYTHONDONTWRITEBYTECODE=1`。

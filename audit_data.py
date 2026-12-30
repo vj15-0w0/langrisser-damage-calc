@@ -197,13 +197,6 @@ def audit_html_and_js() -> list[str]:
         if missing:
             errs.append(f"{fn}: missing DOM IDs referenced by getElementById: {missing[:8]}")
 
-    # pvp.html 是獨立單檔：核心來自 index.html、交戰引擎在 pvp_template.html、資料內嵌
-    if (ROOT / "pvp_template.html").exists():
-        import build_pvp
-        pp = ROOT / "pvp.html"
-        if not pp.exists() or pp.read_text(encoding="utf-8") != build_pvp.build():
-            errs.append("pvp.html out of sync: run python build_pvp.py")
-
     idx_path = ROOT / "index.html"
     if idx_path.exists():
         html = idx_path.read_text(encoding="utf-8")
@@ -451,7 +444,7 @@ def run_audit(verbose: bool = True) -> int:
         errors.append(f"Freya SP white stats drifted from in-game values: {fr}")
 
     # 6c. 士兵適用範圍：每項效果都要有對象，且抽樣結論須與拆包一致
-    # 完整部隊交戰的拆包效果：用實測過的三個例子當哨兵（docs/battle-formula.md「每下傷害為何失準」）
+    # battle_fx 的拆包效果：用實測過的三個例子當哨兵（docs/battle-formula.md「每下傷害為何失準」）
     fx = data.get("battle_fx") or {}
     guard = sum(e["v"] for e in (fx.get("soldiers") or {}).get("5203", []) if e["k"] == "df")
     landius = [e["v"] for e in ((fx.get("talents") or {}).get("55") or [None] * 6)[3] or [] if e["k"] == "sp"]

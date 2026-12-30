@@ -81,21 +81,6 @@
         }
       ]
     },
-    "6": {
-      "sp": {
-        "passives": [
-          {
-            "src": "SP天賦",
-            "stat": "dmgGen",
-            "val": 30,
-            "label": "SP天賦常駐：一般增傷 +30%",
-            "desc": "造成傷害提升30%"
-          }
-        ],
-        "conditions": [],
-        "sliders": []
-      }
-    },
     "7": {
       "sp": {
         "passives": [],
@@ -111,10 +96,54 @@
                 "label": "一般增傷 +20%"
               }
             ]
+          },
+          {
+            "id": "hspt_7_down",
+            "src": "SP天賦",
+            "desc": "周圍2格內所有敵軍防禦降低15%",
+            "effects": [
+              {
+                "stat": "defDebuff",
+                "val": 15,
+                "label": "敵防禦 -15%",
+                "who": "enemy",
+                "whoSrc": "data"
+              }
+            ]
           }
         ],
         "sliders": []
-      }
+      },
+      "conditions": [
+        {
+          "id": "ht_7_c_0",
+          "src": "天賦",
+          "desc": "進入戰鬥時，造成傷害提升20%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20.0,
+              "label": "一般增傷 +20%",
+              "who": "both",
+              "whoSrc": "data"
+            }
+          ]
+        },
+        {
+          "id": "ht_7_down",
+          "src": "天賦",
+          "desc": "周圍2格內所有敵軍防禦降低15%",
+          "effects": [
+            {
+              "stat": "defDebuff",
+              "val": 15,
+              "label": "敵防禦 -15%",
+              "who": "enemy",
+              "whoSrc": "data"
+            }
+          ]
+        }
+      ]
     },
     "8": {
       "sp": {
@@ -137,7 +166,25 @@
             ]
           }
         ]
-      }
+      },
+      "passives": [],
+      "conditions": [
+        {
+          "id": "ht_8_c_0",
+          "src": "天賦",
+          "desc": "進入戰鬥時，魔法傷害提升30%，使用技能時射程提升1",
+          "effects": [
+            {
+              "stat": "dmgMag",
+              "val": 30.0,
+              "label": "魔法傷害 +30%",
+              "who": "both",
+              "whoSrc": "data"
+            }
+          ]
+        }
+      ],
+      "sliders": []
     },
     "11": {
       "sp": {
@@ -173,26 +220,6 @@
             ]
           }
         ]
-      }
-    },
-    "12": {
-      "sp": {
-        "passives": [],
-        "conditions": [
-          {
-            "id": "hspt_12_c_0",
-            "src": "SP天賦",
-            "desc": "主動攻擊時，造成傷害和防禦提升25%",
-            "effects": [
-              {
-                "stat": "dmgGen",
-                "val": 25,
-                "label": "一般增傷 +25%"
-              }
-            ]
-          }
-        ],
-        "sliders": []
       }
     },
     "13": {
@@ -231,26 +258,6 @@
             ]
           }
         ]
-      }
-    },
-    "14": {
-      "sp": {
-        "passives": [],
-        "conditions": [
-          {
-            "id": "hspt_14_c_0",
-            "src": "SP天賦",
-            "desc": "主動攻擊進入戰鬥時，攻擊提升25%",
-            "effects": [
-              {
-                "stat": "buffPctPhys",
-                "val": 25,
-                "label": "攻擊 +25%"
-              }
-            ]
-          }
-        ],
-        "sliders": []
       }
     },
     "25": {
@@ -348,9 +355,33 @@
             "val": 20,
             "label": "SP天賦常駐：一般增傷 +20%",
             "desc": "造成傷害提升20%"
+          },
+          {
+            "src": "SP天賦",
+            "stat": "buffPct",
+            "val": 15,
+            "label": "SP天賦常駐：攻智 +15%",
+            "desc": "周圍2格範圍內友軍除生命外全屬性提升15%",
+            "who": "both",
+            "whoSrc": "data"
           }
         ],
-        "conditions": [],
+        "conditions": [
+          {
+            "id": "hspt_53_mixed",
+            "src": "SP天賦",
+            "desc": "自身為[混合部隊]：除生命外全屬性額外提升5%",
+            "effects": [
+              {
+                "stat": "buffPct",
+                "val": 5,
+                "label": "攻智 +5%",
+                "who": "both",
+                "whoSrc": "data"
+              }
+            ]
+          }
+        ],
         "sliders": []
       },
       "passives": [
@@ -363,56 +394,6 @@
       ],
       "conditions": [],
       "sliders": []
-    },
-    "55": {
-      "sp": {
-        "passives": [
-          {
-            "src": "SP天賦",
-            "stat": "buffPctPhys",
-            "val": 20,
-            "label": "SP天賦常駐：攻擊 +20%",
-            "desc": "攻擊提升20%"
-          }
-        ],
-        "conditions": [],
-        "sliders": []
-      }
-    },
-    "56": {
-      "sp": {
-        "passives": [
-          {
-            "src": "SP天賦",
-            "stat": "dmgGen",
-            "val": 30,
-            "label": "SP天賦常駐：一般增傷 +30%",
-            "desc": "造成傷害提升30%"
-          }
-        ],
-        "conditions": [],
-        "sliders": []
-      }
-    },
-    "60": {
-      "sp": {
-        "passives": [],
-        "conditions": [
-          {
-            "id": "hspt_60_c_0",
-            "src": "SP天賦",
-            "desc": "進入戰鬥時，攻擊提升15%",
-            "effects": [
-              {
-                "stat": "buffPctPhys",
-                "val": 15,
-                "label": "攻擊 +15%"
-              }
-            ]
-          }
-        ],
-        "sliders": []
-      }
     },
     "67": {
       "sp": {
@@ -534,18 +515,6 @@
         }
       ]
     },
-    "99259": {
-      "passives": [
-        {
-          "src": "天賦",
-          "stat": "buffPctPhys",
-          "val": 25,
-          "label": "天賦常駐：攻擊 +25%"
-        }
-      ],
-      "conditions": [],
-      "sliders": []
-    },
     "99260": {
       "passives": [
         {
@@ -611,7 +580,22 @@
           "label": "天賦常駐：攻擊 +25%"
         }
       ],
-      "conditions": [],
+      "conditions": [
+        {
+          "id": "ht_99263_vuln",
+          "src": "天賦",
+          "desc": "非競技模式：周圍4格有自身的[戰爪亞龍]，主動攻擊前使目標遭受傷害提升20%，持續1回合",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20,
+              "label": "敵受傷 +20%",
+              "who": "enemy",
+              "whoSrc": "data"
+            }
+          ]
+        }
+      ],
       "sliders": []
     },
     "99264": {
@@ -651,7 +635,22 @@
           "label": "天賦常駐：攻擊 +25%"
         }
       ],
-      "conditions": [],
+      "conditions": [
+        {
+          "id": "ht_99265_vuln",
+          "src": "天賦",
+          "desc": "非競技模式：擁有[止水之意]，主動攻擊前使目標遭受傷害提升20%，持續2回合",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20,
+              "label": "敵受傷 +20%",
+              "who": "enemy",
+              "whoSrc": "data"
+            }
+          ]
+        }
+      ],
       "sliders": [
         {
           "id": "ht_99265_wound",
@@ -777,18 +776,6 @@
           ]
         }
       ],
-      "sliders": []
-    },
-    "99272": {
-      "passives": [
-        {
-          "src": "天賦",
-          "stat": "buffPctPhys",
-          "val": 25,
-          "label": "天賦常駐：攻擊 +25%"
-        }
-      ],
-      "conditions": [],
       "sliders": []
     },
     "99275": {
@@ -938,18 +925,6 @@
         }
       ]
     },
-    "99281": {
-      "passives": [
-        {
-          "src": "天賦",
-          "stat": "buffPctPhys",
-          "val": 30,
-          "label": "天賦常駐：攻擊 +30%"
-        }
-      ],
-      "conditions": [],
-      "sliders": []
-    },
     "99282": {
       "passives": [
         {
@@ -1053,12 +1028,19 @@
           "name": "迦樓羅王之羽",
           "unit": "層",
           "max": 3,
-          "desc": "目標每有1層[迦樓羅王之羽]，交戰時全屬性提升5%（最多3層）",
+          "desc": "目標每有1層[迦樓羅王之羽]，受到來自自身的傷害提升10%，交戰時全屬性提升5%（最多3層）",
           "effects": [
             {
               "stat": "buffPct",
               "per": 5,
               "label": "攻智 +5%/層"
+            },
+            {
+              "stat": "dmgGen",
+              "per": 10,
+              "label": "造成傷害 +10%/層",
+              "who": "both",
+              "whoSrc": "data"
             }
           ]
         }
@@ -1117,6 +1099,23 @@
               "label": "無視防禦 10%/層"
             }
           ]
+        },
+        {
+          "id": "ht_4607_fire",
+          "src": "天賦",
+          "name": "劫火",
+          "unit": "層",
+          "max": 3,
+          "desc": "目標每有1層[劫火]，交戰時除生命外全屬性降低10%（最多3層）",
+          "effects": [
+            {
+              "stat": "enemyRestrainDef",
+              "per": 10,
+              "label": "敵防禦端克制係數 -10%/層",
+              "who": "enemy",
+              "whoSrc": "data"
+            }
+          ]
         }
       ]
     },
@@ -1160,24 +1159,6 @@
           ]
         }
       ]
-    },
-    "16": {
-      "passives": [],
-      "conditions": [
-        {
-          "id": "ht_16_c_0",
-          "src": "天賦",
-          "desc": "對戰飛兵與騎兵部隊時",
-          "effects": [
-            {
-              "stat": "buffPctPhys",
-              "val": 30,
-              "label": "攻擊 +30%"
-            }
-          ]
-        }
-      ],
-      "sliders": []
     },
     "20": {
       "passives": [],
@@ -1248,24 +1229,6 @@
       ],
       "sliders": []
     },
-    "32": {
-      "passives": [],
-      "conditions": [
-        {
-          "id": "ht_32_c_0",
-          "src": "天賦",
-          "desc": "主動攻擊時",
-          "effects": [
-            {
-              "stat": "buffPctPhys",
-              "val": 20,
-              "label": "攻擊 +20%"
-            }
-          ]
-        }
-      ],
-      "sliders": []
-    },
     "34": {
       "passives": [
         {
@@ -1317,83 +1280,6 @@
       ],
       "sliders": []
     },
-    "44": {
-      "passives": [],
-      "conditions": [
-        {
-          "id": "ht_44_c_0",
-          "src": "天賦",
-          "desc": "生命80%以上主動進入戰鬥時",
-          "effects": [
-            {
-              "stat": "buffPctPhys",
-              "val": 30,
-              "label": "攻擊 +30%"
-            }
-          ]
-        }
-      ],
-      "sliders": []
-    },
-    "47": {
-      "passives": [],
-      "conditions": [
-        {
-          "id": "ht_47_c_0",
-          "src": "天賦",
-          "desc": "自身2格範圍內有友軍部隊",
-          "effects": [
-            {
-              "stat": "buffPctPhys",
-              "val": 15,
-              "label": "攻擊 +15%"
-            }
-          ]
-        }
-      ],
-      "sliders": []
-    },
-    "51": {
-      "passives": [],
-      "conditions": [
-        {
-          "id": "ht_51_c_0",
-          "src": "天賦",
-          "desc": "部隊滿血時（血量越高智力越高，最高提升20%）",
-          "effects": [
-            {
-              "stat": "buffPctMag",
-              "val": 20,
-              "label": "智力 +20%"
-            }
-          ]
-        }
-      ],
-      "sliders": []
-    },
-    "52": {
-      "passives": [],
-      "conditions": [
-        {
-          "id": "ht_52_c_0",
-          "src": "天賦",
-          "desc": "不處於有防禦增加效果的地形上，攻擊力提升20%",
-          "effects": [
-            {
-              "stat": "buffPctPhys",
-              "val": 20,
-              "label": "攻擊 +20%"
-            }
-          ]
-        }
-      ],
-      "sliders": []
-    },
-    "57": {
-      "passives": [],
-      "conditions": [],
-      "sliders": []
-    },
     "63": {
       "passives": [],
       "conditions": [],
@@ -1414,24 +1300,6 @@
           ]
         }
       ]
-    },
-    "65": {
-      "passives": [],
-      "conditions": [
-        {
-          "id": "ht_65_c_0",
-          "src": "天賦",
-          "desc": "低血量時（血量越低物理傷害越高，最多增加50%）",
-          "effects": [
-            {
-              "stat": "dmgGen",
-              "val": 50,
-              "label": "一般增傷 +50%"
-            }
-          ]
-        }
-      ],
-      "sliders": []
     },
     "69": {
       "passives": [],
@@ -1461,24 +1329,6 @@
         }
       ],
       "conditions": [],
-      "sliders": []
-    },
-    "71": {
-      "passives": [],
-      "conditions": [
-        {
-          "id": "ht_71_c_0",
-          "src": "天賦",
-          "desc": "與帶有弱化效果的敵軍交戰時，智力、防禦、魔防提升15%",
-          "effects": [
-            {
-              "stat": "buffPctMag",
-              "val": 15,
-              "label": "智力 +15%"
-            }
-          ]
-        }
-      ],
       "sliders": []
     },
     "75": {
@@ -1535,24 +1385,6 @@
           ]
         }
       ]
-    },
-    "78": {
-      "passives": [],
-      "conditions": [
-        {
-          "id": "ht_78_c_0",
-          "src": "天賦",
-          "desc": "部隊生命低於100%時，攻擊、技巧提升30%",
-          "effects": [
-            {
-              "stat": "buffPctPhys",
-              "val": 30,
-              "label": "攻擊 +30%"
-            }
-          ]
-        }
-      ],
-      "sliders": []
     },
     "80": {
       "passives": [],
@@ -1760,24 +1592,6 @@
         }
       ]
     },
-    "96": {
-      "passives": [],
-      "conditions": [
-        {
-          "id": "ht_96_c_0",
-          "src": "天賦",
-          "desc": "自身周圍2格有友軍部隊時，智力、魔防提升20%",
-          "effects": [
-            {
-              "stat": "buffPctMag",
-              "val": 20,
-              "label": "智力 +20%"
-            }
-          ]
-        }
-      ],
-      "sliders": []
-    },
     "99": {
       "passives": [],
       "conditions": [
@@ -1795,31 +1609,6 @@
               "stat": "critRate",
               "val": 20,
               "label": "暴率 +20%"
-            }
-          ]
-        }
-      ],
-      "sliders": []
-    },
-    "104": {
-      "passives": [
-        {
-          "src": "天賦",
-          "stat": "dmgGen",
-          "val": 15,
-          "label": "天賦常駐：一般增傷 +15%"
-        }
-      ],
-      "conditions": [
-        {
-          "id": "ht_104_counter",
-          "src": "天賦",
-          "desc": "與剋制的部隊交戰時：攻擊提升15%",
-          "effects": [
-            {
-              "stat": "buffPctPhys",
-              "val": 15,
-              "label": "攻擊 +15%"
             }
           ]
         }
@@ -1991,24 +1780,6 @@
         }
       ]
     },
-    "114": {
-      "passives": [],
-      "conditions": [
-        {
-          "id": "ht_114_hp50",
-          "src": "天賦",
-          "desc": "生命值50%以上時主動進入戰鬥：攻擊提升20%",
-          "effects": [
-            {
-              "stat": "buffPctPhys",
-              "val": 20,
-              "label": "攻擊 +20%"
-            }
-          ]
-        }
-      ],
-      "sliders": []
-    },
     "115": {
       "passives": [],
       "conditions": [
@@ -2038,27 +1809,6 @@
               "stat": "dmgGen",
               "per": 5,
               "label": "一般增傷 +5%/層"
-            }
-          ]
-        }
-      ]
-    },
-    "119": {
-      "passives": [],
-      "conditions": [],
-      "sliders": [
-        {
-          "id": "ht_119_hp",
-          "src": "天賦",
-          "name": "部隊血量比例(每10%)",
-          "unit": "層",
-          "max": 10,
-          "desc": "部隊血量越高時造成傷害越高，最高提升30%（滿血+30%）",
-          "effects": [
-            {
-              "stat": "dmgGen",
-              "per": 3,
-              "label": "一般增傷 +3%/層"
             }
           ]
         }
@@ -2255,27 +2005,6 @@
               "stat": "buffPct",
               "per": 4,
               "label": "攻智 +4%/層"
-            }
-          ]
-        }
-      ]
-    },
-    "134": {
-      "passives": [],
-      "conditions": [],
-      "sliders": [
-        {
-          "id": "ht_134_hp",
-          "src": "天賦",
-          "name": "部隊血量比例(每20%)",
-          "unit": "層",
-          "max": 5,
-          "desc": "部隊血量越高時智力提升越高，最多提升15%（滿血+15%）",
-          "effects": [
-            {
-              "stat": "buffPctMag",
-              "per": 3,
-              "label": "智力 +3%/層"
             }
           ]
         }
@@ -2654,24 +2383,6 @@
       ],
       "sliders": []
     },
-    "99171": {
-      "passives": [],
-      "conditions": [
-        {
-          "id": "ht_99171_c_0",
-          "src": "天賦",
-          "desc": "部隊滿血時智力最高提升20%",
-          "effects": [
-            {
-              "stat": "buffPctMag",
-              "val": 20,
-              "label": "智力 +20%"
-            }
-          ]
-        }
-      ],
-      "sliders": []
-    },
     "99173": {
       "passives": [
         {
@@ -2682,24 +2393,6 @@
         }
       ],
       "conditions": [],
-      "sliders": []
-    },
-    "99179": {
-      "passives": [],
-      "conditions": [
-        {
-          "id": "ht_99179_c_0",
-          "src": "天賦",
-          "desc": "周圍3格內有敵軍時",
-          "effects": [
-            {
-              "stat": "buffPctPhys",
-              "val": 20,
-              "label": "攻擊 +20%"
-            }
-          ]
-        }
-      ],
       "sliders": []
     },
     "99180": {
@@ -2817,7 +2510,22 @@
     },
     "99190": {
       "passives": [],
-      "conditions": [],
+      "conditions": [
+        {
+          "id": "ht_99190_down",
+          "src": "天賦",
+          "desc": "範圍技能對2名及以上敵軍造成傷害後，目標防禦降低20%，持續2回合",
+          "effects": [
+            {
+              "stat": "defDebuff",
+              "val": 20,
+              "label": "敵防禦 -20%",
+              "who": "enemy",
+              "whoSrc": "data"
+            }
+          ]
+        }
+      ],
       "sliders": [
         {
           "id": "ht_99190_sl_0",
@@ -2957,42 +2665,6 @@
       ],
       "sliders": []
     },
-    "99198": {
-      "passives": [],
-      "conditions": [
-        {
-          "id": "ht_99198_c_0",
-          "src": "天賦",
-          "desc": "部隊低血量時攻擊最高提升40%",
-          "effects": [
-            {
-              "stat": "buffPctPhys",
-              "val": 40,
-              "label": "攻擊 +40%"
-            }
-          ]
-        }
-      ],
-      "sliders": []
-    },
-    "99201": {
-      "passives": [],
-      "conditions": [
-        {
-          "id": "ht_99201_c_0",
-          "src": "天賦",
-          "desc": "自身周圍2格內不存在其他友軍時",
-          "effects": [
-            {
-              "stat": "dmgGen",
-              "val": 25,
-              "label": "一般增傷 +25%"
-            }
-          ]
-        }
-      ],
-      "sliders": []
-    },
     "99202": {
       "passives": [],
       "conditions": [
@@ -3091,24 +2763,6 @@
       "conditions": [],
       "sliders": []
     },
-    "99208": {
-      "passives": [],
-      "conditions": [
-        {
-          "id": "ht_99208_c_0",
-          "src": "天賦",
-          "desc": "進入戰鬥時",
-          "effects": [
-            {
-              "stat": "buffPctPhys",
-              "val": 25,
-              "label": "攻擊 +25%"
-            }
-          ]
-        }
-      ],
-      "sliders": []
-    },
     "99209": {
       "passives": [],
       "conditions": [
@@ -3133,24 +2787,6 @@
               "stat": "critRate",
               "val": 100,
               "label": "暴率 +100%"
-            }
-          ]
-        }
-      ],
-      "sliders": []
-    },
-    "99210": {
-      "passives": [],
-      "conditions": [
-        {
-          "id": "ht_99210_hp",
-          "src": "天賦",
-          "desc": "部隊滿血時（血量越高增傷越高，最高25%）",
-          "effects": [
-            {
-              "stat": "dmgGen",
-              "val": 25,
-              "label": "一般增傷 +25%"
             }
           ]
         }
@@ -3248,18 +2884,6 @@
         }
       ]
     },
-    "99217": {
-      "passives": [
-        {
-          "src": "天賦",
-          "stat": "buffPctPhys",
-          "val": 30,
-          "label": "天賦常駐：攻擊 +30%"
-        }
-      ],
-      "conditions": [],
-      "sliders": []
-    },
     "99218": {
       "passives": [
         {
@@ -3309,24 +2933,6 @@
       ],
       "sliders": []
     },
-    "99220": {
-      "passives": [],
-      "conditions": [
-        {
-          "id": "ht_99220_hp",
-          "src": "天賦",
-          "desc": "部隊滿血時（血量越高增傷越高，最高30%）",
-          "effects": [
-            {
-              "stat": "dmgGen",
-              "val": 30,
-              "label": "一般增傷 +30%"
-            }
-          ]
-        }
-      ],
-      "sliders": []
-    },
     "99221": {
       "passives": [
         {
@@ -3334,18 +2940,6 @@
           "stat": "dmgGen",
           "val": 30,
           "label": "天賦常駐：一般增傷 +30%"
-        }
-      ],
-      "conditions": [],
-      "sliders": []
-    },
-    "99223": {
-      "passives": [
-        {
-          "src": "天賦",
-          "stat": "buffPctPhys",
-          "val": 25,
-          "label": "天賦常駐：攻擊 +25%"
         }
       ],
       "conditions": [],
@@ -3394,7 +2988,22 @@
           "label": "天賦常駐：一般增傷 +25%"
         }
       ],
-      "conditions": [],
+      "conditions": [
+        {
+          "id": "ht_4303_cold",
+          "src": "天賦",
+          "desc": "敵軍擁有[徹骨寒意]（主動攻擊造成傷害後施加）：除生命外全屬性降低20%",
+          "effects": [
+            {
+              "stat": "enemyRestrainDef",
+              "val": 20,
+              "label": "敵防禦端克制係數 -20%",
+              "who": "enemy",
+              "whoSrc": "data"
+            }
+          ]
+        }
+      ],
       "sliders": []
     },
     "99227": {
@@ -3698,30 +3307,6 @@
       "conditions": [],
       "sliders": []
     },
-    "99245": {
-      "passives": [
-        {
-          "src": "天賦",
-          "stat": "buffPctPhys",
-          "val": 25,
-          "label": "天賦常駐：攻擊 +25%"
-        }
-      ],
-      "conditions": [],
-      "sliders": []
-    },
-    "99246": {
-      "passives": [
-        {
-          "src": "天賦",
-          "stat": "buffPctPhys",
-          "val": 25,
-          "label": "天賦常駐：攻擊 +25%"
-        }
-      ],
-      "conditions": [],
-      "sliders": []
-    },
     "99247": {
       "passives": [
         {
@@ -3854,13 +3439,108 @@
         }
       ]
     },
-    "99254": {
+    "99226": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "ht_99226_down",
+          "src": "天賦",
+          "desc": "敵軍擁有[支配令印]（行動結束時施加）且在周圍3格內：防禦降低20%",
+          "effects": [
+            {
+              "stat": "defDebuff",
+              "val": 20,
+              "label": "敵防禦 -20%",
+              "who": "enemy",
+              "whoSrc": "data"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "99271": {
+      "passives": [
+        {
+          "src": "天賦",
+          "stat": "buffPctMag",
+          "val": 20.0,
+          "label": "天賦常駐：智力 +20%",
+          "desc": "智力提升20%",
+          "who": "hero",
+          "whoSrc": "data"
+        }
+      ],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "ht_99271_repent",
+          "src": "天賦",
+          "name": "懺悔",
+          "unit": "層",
+          "max": 2,
+          "desc": "目標每有1層[懺悔]，遭受來自琳的傷害提升10%（最多2層）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 10,
+              "label": "敵受傷 +10%/層",
+              "who": "enemy",
+              "whoSrc": "data"
+            }
+          ]
+        }
+      ]
+    },
+    "99257": {
+      "passives": [
+        {
+          "src": "天賦",
+          "stat": "buffPctMag",
+          "val": 20.0,
+          "label": "天賦常駐：智力 +20%",
+          "desc": "智力提升20%",
+          "who": "hero",
+          "whoSrc": "data"
+        }
+      ],
+      "conditions": [
+        {
+          "id": "ht_99257_down",
+          "src": "天賦",
+          "desc": "擁有[星]、[月]的敵軍與露西及其[星靈]交戰時，除生命外全屬性降低15%（[月]在造成傷害後施加）",
+          "effects": [
+            {
+              "stat": "enemyRestrainDef",
+              "val": 15,
+              "label": "敵防禦端克制係數 -15%",
+              "who": "enemy",
+              "whoSrc": "data"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "99273": {
       "passives": [
         {
           "src": "天賦",
           "stat": "buffPctPhys",
-          "val": 25,
-          "label": "天賦常駐：攻擊 +25%"
+          "val": 30,
+          "label": "天賦常駐：英雄攻擊 +30%",
+          "desc": "攻擊提升30%",
+          "who": "hero",
+          "whoSrc": "manual"
+        },
+        {
+          "src": "天賦",
+          "stat": "buffPctPhys",
+          "val": 15,
+          "label": "天賦常駐：士兵攻擊 +15%",
+          "desc": "攻擊提升30%（拆包：士兵只有15%）",
+          "who": "sol",
+          "whoSrc": "manual"
         }
       ],
       "conditions": [],
@@ -4787,24 +4467,79 @@
     },
     "12343": {
       "passives": [],
-      "conditions": [],
-      "sliders": [
+      "conditions": [
         {
-          "id": "sk_12343_lowhp",
+          "id": "sk_12343_hp100",
           "src": "技能",
-          "name": "已損失血量(每10%)",
-          "unit": "層",
-          "max": 10,
-          "desc": "自身血量越低造成的傷害越高，最多提升100%（每損失10%約+10%）",
+          "desc": "自身部隊生命低於100%：造成傷害提升15%",
           "effects": [
             {
               "stat": "dmgGen",
-              "per": 10,
-              "label": "一般增傷 +10%/層"
+              "val": 15,
+              "label": "一般增傷 +15%",
+              "who": "both",
+              "whoSrc": "data"
+            }
+          ]
+        },
+        {
+          "id": "sk_12343_hp70",
+          "src": "技能",
+          "desc": "自身部隊生命低於70%：造成傷害提升15%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 15,
+              "label": "一般增傷 +15%",
+              "who": "both",
+              "whoSrc": "data"
+            }
+          ]
+        },
+        {
+          "id": "sk_12343_hp50",
+          "src": "技能",
+          "desc": "自身部隊生命低於50%：造成傷害提升20%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20,
+              "label": "一般增傷 +20%",
+              "who": "both",
+              "whoSrc": "data"
+            }
+          ]
+        },
+        {
+          "id": "sk_12343_hp30",
+          "src": "技能",
+          "desc": "自身部隊生命低於30%：造成傷害提升25%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 25,
+              "label": "一般增傷 +25%",
+              "who": "both",
+              "whoSrc": "data"
+            }
+          ]
+        },
+        {
+          "id": "sk_12343_hp10",
+          "src": "技能",
+          "desc": "自身部隊生命低於10%：造成傷害提升25%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 25,
+              "label": "一般增傷 +25%",
+              "who": "both",
+              "whoSrc": "data"
             }
           ]
         }
-      ]
+      ],
+      "sliders": []
     },
     "12322": {
       "passives": [],
@@ -5230,20 +4965,7 @@
     },
     "12441": {
       "passives": [],
-      "conditions": [
-        {
-          "id": "sk_12441_c_0",
-          "src": "技能",
-          "desc": "主動攻擊進入戰鬥時敵軍沒有士兵",
-          "effects": [
-            {
-              "stat": "dmgGen",
-              "val": 15,
-              "label": "一般增傷 +15%"
-            }
-          ]
-        }
-      ],
+      "conditions": [],
       "sliders": [
         {
           "id": "sk_12441_sl_0",
@@ -5257,6 +4979,23 @@
               "stat": "dmgGen",
               "per": 25,
               "label": "一般增傷 +25%/層"
+            }
+          ]
+        },
+        {
+          "id": "sk_12441_nosol",
+          "src": "技能",
+          "name": "龍威（敵軍沒有士兵）",
+          "unit": "層",
+          "max": 4,
+          "desc": "主動攻擊時若敵軍沒有士兵，每有1個[龍威]，英雄造成傷害提升15%（拆包：最高4層）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 15,
+              "label": "一般增傷 +15%/層",
+              "who": "hero",
+              "whoSrc": "data"
             }
           ]
         }
@@ -6383,16 +6122,6 @@
         "sliders": []
       }
     },
-    "5021": {
-      "passives": [],
-      "conditions": [],
-      "sliders": [],
-      "passive_only": {
-        "passives": [],
-        "conditions": [],
-        "sliders": []
-      }
-    },
     "5095": {
       "passives": [],
       "conditions": [],
@@ -6418,24 +6147,6 @@
           ]
         }
       ]
-    },
-    "10216": {
-      "passives": [],
-      "conditions": [
-        {
-          "id": "sk_10216_c_0",
-          "src": "被動:明鏡",
-          "desc": "被近戰攻擊，進入戰鬥時部隊攻防提升10%",
-          "effects": [
-            {
-              "stat": "buffPctPhys",
-              "val": 10,
-              "label": "攻擊 +10%"
-            }
-          ]
-        }
-      ],
-      "sliders": []
     },
     "10301": {
       "passives": [],
@@ -7045,7 +6756,9 @@
             {
               "stat": "dmgGen",
               "val": 20,
-              "label": "一般增傷 +20%"
+              "label": "一般增傷 +20%",
+              "who": "both",
+              "whoSrc": "manual"
             }
           ]
         }
@@ -7077,7 +6790,9 @@
             {
               "stat": "dmgGen",
               "per": 3,
-              "label": "一般增傷 +3%/格"
+              "label": "一般增傷 +3%/格",
+              "who": "both",
+              "whoSrc": "manual"
             }
           ]
         }
@@ -7372,7 +7087,9 @@
             {
               "stat": "critRate",
               "val": 20,
-              "label": "暴率 +20%"
+              "label": "暴率 +20%",
+              "who": "both",
+              "whoSrc": "manual"
             }
           ]
         }
@@ -8610,6 +8327,275 @@
               "stat": "multAdd",
               "val": 1.3,
               "label": "攻擊 2 次 +1.3x"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12022": {
+      "passives": [
+        {
+          "src": "技能",
+          "stat": "dmgGen",
+          "val": 30,
+          "label": "技能常駐：造成傷害額外 +30%",
+          "who": "both",
+          "whoSrc": "data"
+        }
+      ],
+      "conditions": [],
+      "sliders": []
+    },
+    "9912088": {
+      "passives": [
+        {
+          "src": "技能",
+          "stat": "dmgGen",
+          "val": 30,
+          "label": "技能常駐：造成傷害額外 +30%",
+          "who": "both",
+          "whoSrc": "data"
+        }
+      ],
+      "conditions": [],
+      "sliders": []
+    },
+    "12182": {
+      "passives": [],
+      "conditions": [],
+      "sliders": [
+        {
+          "id": "sk_12182_dispel",
+          "src": "技能",
+          "name": "驅散弱化數",
+          "unit": "層",
+          "max": 3,
+          "desc": "戰前每驅散自身1個弱化狀態，造成傷害提升10%（最多3個）",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "per": 10,
+              "label": "一般增傷 +10%/個",
+              "who": "both",
+              "whoSrc": "data"
+            }
+          ]
+        }
+      ]
+    },
+    "12442": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12442_c_2",
+          "src": "技能",
+          "desc": "袖中牌·種:[主動]消耗各1個[豬][鹿][蝶]，使得自身獲得“造成傷害提升20%，裝備共鳴效果的觸發機率提升100%”，持續1回合”",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20.0,
+              "label": "一般增傷 +20%",
+              "who": "both",
+              "whoSrc": "manual"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12332": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12332_c_0",
+          "src": "技能",
+          "desc": "[物理傷害]攻擊直線範圍內多個敵軍，造成0.25倍的範圍傷害，當命中2名敵軍時，對最遠的敵軍造成傷害提升50%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 50.0,
+              "label": "一般增傷 +50%",
+              "who": "both",
+              "whoSrc": "manual"
+            }
+          ]
+        },
+        {
+          "id": "sk_12332_c_1",
+          "src": "技能",
+          "desc": "當命中3名或以上敵軍時，對最遠的敵軍造成傷害提升100%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 100.0,
+              "label": "一般增傷 +100%",
+              "who": "both",
+              "whoSrc": "manual"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12464": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12464_c_4",
+          "src": "技能",
+          "desc": "若敵軍在水中，暴擊率提升20%",
+          "effects": [
+            {
+              "stat": "critRate",
+              "val": 20.0,
+              "label": "暴率 +20%",
+              "who": "both",
+              "whoSrc": "manual"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "9913098": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_9913098_c_0",
+          "src": "技能",
+          "desc": "[魔法傷害]攻擊單個敵軍，造成1.2倍傷害，戰後自身獲得[騷亂的旋律·改]：[指揮]全場友軍攻擊、智力提升15%，持續4回合，行動結束時為全場友軍施加“暴擊率、暴擊傷害提升10%，持續4回合”，回合開始時替換為[騷亂一箭]",
+          "effects": [
+            {
+              "stat": "buffPct",
+              "val": 15.0,
+              "label": "攻智 +15%",
+              "buffSubType": 10001,
+              "who": "both",
+              "whoSrc": "data"
+            },
+            {
+              "stat": "critDmg",
+              "val": 10.0,
+              "label": "暴傷 +10%",
+              "who": "both",
+              "whoSrc": "data"
+            },
+            {
+              "stat": "critRate",
+              "val": 10,
+              "label": "暴擊率 +10%",
+              "who": "both",
+              "whoSrc": "data"
+            }
+          ],
+          "buffSubTypes": [
+            10001
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "9813106": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_9813106_vuln",
+          "src": "技能",
+          "desc": "戰術等級≥3（非競技模式）：戰前使敵軍遭受傷害提升20%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20,
+              "label": "一般增傷 +20%",
+              "who": "enemy",
+              "whoSrc": "data"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "9912284": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_9912284_c_0",
+          "src": "技能",
+          "desc": "[支援]消耗5個戰爭通幣，恢復目標部隊100%生命，並使其\"攻擊、智力\"\"防禦\"提升30%，造成傷害提升10%，持續1回合",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 10.0,
+              "label": "一般增傷 +10%",
+              "buffSubType": 2844,
+              "who": "both",
+              "whoSrc": "data"
+            },
+            {
+              "stat": "buffPct",
+              "val": 30,
+              "label": "攻智 +30%",
+              "who": "both",
+              "whoSrc": "data"
+            }
+          ],
+          "buffSubTypes": [
+            2844
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12230": {
+      "passives": [],
+      "conditions": [],
+      "sliders": []
+    },
+    "12639": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12639_na",
+          "src": "技能",
+          "desc": "使用普通攻擊，或被攻擊進入戰鬥時：造成傷害提升20%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 20,
+              "label": "一般增傷 +20%",
+              "who": "both",
+              "whoSrc": "data"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "12072": {
+      "passives": [],
+      "conditions": [
+        {
+          "id": "sk_12072_at",
+          "src": "技能",
+          "desc": "使用後且攻擊低於智力：攻擊提升50%",
+          "effects": [
+            {
+              "stat": "atkPct",
+              "val": 50,
+              "label": "攻擊 +50%"
+            }
+          ]
+        },
+        {
+          "id": "sk_12072_mg",
+          "src": "技能",
+          "desc": "使用後且智力低於攻擊：智力提升50%",
+          "effects": [
+            {
+              "stat": "magPct",
+              "val": 50,
+              "label": "智力 +50%"
             }
           ]
         }

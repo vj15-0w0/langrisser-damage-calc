@@ -331,6 +331,40 @@ def tag_faction_buff_effects(sid_str: str, desc: str, entry: dict):
                 item["fbGroup"] = sid_str
 
 
+
+def _drop_counter_dup(data, heroes, skills):
+    """「對某兵種攻擊 +N%」拆包若是克制（restrain），選了目標兵種就會自動算；同一筆手動條件要拿掉，否則勾了會加兩次。
+    另把「攻擊、智力都提升」卻只收到智力的補成雙屬性。"""
+    def clean(entry, restrain):
+        if not entry:
+            return
+        keep = []
+        for c in entry.get("conditions") or []:
+            text, dup = c.get("desc") or "", False
+            for e in c.get("effects") or []:
+                if e.get("stat") == "buffPctMag" and re.search(r"攻擊[\"”“，、和及 ]*智力[\"”“]*(?:各)?提升", text):
+                    e["stat"], e["label"] = "buffPct", str(e.get("label", "")).replace("智力", "攻智")
+            fx = c.get("effects") or []
+            if len(fx) == 1 and fx[0].get("stat") in ("buffPct", "buffPctPhys", "buffPctMag", "dmgGen") and "指揮" not in text:
+                key = ("dmg_pct",) if fx[0]["stat"] == "dmgGen" else ("atk_pct", "mag_pct")
+                hit = [r for r in restrain or [] if (r.get("kind") == "relation_mod" and "剋制的部隊" in text) or (r.get("tag_name") and r["tag_name"] in text)]
+                for tag in {r.get("tag") for r in hit}:
+                    vals = [max(abs(r.get(k) or 0) for k in key) * 100 for r in hit if r.get("tag") == tag]
+                    dup = dup or any(v and abs(v - fx[0].get("val", 0)) < 0.1 for v in vals + [sum(vals)])
+            if dup:
+                print("克制已自動計算，移除重複條件：", text[:50])
+            else:
+                keep.append(c)
+        entry["conditions"] = keep
+    for h in data.get("heroes", []):
+        m = heroes.get(str(h["id"])) or {}
+        clean(m, h.get("talent_restrain"))
+        sp = next((j for j in h.get("jobs", []) if j.get("is_sp")), {})
+        clean(m.get("sp"), sp.get("talent_restrain") or h.get("talent_restrain"))
+    for k, m in skills.items():
+        clean(m, (data.get("skills", {}).get(k) or data.get("skills", {}).get(int(k) if k.isdigit() else k) or {}).get("restrain"))
+
+
 def build_all_mechanics(data: dict, overrides: dict = None):
     overrides = overrides or {}
     hero_mech = {}
@@ -424,6 +458,7 @@ def build_all_mechanics(data: dict, overrides: dict = None):
             tag_faction_buff_effects(sid_str, desc, entry)
             skill_mech[sid_str] = entry
 
+    _drop_counter_dup(data, hero_mech, skill_mech)
     return {"heroes": hero_mech, "skills": skill_mech}
 
 
@@ -578,6 +613,8 @@ def annotate_scope(entry, rows, more=None, name=""):
                 if "per" in e:
                     vals.add(round(base * 100 * float(it.get("max") or 1)))
                 full = text + " " + str(e.get("label") or "")
+                if e.get("whoSrc") == "manual":  # 人工核過拆包的對象，不重算
+                    continue
                 e["who"], e["whoSrc"] = judge_scope(e["stat"], vals, rows, full)
                 if e["whoSrc"] == "guess" and more:
                     # 超絕常由召喚物或衍生技能施放，沒有直接連結，改用同名 buff 比對
@@ -683,6 +720,9 @@ def fix_soldier_trait(sid, trait):
         trait["sliders"].append(_s("move", "士兵移動力", "點", 3, ("defIgnore", 10)))
     if sid == 5311:  # 「抵擋…傷害，防禦提升」是護盾，不是增傷
         trait["conditions"] = [x for x in trait["conditions"] if "骸骨鍍層" not in x["cond"]]
+    if sid == 507:  # 海怪：拆包限主動方，說明沒寫
+        for x in trait["conditions"]:
+            x["cond"] = x["cond"].replace("攻擊50%", "主動攻擊50%")
     if sid == 1104:
         for x in trait["conditions"]:
             x["cond"] = x["cond"].split("，")[-1]
@@ -859,6 +899,9 @@ def annotate_soldier_scope(payload, skills, buffs, prop_enum, equip_skill, talen
         d = s.get("skill_desc") or ""
         s["trait"] = fix_soldier_trait(s["id"], parse_soldier_trait(d))
         s["melee_free"] = melee_free(d)
+        more = re.search(r"額外生效水兵科技[：:]((?:\[[^\]]+\])+)", d)
+        if more:
+            s["extra_tech"] = {"army": 5, "names": re.findall(r"\[([^\]]+)\]", more.group(1))}
         s["magic"] = bool(re.search(r"普通攻擊造成的.?物理傷害.?[，,]?全部視為.?魔法傷害", d))
         s["trait_data"] = sorted([list(x) for x in trait_data_values(rows_of(soldier_skill.get(s["id"])))])
     for eq in payload.get("equips", []):

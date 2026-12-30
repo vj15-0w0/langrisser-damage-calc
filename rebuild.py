@@ -3,7 +3,7 @@
 import contextlib, io, sys
 from pathlib import Path
 
-import audit_data, build_pvp, extract_game_data
+import audit_data, extract_game_data
 
 ROOT = Path(__file__).resolve().parent
 
@@ -31,7 +31,6 @@ if not standalone:
 pages = {
     "langrisser_damage_calc.html": html,
     "langrisser_damage_calc_standalone.html": standalone,
-    "pvp.html": build_pvp.build(),
 }
 for name, text in pages.items():
     (ROOT / name).write_text(text, encoding="utf-8")

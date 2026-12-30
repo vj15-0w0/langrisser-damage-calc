@@ -2625,6 +2625,42 @@
           ]
         }
       ]
+    },
+    "415": {
+      "name": "逐夢之冠",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_415_1",
+          "desc": "自身強化狀態數量大於或等於7個時，反擊傷害提高50%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 50,
+              "label": "造成傷害 +50%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
+    },
+    "493": {
+      "name": "裡格重盔",
+      "passives": [],
+      "conditions": [
+        {
+          "id": "eq_493_1",
+          "desc": "護衛友軍時，反擊傷害提升15%",
+          "effects": [
+            {
+              "stat": "dmgGen",
+              "val": 15,
+              "label": "造成傷害 +15%"
+            }
+          ]
+        }
+      ],
+      "sliders": []
     }
   }
 }

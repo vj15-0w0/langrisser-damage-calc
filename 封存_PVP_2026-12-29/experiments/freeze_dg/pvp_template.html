@@ -1,0 +1,1497 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>夢戰 PVP 戰場速判</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #10151d; --card: #18202c; --card-2: #212c3b; --line: #2f3c50;
+  --ink: #f0f4fa; --ink-2: #b4c1d4; --ink-3: #8b9bb2;
+  --accent: #e5a93c; --me: #5cb6f2; --foe: #f08a7c;
+  --g2: #1f6b4c; --g1: #24493f; --mid: #3a4252; --b1: #5a3436; --b2: #8a2f35;
+  --font: "Segoe UI", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--font); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.page { max-width: 1240px; margin: 0 auto; padding: 10px 14px 40px; }
+.top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+h1 { font-size: 18px; margin: 0 auto 0 0; }
+h2 { font-size: 15px; margin: 0 0 8px; }
+.btn { background: var(--card-2); border: 1px solid var(--line); border-radius: 9px; padding: 6px 12px; min-height: 38px; font-size: 14px; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.main { background: var(--accent); color: #1a1406; border-color: var(--accent); font-weight: 700; }
+.btn.on { border-color: var(--accent); background: #3a301b; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; min-width: 0; }
+.sub { color: var(--ink-3); font-size: 13px; }
+.teams { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; position: sticky; top: 0; z-index: 4; background: var(--bg); padding: 4px 0 8px; }
+.team { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; border-top: 3px solid var(--me); padding-top: 6px; }
+.team.foe { border-color: var(--foe); }
+.unit { background: var(--card); border: 2px solid var(--line); border-radius: 10px; padding: 5px; min-width: 0; text-align: center; font-size: 12.5px; line-height: 1.3; }
+.unit.on { border-color: var(--me); background: var(--card-2); }
+.foe .unit.on { border-color: var(--foe); }
+.unit.dead { opacity: .4; }
+.unit > b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }
+.unit .ico { margin: 0 auto; }
+.ico { width: 44px; height: 44px; border-radius: 8px; flex: none; background: var(--card-2); overflow: hidden; display: grid; place-items: center; color: var(--ink-3); font-size: 18px; position: relative; }
+.ico img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--card-2); }
+.hp { height: 5px; border-radius: 3px; background: var(--bg); overflow: hidden; margin-top: 3px; position: relative; }
+.hp i { position: absolute; inset: 0 auto 0 0; background: #57c98f; }
+.hp i.s { background: #c9a75a; }
+.main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.stack { display: grid; gap: 12px; min-width: 0; }
+.row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.duel { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.v { min-width: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--card-2); display: flex; flex-direction: column; }
+.v header { padding: 8px 12px; }
+.v header small { display: block; font-size: 13px; color: var(--ink); }
+.v header strong { font-size: 28px; line-height: 1.2; }
+.v header span { display: block; font-size: 13px; min-height: 20px; }
+.v > div { padding: 8px 12px 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; flex: 1; align-content: start; }
+.v .btn { width: 100%; margin-top: auto; }
+.g2 { background: var(--g2); } .g1 { background: var(--g1); } .mid { background: var(--mid); } .b1 { background: var(--b1); } .b2 { background: var(--b2); }
+.who { display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; font-size: 13.5px; }
+.who b { font-variant-numeric: tabular-nums; }
+.bar { grid-column: 1 / -1; height: 12px; border-radius: 4px; background: var(--bg); position: relative; overflow: hidden; }
+.bar i { position: absolute; inset: 0 auto 0 0; }
+.bar .was { background: #55637a; } .bar.m .now { background: var(--me); } .bar.f .now { background: var(--foe); }
+.sides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.side { border-left: 3px solid var(--me); padding-left: 10px; min-width: 0; }
+.side.foe { border-color: var(--foe); }
+.side .name { font-weight: 700; }
+.sl { display: grid; grid-template-columns: 34px minmax(0, 1fr) 44px; gap: 8px; align-items: center; font-size: 13px; color: var(--ink-2); min-height: 34px; }
+.sl input { width: 100%; accent-color: var(--accent); height: 28px; }
+.sl b { text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+.tg { padding: 5px 10px; min-height: 36px; font-size: 13px; }
+table { border-collapse: separate; border-spacing: 3px; width: 100%; table-layout: fixed; }
+th { font-size: 12.5px; font-weight: 600; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px; }
+td { padding: 0; }
+.cell { display: grid; width: 100%; border: 2px solid transparent; border-radius: 8px; padding: 0; overflow: hidden; background: var(--card-2); font-size: 13px; font-weight: 600; min-height: 52px; }
+.cell span { padding: 3px 0; display: grid; place-items: center; }
+.cell.on { border-color: var(--ink); }
+.pick { display: flex; width: 100%; align-items: center; gap: 8px; border: 0; background: none; text-align: left; padding: 6px 2px; border-top: 1px solid var(--line); min-height: 40px; }
+.pick:hover { background: var(--card-2); }
+.pick em { font-style: normal; font-size: 13px; font-weight: 700; border-radius: 6px; padding: 1px 8px; }
+.pick span { flex: 1; min-width: 0; }
+.pick small { color: var(--ink-3); font-size: 12.5px; }
+.lists { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.est { color: var(--accent); }
+.skill { display: flex; align-items: center; gap: 6px; }
+.skill .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+.skill select { flex: 1; min-width: 0; }
+.v .warn details { color: var(--ink-2); }
+.v .warn summary { font-size: 13px; }
+details summary { cursor: pointer; color: var(--ink-2); font-size: 14px; min-height: 28px; }
+.conds label { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.5; color: var(--ink-2); padding: 4px 0; }
+.conds input[type=checkbox] { width: 18px; height: 18px; flex: none; margin-top: 1px; accent-color: var(--accent); }
+input[type=number], input[type=search], select { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; min-height: 36px; max-width: 100%; }
+.nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin: 8px 0; }
+.nums label { font-size: 13px; color: var(--ink-2); }
+.nums input, .nums select { width: 100%; }
+.warn { color: var(--accent); font-size: 13px; }
+dialog { width: min(760px, calc(100vw - 16px)); height: min(780px, calc(100dvh - 20px)); padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); }
+dialog[open] { display: flex; flex-direction: column; }
+dialog::backdrop { background: rgba(5, 8, 12, .72); }
+.dh { padding: 12px 14px; border-bottom: 1px solid var(--line); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.dh b { margin-right: auto; font-size: 17px; }
+.dh input { flex: 1 1 100%; }
+.dl { overflow-y: auto; padding: 12px 14px 20px; flex: 1; }
+.dl h3 { font-size: 14px; margin: 16px 0 6px; color: var(--ink-2); }
+.dl h3:first-child { margin-top: 0; }
+.heroes { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.heroes button { background: none; border: 1px solid transparent; border-radius: 10px; padding: 7px 3px; font-size: 13.5px; line-height: 1.3; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.heroes button:hover { background: var(--card-2); border-color: var(--accent); }
+.gear { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tile { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; text-align: left; background: var(--card-2); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; }
+.tile:hover, .tile.on { border-color: var(--accent); }
+.tile > span:last-child { min-width: 0; }
+.tile small { display: block; color: var(--ink-3); font-size: 12.5px; line-height: 1.4; }
+.tile b { display: block; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.dl .tile + .tile { margin-top: 0; }
+.list { display: grid; gap: 6px; }
+@media (max-width: 860px) {
+  .page { padding: 8px 8px 30px; }
+  .teams { grid-template-columns: 1fr; gap: 6px; }
+  .main { grid-template-columns: minmax(0, 1fr); }
+  .unit { padding: 4px 2px; }
+  .unit .ico { width: 36px; height: 36px; }
+  .v header strong { font-size: 24px; }
+  .card { padding: 10px; }
+}
+@media (max-width: 460px) {
+  .v header, .v > div { padding-left: 8px; padding-right: 8px; }
+  .duel, .sides { gap: 7px; }
+  .lists, .gear { grid-template-columns: 1fr; }
+  th { font-size: 11.5px; }
+  .who { font-size: 13px; }
+  .skill .sub { display: none; }
+  .skill select { width: 100%; padding: 5px 4px; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top"><h1>PVP 戰場速判</h1>
+    <button type="button" class="btn" id="undo" disabled>復原上一步</button>
+    <button type="button" class="btn" id="newGame">新的一場</button>
+    <button type="button" class="btn" id="acct">匯入我的帳號</button><input type="file" id="acctFile" accept=".json" hidden></div>
+  <div class="teams"><div class="team" id="teamMe" aria-label="我方"></div><div class="team foe" id="teamFoe" aria-label="敵方"></div></div>
+  <div class="main">
+    <div class="stack">
+      <section class="card" id="duel" aria-live="polite"></section>
+      <section class="card" id="status"></section>
+    </div>
+    <div class="stack">
+      <section class="card" id="board"></section>
+      <section class="card sub" id="note"></section>
+    </div>
+  </div>
+</div>
+<dialog id="dlg" aria-labelledby="dlgTitle"><div class="dh"><button type="button" class="btn" id="dlgBack" hidden>返回</button><b id="dlgTitle"></b><button type="button" class="btn" id="dlgClose">關閉</button><input type="search" id="dlgQ" placeholder="輸入名字或綽號搜尋" aria-label="搜尋"></div><div class="dl" id="dlgList"></div></dialog>
+<div hidden><select id="defArmy"></select><select id="profCovId"></select></div>
+<script>/*__DATA__*/</script>
+<script>
+(() => {
+  // ================= 計算核心：由 build_pvp.py 從 index.html 抽出，請勿在這裡修改 =================
+  /*__CORE__*/
+  // ================= 交戰引擎：這裡就是原始碼 =================
+  // ---------------- 完整部隊交戰模擬 ----------------
+  // 移植自 experiments/combat_sim.py 第 7 版（預設參數），規則與驗證等級見 docs/battle-formula.md 第 9 節。改規則時兩邊要一起改。
+  const BT_HD = 580, BT_DT = 1 / 60, BT_FSD = 3;
+  const BT_POS = [[49, 0], [152, 0], [110, 21], [214, 21], [71, 42], [174, 42], [132, 63], [234, 63], [90, 84], [194, 84]];
+  const BT_SLASH = { k: "slash", reach: 40, hit: 0.35, end: 0.40, n: 2 }, BT_CHARGE = { k: "charge", reach: 10, hit: 0.20, end: 0.666, n: 1 };
+  const btShoot = (v, mg = 0) => ({ k: "shoot", reach: 1200, hit: 0.42, end: 0.43, n: 2, speed: v, mg });
+
+  // 英雄普攻 → 時間軸；標 measured 的招式有錄影對過
+  const BT_MEASURED = new Set([1021, 1011, 1012, 1031, 1032, 1041, 1061, 1071, 1072, 1082, 1083, 1084, 1097, 1101]);
+  function btHeroMove(id, a) {
+    id %= 10000; // 961031 這類角色專用版，動作與 1031 相同
+    const s = k => (a[k] || 0) / 1000, n = Math.max(1, a.n) * Math.max(1, a.ac), gap = s("gap") || 0.04;
+    if (id === 1011) return { t: 0.25 + 0.5, v: 500, n: 20, gap: 0.03, run: 1, reach: 130, cast: 0.6 };
+    if (id === 1032) return { t: 0.25 + 0.3 + 0.7, v: 600, n: 20, gap: 0.04 };
+    if (id === 1101) return { t: 0.25 + 0.5 + 0.5, v: null, n: 20, gap: 0.0305, kill: 1 };
+    if (id === 1041) return { t: 0.6, v: 500, n: 20, gap: 0.05, tor: 0.43 };
+    if (a.type === 3) return { t: 0.25 + s("mv"), v: 500, n: 20, gap: 0.04, run: 1, reach: 80 };
+    if (a.type === 2 && a.ac === 1) return { t: 0.25 + s("mv") + s("cast"), v: a.v, n: 20, gap };
+    if (a.type === 2) return { t: 0.25 + s("mv") + s("sing") + s("cast") + s("hit") + 0.6, v: null, n, gap: a.end / 1000 / 2, target: "front" };
+    return { t: 0.25 + s("mv") + s("sing") + s("cast") + s("hit"), v: null, n, gap, target: "any" };
+  }
+  const btSoldierMove = a => a.type === 1 ? BT_SLASH : a.type === 3 ? BT_CHARGE : btShoot(a.v || 500, a.fly === 212 ? 1 : 0);
+
+  // 部隊：hp 每隻血量、hps 每隻各自血量、alive 編號、near/far 招式、spd、flier 空中近戰、air 空中遠程、ss/sh/hs/hh 每下傷害、
+  // hw 英雄普攻、hhp 本體血量、act=0 士兵不出手、hfly 英雄會飛、ctr2 隔 2 格能反擊、first/late 先後攻、shield 護盾、thorn 反彈比例
+  function simulateBattle(A, B, rand, ranged = false, T = 8) {
+    const roundHalfEven = x => { const f = Math.floor(x), r = x - f; return r > 0.5 || (r === 0.5 && f % 2) ? f + 1 : f; };
+    const hyp = (a, b) => Math.sqrt(a * a + b * b);
+    const uni = d => d * rand(), pick = l => l[Math.floor(rand() * l.length)];
+    const minBy = (l, f) => { let best = null, bv = Infinity; for (const e of l) { const v = f(e); if (v < bv) { bv = v; best = e; } } return best; };
+    let P = [A, B];
+    if (ranged) P = P.map(q => q.near.k === "shoot" ? q : q.ctr2 && q.far.k === "shoot" ? { ...q, near: q.far, act: 1 } : { ...q, act: 0 });
+    const adv = q => (q.first || 0) - (q.late || 0), lag = [0, 1].map(s => adv(P[1 - s]) > adv(P[s]) ? BT_FSD : 0);
+    const us = [];
+    const aliveOf = q => q.alive || [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+    const airy = P.map(q => !!(q.flier || q.air));
+    for (const s of [0, 1]) {
+      const q = P[s];
+      for (const i of aliveOf(q)) {
+        const [px, py] = BT_POS[i];
+        const u = { s, i, x: s === 0 ? px : BT_HD - px + (ranged ? 500 : 0), y: s ? 84 - py : py, hp: q.hps ? q.hps[i] : q.hp,
+          left: (q.act ?? 1) ? (airy[1 - s] && !q.flier ? 2 : q.near.n) : 0, st: "move", t0: 0.25 + lag[s] + uni(0.5), tg: null, nh: 0, t: 0, cs: 0, sk: null, td: 9 };
+        if (q.t0s) u.t0 = q.t0s[i];
+        us.push(u);
+      }
+    }
+    const n0 = P.map(q => aliveOf(q).length), shd = P.map(q => q.shield || 0), hh = P.map(q => q.hhp ?? 1e9);
+    let ev = [];
+    const loss = [0, 0, 0, 0], hits = [0, 0, 0, 0, 0, 0, 0, 0], KI = { ss: 0, sh: 1, hs: 2, hh: 3 };
+    const hit = (s, e, k, t, me = null) => {
+      let d = P[s][k];
+      const th = roundHalfEven((P[1 - s].thorn || 0) * d);
+      let z = Math.min(shd[1 - s], d); shd[1 - s] -= z; d -= z;
+      if (e) { d = Math.min(d, e.hp); e.hp -= d; if (e.hp <= 0 && d > 0) e.td = t; }
+      else { d = Math.min(d, hh[1 - s]); hh[1 - s] -= d; }
+      hits[4 * s + KI[k]]++; loss[2 * (1 - s) + (k === "ss" || k === "hs" ? 0 : 1)] += d;
+      if (th && (k === "hs" || k === "hh")) { z = Math.min(th, hh[s]); hh[s] -= z; loss[2 * s + 1] += z; }
+      else if (th && me && me.hp > 0) { z = Math.min(th, me.hp); me.hp -= z; if (me.hp <= 0) me.td = t; loss[2 * s] += z; }
+    };
+    const hw = P.map((q, s) => q.hw ? { ...q.hw, t: q.hw.t + lag[s] } : null);
+    const seg = [[], []], nx = [0, 0], hp0 = [0, BT_HD], run = [0, 0], wp = [0, 0], tou = [new Map(), new Map()];
+    for (const s of [0, 1]) if (hw[s]) {
+      const g = hw[s].gap; let x = hw[s].t;
+      for (let k = 0; k < hw[s].n; k++) { seg[s].push(x); x += Array.isArray(g) ? g[Math.min(k, g.length - 1)] : g; }
+    }
+    const dist = (u, e) => hyp(e.x - u.x, e.y - u.y);
+    const doom = new Set(); // 隊友武器丟出當下就註定會死的兵，地波英雄不選
+    // s 方已出手、還沒打到的傷害；me=null 表示刺客英雄在選（只看遠程隊友）
+    const booked = (s, me = null) => {
+      const c = new Map(), ss = P[s].ss, add = (e, d) => c.set(e, (c.get(e) || 0) + d);
+      for (const v of us) if (v.s === s && v !== me && v.tg && v.st === "cast" && v.hp > 0 && !(!me && v.sk.k !== "shoot")) add(v.tg, ss * Math.max(1, v.nh));
+      for (const z of ev) if (z[1] === s && z[2]) add(z[2], ss);
+      const K = tou[s].get("T");
+      if (me && K && K !== "H") c.set(K, 1e9);
+      return c;
+    };
+    const fly = airy[0] || airy[1], yw = P.map(q => fly || q.near.k === "shoot" ? 3 : 1);
+    const sel = (u, e) => hyp(e.x - u.x, (e.y - u.y) * yw[u.s]);
+    const foes = s => us.filter(e => e.s !== s && e.hp > 0);
+    if (!fly) for (const u of us) if (P[u.s].near.k === "slash") u.tg = minBy(us.filter(e => e.s !== u.s), e => hyp(e.x - u.x, (e.y - u.y) * 3)) || null;
+    const front = (l, q) => minBy(l, e => e.x * q);
+
+    for (let t = 0; t < T;) {
+      t += BT_DT;
+      const dm = new Set(); // 已被英雄鎖定、會被英雄打死的兵
+      for (const s of [0, 1]) {
+        const h = hw[s], k = 1 - 2 * s; let m = seg[s].length;
+        if (!h || !m || h.v == null || hh[s] <= 0) continue;
+        const L = h.run ? foes(s).filter(e => run[s] && (e.x - hp0[s]) * k <= h.reach).sort((a, b) => a.x * k - b.x * k)
+          : foes(s).filter(e => Array.isArray(tou[s].get(e))).sort((a, b) => { const p = tou[s].get(a), q = tou[s].get(b); return p[0] - q[0] || p[1] - q[1]; });
+        for (const e of L) { m -= Math.ceil(e.hp / Math.max(1, P[s].hs)); if (m < 0) break; dm.add(e); }
+      }
+      for (const u of us) {
+        if (t < u.t0 || (u.hp <= 0 && !(u.st === "cast" && u.sk.k !== "shoot" && u.t - u.td <= 0.3))) continue;
+        const q = P[u.s], hx = u.s === 0 ? BT_HD : 0, dir = 1 - 2 * u.s;
+        if (u.hp > 0 && u.sk && u.sk.k === "charge" && u.tg && (u.st === "cast" || u.st === "rec") && t <= u.cs + u.sk.end) u.x += dir * Math.min(400 * BT_DT, Math.max(0, (hx - u.x) * dir - 30));
+        if (u.st === "move") {
+          if (u.left <= 0) { u.st = "done"; continue; }
+          let en = us.filter(e => e.s !== u.s && e.hp > 0 && !dm.has(e));
+          if (en.length) {
+            const c = booked(u.s, u);
+            en = en.filter(e => (c.get(e) || 0) < e.hp);
+            if (u.tg && !en.includes(u.tg)) u.tg = null;
+          }
+          let sk = en.length || !n0[1 - u.s] ? q.near : q.far;
+          if (en.length) {
+            const e = q.near.k !== "charge" && u.tg && u.tg.hp > 0 && !dm.has(u.tg) ? u.tg : minBy(en, x => sel(u, x));
+            u.tg = e;
+            const d = dist(u, e), wait = airy[1 - u.s] && !q.flier && sk.k !== "shoot";
+            if (wait && d - 24 > sk.reach) sk = q.far;
+            if (d - 24 <= sk.reach) {
+              const c = sk.k === "charge";
+              u.st = "cast"; u.sk = sk; u.t = t + sk.hit + (sk.k !== "shoot" ? 0.04 : 0); u.cs = t; u.left = c ? 0 : u.left - 1; u.nh = c ? 2 : 1;
+            } else if (!wait) { const m = Math.min(q.spd * BT_DT, d); u.x += (e.x - u.x) / d * m; u.y += (e.y - u.y) / d * m; }
+          } else if (sk.k !== "shoot") {
+            if (Math.abs(hx - u.x) - 60 <= sk.reach) { u.tg = null; u.st = "cast"; u.sk = sk; u.t = t + sk.hit; u.cs = t; u.left--; u.nh = sk.k === "charge" ? 2 : 1; }
+            else u.x += (hx >= u.x ? 1 : -1) * q.spd * BT_DT;
+          } else { u.tg = null; u.sk = sk; u.st = "cast"; u.cs = t; u.t = t + sk.hit; u.left--; u.nh = 1; }
+        } else if (u.st === "cast" && t >= u.t) {
+          const sk = u.sk;
+          if (sk.k === "shoot") {
+            const f = ranged ? 640 / sk.speed : (u.tg ? Math.max(0, dist(u, u.tg) - 24) : Math.max(0, Math.abs(hx - u.x) - 60)) / sk.speed;
+            ev.push([t + f, u.s, u.tg]);
+            if (u.tg && ev.reduce((a, z) => a + (z[1] === u.s && z[2] === u.tg ? q.ss : 0), 0) >= u.tg.hp) doom.add(u.tg);
+          } else if (!u.tg) hit(u.s, null, "sh", t, u);
+          else if (sk.k === "charge") {
+            const c0 = u.tg, near = foes(u.s).filter(e => dist(c0, e) < 50);
+            if (u.nh === 2 && c0.hp <= 0 && u.hp > 0 && foes(u.s).length && !near.length) { u.left = 1; u.sk = null; u.st = "move"; continue; }
+            const e = c0.hp > 0 ? c0 : minBy(near, x => dist(c0, x));
+            if (e) hit(u.s, e, "ss", t, u);
+            u.nh--;
+            if (u.nh) { u.t = t + 0.05; continue; }
+          } else if (u.tg.hp > 0) hit(u.s, u.tg, "ss", t, u);
+          else {
+            const e = minBy(foes(u.s), x => dist(u, x));
+            if (e) hit(u.s, e, "ss", t, u);
+            else if (q.flier) hit(u.s, null, "sh", t);
+            else if (u.hp > 0) { u.left++; u.st = "move"; continue; } // 揮到一半對方士兵死光，不算出手
+          }
+          u.st = "rec"; u.t = Math.max(u.cs + sk.end + uni(0.5), t);
+        } else if (u.st === "rec" && t >= u.t) u.st = "move";
+      }
+      const due = ev.filter(e => e[0] <= t);
+      if (due.length) ev = ev.filter(e => e[0] > t);
+      for (const [, s, tg] of due) {
+        if (!tg) hit(s, null, "sh", t);
+        else if (tg.hp > 0) hit(s, tg, "ss", t);
+        else if (ranged || P[s].near.mg) { const e = minBy(foes(s), x => dist(x, tg)); if (e) hit(s, e, "ss", t); else if (ranged) hit(s, null, "sh", t); }
+      }
+      for (const s of [0, 1]) if (hh[s] <= 0) for (const e of us) if (e.s === s) e.hp = 0; // 本體陣亡，剩下的兵一起倒下
+      for (const s of [0, 1]) {
+        const h = hw[s], q = 1 - 2 * s, home = s ? BT_HD : 0, K = tou[s];
+        if (!h) continue;
+        if (h.run) {
+          if (!seg[s].length && run[s] && hh[s] > 0) { hp0[s] = (q > 0 ? Math.max : Math.min)(home, hp0[s] - q * 800 * BT_DT); continue; } // 打完跑回原位
+          const rush = h.cast == null;
+          if (run[s] && rush && hh[s] > 0) hp0[s] += q * Math.min(h.v * BT_DT, Math.max(0, (hp0[1 - s] - hp0[s]) * q - 60));
+          if (!seg[s].length || t < h.t || hh[s] <= 0) continue;
+          let en = foes(s);
+          const f = front(en, q), d = ((f ? f.x : hp0[1 - s]) - hp0[s]) * q;
+          if (P[1 - s].hw && P[1 - s].hw.run && rush) { // 雙方都是衝鋒英雄：先碰到的先打
+            for (const e of en) if (!K.has(e) && (e.x - hp0[s]) * q <= 80) K.set(e, t);
+            if (hh[1 - s] > 0 && (hp0[1 - s] - hp0[s]) * q <= 80 && !K.has("H")) K.set("H", t);
+            if (!K.size) { hp0[s] += q * h.v * BT_DT; continue; }
+            if (!run[s]) { run[s] = 1; nx[s] = t + 0.05; }
+            while (seg[s].length && t >= nx[s]) {
+              let best = null;
+              const better = c => !best || c[0] < best[0] || (c[0] === best[0] && (c[1] < best[1] || (c[1] === best[1] && c[2] < best[2])));
+              us.forEach((e, k) => { if (e.s !== s && e.hp > 0 && K.has(e)) { const c = [K.get(e), (e.x - hp0[s]) * q, k, e]; if (better(c)) best = c; } });
+              if (K.has("H") && hh[1 - s] > 0) { const c = [K.get("H"), 0, -1, null]; if (better(c)) best = c; }
+              if (!best) { nx[s] = t; break; }
+              seg[s].shift(); nx[s] += h.gap; hit(s, best[3], best[3] ? "hs" : "hh", t);
+            }
+            continue;
+          }
+          if (!run[s]) {
+            if (d > (rush ? 0 : h.reach)) { hp0[s] += q * h.v * BT_DT; continue; }
+            run[s] = 1; nx[s] = t + (rush ? 0.05 : h.cast);
+          }
+          while (seg[s].length && t >= nx[s]) {
+            en = foes(s);
+            if (!en.length && rush && (hp0[1 - s] - hp0[s]) * q > h.reach) { nx[s] = t; break; }
+            seg[s].shift(); nx[s] += h.gap;
+            const e = front(en, q); hit(s, e, e ? "hs" : "hh", t);
+          }
+          continue;
+        }
+        if (h.tor) {
+          if (t <= h.t + BT_DT && !run[s]) run[s] = [0, 1, 2, 3].map(k => [h.t + k * h.tor, 5, 0]);
+          for (const w of run[s] || []) {
+            if (!w[1] || t < w[0]) continue;
+            if (!w[2]) {
+              const f = front(foes(s), q);
+              if ((t - w[0]) * h.v >= (f ? (f.x - home) * q - 60 : BT_HD - 60)) w[2] = t; else continue;
+            }
+            while (w[1] && t >= w[2]) { w[1]--; w[2] += h.gap; const e = front(foes(s), q); hit(s, e, e ? "hs" : "hh", t); }
+          }
+          continue;
+        }
+        if (h.kill) { // 刺客：隨機抽一隻砍到死；沒被預約的兵都沒了就打本體
+          while (seg[s].length && t >= seg[s][0]) {
+            seg[s].shift();
+            let e = K.get("T");
+            if (e == null || (e !== "H" && (e.hp <= 0 || (booked(s).get(e) || 0) >= e.hp))) {
+              const c = booked(s), l = foes(s).filter(x => (c.get(x) || 0) < x.hp);
+              e = pick(l.length ? l : ["H"]); K.set("T", e);
+            }
+            hit(s, e === "H" ? null : e, e === "H" ? "hh" : "hs", t);
+          }
+          continue;
+        }
+        if (h.v == null) {
+          while (seg[s].length && t >= seg[s][0]) {
+            seg[s].shift();
+            const en = foes(s), e = en.length ? (h.target === "front" ? front(en, q) : pick(en)) : null;
+            hit(s, e, e ? "hs" : "hh", t);
+          }
+          continue;
+        }
+        const gap = Array.isArray(h.gap) ? 0.04 : h.gap;
+        if (t < h.t || !seg[s].length) continue;
+        if (ranged) {
+          if (t < h.t + 500 / h.v) continue;
+          while (seg[s].length && t >= nx[s]) { const e = front(foes(s), q); seg[s].shift(); nx[s] = (nx[s] || t) + gap; hit(s, e, e ? "hs" : "hh", t); }
+          continue;
+        }
+        const old = wp[s]; wp[s] = Math.min((t - h.t) * h.v, BT_HD - 60);
+        for (const e of foes(s)) if (!K.has(e)) { const z = (e.x - home) * q; if (z <= wp[s] + 60 && (z >= old || old === 0)) K.set(e, [t, z]); }
+        const hz = (hp0[1 - s] - home) * q - (hp0[1 - s] === (s ? 0 : BT_HD) ? P[1 - s].hoff ?? 60 : 0);
+        if (hz <= wp[s] + 20 && !K.has("H")) K.set("H", [t, hz]);
+        if (t < nx[s] || !K.size) continue;
+        nx[s] = Math.max(nx[s], t - BT_DT);
+        while (seg[s].length && t >= nx[s]) {
+          // 跳過註定會死的兵；沒兵可選就打本體，本體還沒掃到才照舊打兵
+          const so = foes(s).filter(e => K.has(e)), H = K.has("H") && hh[1 - s] > 0 ? ["H"] : [], fr = so.filter(e => !doom.has(e));
+          const c = fr.length ? [...fr, ...H] : H.length ? H : so;
+          if (!c.length) break;
+          const e = c.reduce((a, b) => { const p = K.get(a), r = K.get(b); return r[0] < p[0] || (r[0] === p[0] && r[1] < p[1]) ? b : a; });
+          seg[s].shift(); nx[s] += gap; hit(s, e === "H" ? null : e, e === "H" ? "hh" : "hs", t);
+        }
+      }
+    }
+    return { loss, hits };
+  }
+
+  const btRandom = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+
+  // ---------------- 完整部隊交戰：由雙方方案算出每下傷害 ----------------
+  const BT_RUNS = 300, BT_SOL_COUNT = 10;
+  // 一隊的場上狀態。H、S 是英雄與士兵剩餘血量 %；v 是手填的滿血生命；fx 是「戰前預覽 ÷ 估算」的校正比例；deb 是被降防 %
+  const btBlankSide = () => ({ v: {}, fx: {}, dr: {}, tr: {}, sl: {}, H: 100, S: 100, deb: 0, buffed: false, debuffed: false, ally: "1", move: 5, first: false, late: false, noHero: false, noSol: false, ctr2: false, shield: 0, thorn: 0, aup: 0, adr: 0 });
+  let btCfg = { dist: 1, crit: "normal", arena: true, side: [] };
+  const btArmyName = tag => (GAME.army_tags || {})[Number(tag)] || "";
+
+  // 可用來進戰的單體技能；含範圍段的不收
+  const btIsSingle = k => !!k && !!k.is_attack && (k.segments || []).length > 0 && k.segments.every(g => !g.is_aoe);
+  const btReach = k => parseInt(k.distance, 10) || 1;
+  // 近戰士兵也會一起出手的技能（說明文字）
+  const btSolJoins = k => /攜帶近戰士兵時|士兵射程\+1|士兵可以同時進行攻擊/.test(k.desc || "");
+  // 「無法反擊」每一招都有前提，由使用者按；「先於敵軍攻擊」沒寫前提的自動成立
+  const btSaysNoCounter = k => /無法反擊/.test(k.desc || "");
+  const btFirst = (k, foeFly) => {
+    let maybe = false;
+    for (const s of String(k.desc || "").split(/[。；\n]/)) {
+      if (!/先於敵(?:軍|方)(?:進行)?攻擊/.test(s) || /戰鬥後獲得/.test(s)) continue;
+      if (/移動方式不是「飛行」/.test(s)) return foeFly ? "no" : "yes";
+      if (!/若|如果|當|擁有|被動|替換|狀態/.test(s)) return "yes";
+      maybe = true;
+    }
+    return maybe ? "maybe" : "";
+  };
+  // 技能自帶的加成會不會在這一下生效：true／false 是看得懂的，null 交給 btJudge
+  function btSkillJudge(desc, foe) {
+    const d = String(desc || "").replace(/(?:戰鬥|戰)後[\s\S]*$/, "").replace(/攜帶近戰士兵時，士兵也會同時進行攻擊/g, "").replace("（進戰時", "（").replace("（一般狀態）", "");
+    if (/(?:戰鬥|戰)後/.test(desc) && !/(?:提升|降低|增加|無視|\+)[^，]*\d+%|無視[^，]*\d+%/.test(d)) return false; // 加成寫在戰後那半句
+    if (/敵軍[^，]{0,4}(?:沒有|未攜帶)士兵/.test(d)) return !foe.sol;
+    const army = d.match(/(?:與|目標為)[\[「](步兵|槍兵|騎兵|飛兵|水兵|弓兵|法師|僧侶|魔物|刺客)[\]」]/);
+    if (army) return btArmyName(foe.tag) === army[1];
+    if (/擁有(?![“「]?(?:弱化|強化))|已有|指揮|非競技/.test(d)) return false;
+    return /若|如果|當|時|狀態|擁有|處於|每|層|行動|周圍|擊殺|形態|被動|機率|存在|期間|沒有/.test(d) ? null : true;
+  }
+
+  // 普攻版本的方案副本：不動到使用者的方案。指定單體技能時改用技能的倍率與傷害類型
+  function btPrepare(src, skillId = 0) {
+    const b = makeBuild(JSON.parse(JSON.stringify(src)));
+    Object.assign(b, { summonId: "", skillId: 0, skillMult: 1, hits: 20, isAoe: false, subEnabled: false });
+    resetToNormalAttackType(b);
+    applyGameDataToBuild(b, { keepManualBuffs: true });
+    const sk = SKILL_MAP.get(Number(skillId));
+    if (btIsSingle(sk)) {
+      const [g, g2] = sk.segments, type = sk.is_magic ? "magic" : "phys", req = sk.requires_state;
+      Object.assign(b, { skillId: sk.id, skillMult: g.mult, hits: g.hits });
+      if (g2) Object.assign(b, { subEnabled: true, subMult: g2.mult, subIsAoe: false, subHits: g2.hits, subDmgSkill: 0 });
+      if (req && Number(req.skill_id) !== sk.id) b.passiveSkillIds = [...new Set([...(b.passiveSkillIds || []).map(Number), Number(req.skill_id)])]; // 要先進入狀態才放得出來
+      if (b.dmgType !== type) { switchOwnGearDmgType(b, b.dmgType, type); b.dmgType = type; }
+      applyGameDataToBuild(b, { keepManualBuffs: true });
+    }
+    b.sol.dist = String(btCfg.dist);
+    b.sol.join = "auto";
+    return b;
+  }
+
+  // 計算某一方時，暫時換掉目標與攻守身分
+  function btAs(role, target, fn) {
+    const oldDef = state.defender, oldRole = battleRole;
+    state.defender = target;
+    battleRole = role;
+    try { return fn(); } finally { state.defender = oldDef; battleRole = oldRole; }
+  }
+  const btTarget = (o = {}) => ({ def: 0, mdef: 0, splitDef: true, defBuff: 0, defDebuff: 0, specialDefDebuff: 0, vuln15: false, vulnCrit25: false, armyTag: 0, terrain: 0, drGen: 0, drMul: 0, ...o });
+
+  // 依戰況判斷條件文字：true／false 是看得懂的，null 是看不懂（沿用方案設定或原本預設）
+  const btFemale = hero => (hero.factions || []).includes(6); // 公主聯盟就是全部女性英雄
+  // 部隊血量百分比：hero 看整隊、sol 看士兵
+  // 戰前固傷在判斷血量條件之前就扣掉（de2 實測：晨昏之星扣血後，「攻擊 100% 生命的部隊」不成立）
+  let btCut = null;
+  function btHpPct(me) {
+    const cut = btCut ? btCut[me.s] : me.hpCut, H = cut ? cut.H : me.cfg.H, S = cut ? cut.S : me.cfg.S, shp = btSolHp(me), hhp = Number(me.cfg.v.hhp) || btHeroHp(me.b);
+    return { all: shp + hhp ? (hhp * H + shp * S) / (shp + hhp) : H, sol: S };
+  }
+  // 士兵滿血總生命；全滅時也要算得出來，整隊血量 % 才會對
+  const btSolHp = me => !me.solRef ? 0 : Number(me.cfg.v.shp) || Math.round(computeSoldierStat(me.b, me.solRef, "HP").total * BT_SOL_COUNT * (btCfg.arena ? 1.4 : 1));
+  function btJudge(text, me, foe) {
+    const t = String(text || "").replace(/^\[(?:\d件|被動)\]/, ""), far = btCfg.dist > 1, is = [];
+    if (/同時滿足/.test(t)) return null;
+    if (/^遭受治療後/.test(t)) return false;
+    if (/主動使用，自身獲得/.test(t)) return false; // 要先放技能才有（貝安卡的龍炎）
+    if (/與(?:有|擁有|具有|帶有)\[[^\]]+\]的敵軍/.test(t)) return false; // 灼焰、星、孤軍這類標記開打前預設沒有，身上有就自己勾
+    if (BT_PLACE_RX.test(t) || /防禦地形|防禦增強|危險範圍/.test(t)) return null;
+    if (/使用[^，。]*技能|技能攻擊|釋放|行動結束|擊殺|部署|使其|使目標|護衛|再行動|門扉|持續\d回合|反擊時|超絕|每回合|回合開始|累積|層|形態|姿態|死亡|召喚/.test(t)) return null;
+    if (/主動/.test(t)) is.push(me.role === "atk");
+    const hit = t.match(/(?:被|受到|遭受)(遠程|遠端|近戰|物理|魔法)?攻擊/);
+    if (hit) {
+      is.push(me.role === "def");
+      if (/遠/.test(hit[1] || "")) is.push(far);
+      if (hit[1] === "近戰") is.push(!far);
+      if (/物理|魔法/.test(hit[1] || "")) is.push((hit[1] === "魔法") === (foe.b.dmgType === "magic"));
+    }
+    if (/(?:^|，)近戰攻擊進入戰鬥/.test(t)) is.push(!far);
+    if (/(?:具有|擁有|遭受|有)[“「]?弱化(?:效果|狀態)/.test(t)) is.push((/自身(?:具有|擁有|有)/.test(t) ? btWeak(me) : btWeak(foe)));
+    const many = t.match(/(?:有|擁有)(\d)個(?:以上|或以上|及以上)[^，]{0,4}(?:強化|增益)/);
+    if (many) is.push(Number(many[1]) <= 1 && !!me.cfg.buffed); // 只知道有沒有強化，不知道幾個
+    else if (/(?:具有|擁有|有)[“「]?強化(?:效果|狀態)/.test(t)) is.push((/自身(?:具有|擁有|有)/.test(t) ? me : foe).cfg.buffed);
+    if (/混合部隊/.test(t)) {
+      const who = /(?:與|對|和)[「\[]*混合部隊/.test(t) ? foe : me, mix = !!who.sol && isMixedTroop(who.b, who.sol) === true;
+      is.push(/非混合部隊/.test(t) ? !mix : mix);
+    }
+    if (/(?:沒有|無|不存在)(?:其他)?友軍/.test(t)) is.push(me.cfg.ally === "0" || (me.cfg.ally === "2" && /1格|1 格|相鄰/.test(t)));
+    else if (/(?:有|存在)(?:其他)?友軍/.test(t)) is.push(me.cfg.ally === "1" || (me.cfg.ally === "2" && !/1格|1 格|相鄰/.test(t)));
+    if (/非女性英雄/.test(t)) is.push(!btFemale(foe.hero));
+    const armyIs = t.match(/英雄兵種為[「\[]?(步兵|槍兵|騎兵|飛兵|水兵|弓兵|法師|僧侶|魔物|刺客)/);
+    if (armyIs) is.push(btArmyName(me.job.army_tag) === armyIs[1]);
+    // 開打前有沒有移動、移動幾格；被攻擊方都不算（拆包限主動方）
+    const mv = t.match(/移動(?:距離)?(?:大於或等於|大於等於|大於)(\d)/), step = Number(me.cfg.move) || 0;
+    if (/沒有進行過移動/.test(t)) is.push(me.role === "atk" && step === 0);
+    else if (mv) is.push(me.role === "atk" && (/等於/.test(mv[0]) ? step >= Number(mv[1]) : step > Number(mv[1])));
+    // 血量：「攻擊 100% 生命的部隊」看對方，其餘看自己；「百分比高於／低於」拿雙方比
+    const mine = btHpPct(me), his = btHpPct(foe), own = /士兵/.test(t) ? mine.sol : mine.all;
+    // 「自己（高於、低於）敵軍」與「（高於、低於）自己的敵軍」方向相反，看比較詞後面接的是誰
+    const cmp = t.match(/百分比((?:不|等於和)?(?:低於|高於)(?:或等於|和等於)?)(?!\d)(敵)?/), toFoe = /%的敵軍/.test(t);
+    if (/攻擊\s*100%\s*生命/.test(t)) is.push(me.role === "atk", his.all >= 99.95); // 拆包限主動方
+    else if (cmp) {
+      const no = /不/.test(cmp[1]), less = /低於/.test(cmp[1]) !== no, eq = no || /等於/.test(cmp[1]);
+      const d = (his.all - mine.all) * (cmp[2] ? -1 : 1);
+      is.push(Math.abs(d) < 0.05 ? eq : less ? d < 0 : d > 0);
+    } else {
+      const lim = t.match(/(低於|小於|高於|大於|不低於|[≥>])\s*(?:等於)?\s*(\d+)%|(\d+)%\s*(?:及)?(以上|以下)|(?:生命值?|血量)\s*(100)%/);
+      if (lim) {
+        const n = Number(lim[2] || lim[3] || lim[5]), hp = toFoe ? his.all : own;
+        is.push(/低於|小於/.test(lim[1] || "") && lim[1] !== "不低於" || lim[4] === "以下" ? hp < n : /^(?:高於|大於)$/.test(lim[1] || "") && !/等於/.test(lim[0]) ? hp > n + 0.05 : hp >= n - 0.05);
+      }
+    }
+    if (!is.length && /(?:^|[:：])(?:與移動力不超過自身部隊的敵軍交戰|進入戰鬥)(?:時|前)/.test(t)) return true;
+    return is.length ? !is.includes(false) : null;
+  }
+
+  // 把判斷結果寫進普攻副本的開關，並收集起來給畫面列出（使用者在互打頁改過的優先）
+  function btApplyConditions(me, foe) {
+    const { b, sol, cfg } = me, list = me.conds = [];
+    const show = (id, src, desc, on, tag) => list.push({ id, src: String(src || "條件").replace(/^[^:]*:/, ""), desc, on, tag });
+    const weaken = c => (c.effects || []).some(e => /Debuff/.test(e.stat || ""));
+    // 對手降防：拆包讀得到的由 btFoeDefense 算（和對手自己的加成同區相加），攻擊端的同一條只留勾選、不重複計算
+    const fxDown = new Map(btFxSources(me).map(([n, , fx]) => [n, fx.filter(e => /^f[hs]$/.test(e.w) && /^m?df$/.test(e.k) && !e.if.some(c => c[0] === "?"))]).filter(x => x[1].length));
+    me.fxOff = new Set();
+    const down = (c, name) => {
+      const own = cfg.tr[c.id], fx = fxDown.get(name);
+      if (own === false) me.fxOff.add(name);
+      const on = own ?? (fx ? fx.some(e => btFxOk(e, me, foe)) : !/行動結束|戰後|傷害後|後續攻擊|非玩家|隨機|50%/.test(c.desc) && btJudge(c.desc.replace(/，持續\d回合/, ""), me, foe) !== false);
+      show(c.id, c.src, c.desc, on, "tr");
+      return on && !fx;
+    };
+    const deal = e => /^(?:buffPct|restrain|dmg(?:Gen|Phys|Mag)|atkPct|magPct|defIgnore)/.test(e.stat || e.kind || "");
+    b.activeTriggers = { ...(b.activeTriggers || {}) }; b.sliderVals = { ...(b.sliderVals || {}) }; b.activeHearts = { ...(b.activeHearts || {}) };
+    const opt = solOpt(b), army = /(?:與|對|和|攻擊)「?(?:步兵|槍兵|騎兵|飛兵|水兵|弓兵|法師|僧侶|魔物|魔族|刺客)/;
+    opt.trig = { ...opt.trig }; opt.sliders = { ...opt.sliders };
+    const m = getSharedMechanics(b, sol);
+    for (const c of m.conditions) {
+      if (!c.lockedStar6 && !c.fbGroup && !me.skIds.has(c.id) && weaken(c)) { const n = String(c.src || "").replace(/^[^:]*:/, ""); b.activeTriggers[c.id] = down(c, sol && n === sol.name || /^士兵/.test(c.src || "") ? "士兵特性" : /天賦/.test(n) ? "天賦" : n); continue; }
+      if (c.lockedStar6 || c.fbGroup || !(c.effects || []).some(deal)) continue;
+      const lead = /^被動:/.test(c.src || "") ? (c.desc.match(/^.*?(?:提升|降低|增加)\d+%/) || [c.desc])[0] : (c.desc.match(/^[^，]*進入戰鬥時，[^，]*?(?:提升|降低|增加)\d+%/) || [c.desc])[0]; // 後面接的射程、護衛等附帶效果不影響前半句
+      const own = cfg.tr[c.id], mine = me.skIds.has(c.id) ? btSkillJudge(c.desc, foe) : null, flat = c.src === "鑄紋技" && /^(?:攻擊|智力|防禦|魔防|生命|全屬性|[、，])+\+\d+%$/.test(c.desc);
+      const j = mine ?? (flat || /^不處於[^，]*防禦增[^，]*地形/.test(c.desc) || btJudge(lead, me, foe));
+      if (own != null) b.activeTriggers[c.id] = own;
+      else if (j === false || (j && !army.test(c.desc))) b.activeTriggers[c.id] = j;
+      else if (j === null && /門扉|行動結束|持續\d回合|擊殺|部署/.test(c.desc) && !(c.id in (me.src.activeTriggers || {}))) b.activeTriggers[c.id] = false; // 要先行動才有的，沒勾過就不算
+      show(c.id, c.src, c.desc, isTriggerOn(b, c), "tr");
+    }
+    for (const x of m.sliders) {
+      if (x.fbGroup || !(x.effects || []).some(deal)) continue;
+      const t = `${x.name} ${x.descs.join(" ")}`;
+      let v = cfg.sl[x.name];
+      if (v == null || v === "") {
+        if (/移動/.test(t) && x.unit === "格") v = me.role === "atk" ? cfg.move : 0;
+        else if (/相距|距離|間隔/.test(t) && x.unit === "格") v = /主動/.test(t) && me.role !== "atk" ? 0 : btCfg.dist;
+        else if (/周圍\d(?:圈|格)每有1個部隊/.test(t)) v = x.max;
+        else if (Number((t.match(/周圍(\d)(?:圈|格)(?:範圍)?內?每有1[個名]敵軍/) || [])[1]) >= btCfg.dist) v = Math.max(1, getSliderVal(b, x)); // 至少有眼前這一隊
+        else v = null;
+      }
+      if (v != null) b.sliderVals[x.name] = Number(v) || 0;
+      list.push({ id: x.name, src: x.srcs.join("/").replace(/^[^:]*:/, ""), desc: x.descs.join(" "), val: getSliderVal(b, x), max: x.max, unit: x.unit, tag: "sl" });
+    }
+    b.heartSliders = { ...(b.heartSliders || {}) };
+    for (const h of getHeartMilestonesForBuild(b)) {
+      if (h.slider) { // 每移動 1 格增傷：只有主動方有移動
+        const own = cfg.sl[h.key], v = Math.min(h.slider.max, own != null && own !== "" ? Number(own) || 0 : me.role === "atk" ? cfg.move : 0);
+        b.heartSliders[h.key] = v;
+        list.push({ id: h.key, src: `大心Lv${h.lv}`, desc: h.desc, val: v, max: h.slider.max, unit: "格", tag: "sl" });
+        continue;
+      }
+      if (h.isLv10 || (!h.effs.some(deal) && !(h.solEffects || []).some(deal))) continue;
+      const on = cfg.tr[h.key] ?? btJudge(h.desc, me, foe);
+      if (on != null) b.activeHearts[h.key] = on;
+      show(h.key, `大心Lv${h.lv}`, h.desc, !!b.activeHearts[h.key], "tr");
+    }
+    if (!sol) return;
+    btAs(me.role, btTarget({ armyTag: foe.tag }), () => {
+      const own = getSoldierOwnItems(b, sol);
+      for (const c of own.conditions) {
+        if (c.auto != null || army.test(c.cond)) continue;
+        const v = cfg.tr[c.id] ?? btJudge(/^tech/.test(c.id) ? `士兵${c.cond}` : c.cond, me, foe); // 科技的血量門檻拆包都看士兵血量
+        if (v != null) opt.trig[c.id] = v;
+      }
+      for (const x of own.sliders) {
+        const v = cfg.sl[x.id];
+        if (v != null && v !== "") opt.sliders[x.id] = Number(v) || 0;
+        else if (/移動一?1?格/.test(x.desc)) opt.sliders[x.id] = me.role === "atk" ? cfg.move : 0;
+        else if (/生命越高|血量越高/.test(x.desc)) { // 每過一個血量門檻多一階，門檻以拆包為準
+          const lim = [...new Set((GAME.battle_fx.soldiers[sol.id] || []).flatMap(e => e.if).filter(c => c[0] === "hp" && c[1] === "sol" && c[2] === ">").map(c => c[3]))];
+          opt.sliders[x.id] = (lim.length === x.max ? lim : [85, 70, 40]).filter(n => btHpPct(me).sol > n + 0.05).length;
+        }
+      }
+      const now = getSoldierOwnItems(b, sol);
+      for (const c of now.conditions) if (c.auto == null && !army.test(c.cond)) show(c.id, c.src === "特性" ? "士兵特性" : c.src, c.desc, c.on, "tr");
+      for (const x of now.sliders) list.push({ id: x.id, src: x.src === "特性" ? "士兵特性" : x.src, desc: x.desc, val: x.cur, max: x.max, unit: x.unit, tag: "sl" });
+    });
+  }
+
+  // 天賦與被動技能給整隊的防禦、魔防（拆包 sol_def 確認會給士兵的才算）。條件沿用攻擊端同一句的勾選或層數
+  function btTroopDefense(me, onlyPassive, onlyInFight) {
+    const out = { DF: 0, MagicDF: 0 }, { b, hero, job } = me, sp = !!(job && job.is_sp && job.talent_desc), src = [];
+    if (!onlyPassive) src.push([talentAtStar(b, hero, job).desc, b.star < 6 ? null : sp ? hero.sp_sol_def : hero.sol_def, ""]);
+    for (const k of (b.passiveSkillIds || []).map(id => SKILL_MAP.get(Number(id))).filter(Boolean)) src.push([k.desc, k.sol_def, k.name]);
+    for (const [text, list, name] of src) {
+      if ((!list && name) || (onlyInFight && !/進入戰鬥/.test(text))) continue;
+      for (const cl of String(text || "").replace(/^\[被動\]/, "").split(/[。；\n]/)) {
+        if (/^\[指揮\]|使[^，]*(?:友軍|敵軍)|所有(?:其他)?(?:友軍|敵軍)|相鄰的|敵軍[^，]{0,4}(?:攻防|防禦|魔防)|^獲得/.test(cl)) continue;
+        for (const m of cl.matchAll(/((?:攻防|除生命以?外全屬性|全屬性|(?:攻擊|智力|技巧|防禦|魔防)[、，]?)+)(?:各|額外|增加)?(提升|降低|增加|\+)?(\d+)%/g)) {
+          const v = Number(m[3]) * (m[2] === "降低" ? -1 : 1);
+          const hit = me.conds.find(c => c.tag !== "sl" ? c.src === (name || "天賦") && cl.includes(c.desc.replace(/^\[被動\]/, "").slice(0, 12)) : false);
+          const lead = cl.slice(0, m.index), each = Math.max(lead.lastIndexOf("每有"), lead.lastIndexOf("每移動"), lead.lastIndexOf("每對"), lead.lastIndexOf("每擁有"));
+          const stack = each >= 0 ? !/時，/.test(lead.slice(each)) : /累積/.test(cl); // 「每移動 1 格…，沒有友軍時防禦＋25%」後半不隨格數
+          const lay = stack && me.conds.find(c => c.tag === "sl" && c.src === (name || "天賦") && c.max > 0);
+          const on = /每移動.*行動結束/.test(lead) ? 0 : lay ? lay.val : stack ? 0 : hit ? Number(!!hit.on) : /(?:傷害|攻擊|擊殺|技能|戰鬥|戰)後|行動結束/.test(lead) ? 0
+            : /時|若|如果|當|周圍|低於|高於|主動|被[^，]*攻擊/.test(lead) ? Number(btJudge(lead, me, me.foe) === true) : 1;
+          for (const [k, rx] of [["DF", /攻防|全屬性|防禦/], ["MagicDF", /全屬性|魔防/]]) if (rx.test(m[1]) && (!list || list.some(x => x[0] === k && x[1] === v))) out[k] += v * on;
+        }
+      }
+    }
+    return out;
+  }
+
+  // 士兵防守端：兵種科技的防禦與減傷。特訓的防禦屬克制係數（只有物理防禦），另外相乘
+  // 士兵面板右邊的綠字（指揮加成），存成佔本體的 %：[欄位, 本體欄位, 屬性, 畫面名稱]
+  const BT_GREEN = [["cat", "sat", "AT", "士兵攻擊"], ["cdf", "sdf", "DF", "士兵防禦"], ["cmd", "smd", "MagicDF", "士兵魔防"]];
+  // 士兵的指揮加成：預設用練滿的值，v.cat／cdf／cmd 可改填面板綠字換算的 %
+  const btCmd = (me, k, cmd) => { const n = me.cfg.v[BT_GREEN.find(g => g[2] === k)[0]]; return n == null || n === "" ? cmd.total : Number(n) || 0; };
+  function btSoldierDefense(me, atkTag) {
+    const { b, sol, role } = me, atkName = btArmyName(atkTag), own = getSoldierOwnItems(b, sol), cb = b.commonBuffs || {};
+    let df = (cb.fb ? 20 : 0) + (cb.defCmd ? 10 : 0), mdf = (cb.fb ? 30 : 0) + (cb.mdefCmd ? 15 : 0), dr = 0, cnt = 0;
+    const notes = [];
+    for (const q of ((GAME.soldier_tech || {})[String(sol.army_id)] || {}).conditions || []) {
+      q.desc.split("。").filter(Boolean).forEach((cl, i) => {
+        const both = cl.match(/(?:攻防|雙防|攻擊、魔防)(?:提升|\+)(\d+)%/), cut = cl.match(/遭受傷害降低(\d+)%/);
+        if (!both && !cut) return;
+        const vs = cl.match(/對(槍兵|騎兵|步兵|飛兵|魔物)戰鬥時/), hit = own.conditions.find(c => c.id === `tech${q.id}_${i}`);
+        let on;
+        if (vs) on = vs[1] === atkName;
+        else if (/“法師”、“僧侶”/.test(cl)) on = ["法師", "僧侶"].includes(atkName);
+        else if (/之外的部隊攻擊時/.test(cl)) on = true; // 污穢鎧甲：常駐，遇僧侶與魔物時克制係數 −16%
+        else if (hit) on = hit.on;
+        else if (/被遠端攻擊/.test(cl)) on = role === "def" && btCfg.dist > 1;
+        else if (/被近戰攻擊/.test(cl)) on = role === "def" && btCfg.dist === 1;
+        else if (/主動攻擊進入戰鬥時/.test(cl)) on = role === "atk";
+        else if (/在水中/.test(cl)) on = false;
+        else if (/生命100%時/.test(cl)) on = btHpPct(me).sol >= 99.95;
+        else if (/(?:高於|大於)80%/.test(cl)) on = btHpPct(me).sol > 80.05;
+        else if (/沒有“防禦增強”/.test(cl)) on = true;
+        else if (/擁有“防禦增強”/.test(cl)) on = false;
+        else if (/混合部隊/.test(cl)) on = isMixedTroop(b, sol) === true;
+        else { const low = cl.match(/(?:低於|小於)(\d+)%/); on = !low || btHpPct(me).sol < Number(low[1]) - 0.05; }
+        if (!on) return;
+        if (cut) dr += Number(cut[1]);
+        if (both) {
+          const v = Number(both[1]), mag = /雙防|魔防/.test(both[0]), phy = !/魔防/.test(both[0]);
+          if (vs) cnt += v;
+          else { if (phy) df += v; if (mag) mdf += v; }
+          if (q.name === "污穢鎧甲" && ["僧侶", "魔物"].includes(atkName)) notes.push(-16);
+        }
+      });
+    }
+    const tr = btSoldierTraitDefense(me, atkTag);
+    df += tr.df; mdf += tr.mdf;
+    const vsC = btVsCounter(me, "s", atkTag);
+    const hit = btFoeDefense(me, "s"); // 對手的降防和自己的加成同一區相加
+    df += hit.df; mdf += hit.mdf;
+    const troop = btTroopDefense(me);
+    df += troop.DF; mdf += troop.MagicDF;
+    const stat = (k, pct, c) => { const s = computeSoldierStat(b, sol, k); return (Number(me.cfg.v[k === "DF" ? "sdf" : "smd"]) || s.body) * (1 + pct / 100) * (1 + btCmd(me, k, s.cmd) / 100) * (1 + c / 100); };
+    const dirty = notes.length ? -16 : 0;
+    return { def: stat("DF", df, cnt + dirty + vsC.cd), mdef: stat("MagicDF", mdf, dirty + vsC.cm), dr };
+  }
+
+  // ---- 拆包效果（GAME.battle_fx，由 battle_fx.py 產生，欄位說明見該檔）----
+  // 這一方身上的來源：士兵特性、該星級天賦、裝備、共鳴、被動技能
+  function btFxSources(me) {
+    const { b, sol, hero, job } = me, X = GAME.battle_fx, out = [], res = RES_MAP.get(Number(b.resonanceId));
+    if (sol) out.push(["士兵特性", sol.skill_desc, X.soldiers[sol.id], "士"]);
+    const list = X.talents[`${hero.id}${job && job.is_sp && job.talent_desc ? "_sp" : ""}`];
+    let k = Math.min(6, Math.max(1, Number(b.star) || 6)) - 1;
+    while (list && k > 0 && !list[k]) k--;
+    out.push(["天賦", talentAtStar(b, hero, job).desc, list && list[k]]);
+    for (const id of [b.eqWeapon, b.eqArmor, b.eqHelm, b.eqAcc]) { const e = EQUIP_MAP.get(Number(id)); if (e) out.push([e.name, e.skill_desc, X.equips[e.id]]); }
+    if (res && b.resonanceActive) out.push([res.name, res.desc4, X.res[res.id]]);
+    for (const id of b.passiveSkillIds || []) { const x = SKILL_MAP.get(Number(id)); if (x) out.push([x.name, x.desc, X.skills[x.id]]); }
+    return out.filter(x => x[2] && x[2].length);
+  }
+  const btCmp = { "<": (a, b) => a < b - 0.05, ">": (a, b) => a > b + 0.05, "=": (a, b) => Math.abs(a - b) <= 0.05, "<=": (a, b) => a <= b + 0.05, ">=": (a, b) => a >= b - 0.05 };
+  // 效果的條件是否全部成立；地形、層數等讀不出戰況的一律當作不成立
+  function btFxOk(e, me, foe) {
+    const mine = btHpPct(me), his = btHpPct(foe), far = btCfg.dist > 1, near = n => me.cfg.ally === "1" || (me.cfg.ally === "2" && n >= 2);
+    return e.if.every(([k, x, y, z]) => {
+      switch (k) {
+        case "hp": return (btCmp[y] || (() => false))(x === "hero" ? me.cfg.H : mine[x], z);
+        case "role": return x === (me.role === "atk" ? 1 : 2);
+        case "dist": return x === (far ? 2 : 1);
+        case "near": return btCfg.dist <= x;
+        case "alone": return !near(x);
+        case "ally": return near(x) && y <= 1;
+        case "foes": return btCfg.dist <= x && y <= 1;
+        case "army": return e.if.find(c => c[0] === "army").slice(1).includes(Number(me.job.army_tag));
+        case "job": return e.if.find(c => c[0] === "job").slice(1).includes(me.job.job_id);
+        case "cover": return x === 0;
+        case "foe<": return btCmp["<"](his.all, mine.all);
+        case "foe>": return btCmp[">"](his.all, mine.all);
+        case "foe=": return btCmp["="](his.all, mine.all);
+        case "foe>=": return btCmp[">="](his.all, mine.all);
+        case "foehp": return (btCmp[x] || (() => false))(his.all, y);
+        case "move<=": return (me.conds || []).find(c => c.src === "士兵特性" && /移動力不超過自身/.test(c.desc))?.on ?? true;
+        case "dmg": return (foe.b.dmgType === "magic") === (x === "magic");
+        case "moved": return me.role === "atk" && (x < 0 ? !(Number(me.cfg.move) > 0) : (Number(me.cfg.move) || 0) >= x);
+        case "foearmy": return Number(foe.tag) === x;
+        case "stat>": { // 先攻比較：攻擊含「每移動 1 格」的加成（df1 亞修拉姆面板 508 < 513，移動 5 格後仍先攻）
+          const mine = (q, k) => q.face[k] * (k === (q.b.dmgType === "magic" ? "Magic" : "AT") ? q.walkAtk || 1 : 1);
+          return !!(me.face && foe.face) && mine(me, x) > mine(foe, x);
+        }
+        case "foedeb": return btWeak(foe);
+        case "buffs": return x <= 1 && !!me.cfg.buffed;
+        default: return false;
+      }
+    });
+  }
+  const btFxVal = (e, me) => e.move != null ? (me.role === "atk" ? Math.sign(e.v) * Math.min(Math.abs(e.move), Math.abs(e.v) * (Number(me.cfg.move) || 0)) : 0) : e.max == null ? e.v : Math.sign(e.v) * Math.min(Math.abs(e.max), Math.abs(e.v) * (btCfg.dist - 1));
+  // 對手開打前掛在我方身上的弱化；勾「有弱化」也算
+  const btWeak = me => me.cfg.debuffed || !!(me.foe && btFxSources(me.foe).some(x => x[2].some(e => e.k === "deb" && e.if.every(c => c[0] !== "foedeb") && btFxOk(e, me.foe, me))));
+  // 對手施加在我方英雄（h）或士兵（s）的防禦、魔防增減 %
+  function btFoeDefense(me, w) {
+    const out = { df: 0, mdf: 0 };
+    for (const [name, , fx] of btFxSources(me.foe)) if (!(me.foe.fxOff && me.foe.fxOff.has(name))) for (const e of fx) if (e.w === `f${w}` && e.k in out && btFxOk(e, me.foe, me)) out[e.k] += btFxVal(e, me.foe);
+    return out;
+  }
+  function btSoldierTraitDefense(me) {
+    const out = { df: 0, mdf: 0 };
+    for (const e of GAME.battle_fx.soldiers[me.sol.id] || []) if (e.w === "s" && e.k in out && btFxOk(e, me, me.foe)) out[e.k] += btFxVal(e, me);
+    return out;
+  }
+  // 目前成立的某類效果：[來源名稱, 效果]
+  const btActive = (me, k) => btFxSources(me).flatMap(([n, , fx]) => fx.filter(e => e.k === k && btFxOk(e, me, me.foe)).map(e => [n, e]));
+  // 被指定兵種攻擊時的防禦克制係數（真十字架、星之耳墜、聖殿騎士等），和一般加成分開相乘
+  function btVsCounter(me, w, atkTag) {
+    const out = { cd: 0, cm: 0 };
+    for (const k of ["cd", "cm"]) for (const [, e] of btActive(me, k)) if (e.w === w && e.vs === Number(atkTag)) out[k] += e.v;
+    return out;
+  }
+  // 無視兵種克制：自己打人不受逆克制；別人打自己時，對方的克制（含特訓、SP 驅魔師 +30%）全部取消，係數回到 1（實測案例 E）
+  const btNoCounter = (me, w) => btActive(me, "nocr").some(x => x[1].w === w);
+  // 自動先攻：回傳來源名稱，沒有就是空字串。對手有「無法先攻」時不成立
+  function btAutoFirst(me) {
+    const src = btActive(me, "first").filter(x => x[1].w === "h").map(x => x[0]);
+    if (me.sk && (me.cfg.skFirst || btFirst(me.sk, me.foe.job.fly) === "yes")) src.push(me.sk.name);
+    return src.length && !btActive(me.foe, "nofirst").length ? [...new Set(src)].join("、") : "";
+  }
+  // 戰前固傷：英雄與士兵各扣一次。實測只扣到面板算出的 92%（拉格納羅克 1358→1249、[SP] 假面女僕 5%→4.6%）
+  const BT_FIX = 0.92;
+  function btPreHit(me) {
+    const foe = me.foe, u = me.unit, safe = btActive(me, "nofix").length, src = [];
+    let flat = 0, now = 0, all = 0;
+    const add = (own, name, e, k) => {
+      const f = own.face, v = { min: Math.min(f.AT, f.Magic), max: Math.max(f.AT, f.Magic) }[e.src] ?? String(e.src).split("+").reduce((a, x) => a + (f[x] || 0), 0);
+      if (e.src === "hp") now += e.v / 100 * k; else if (e.src === "maxhp") all += e.v / 100 * k; else flat += v * e.v * k;
+      src.push(name);
+    };
+    if (!safe) for (const [n, e] of btActive(foe, "fix")) if (e.w === "f") add(foe, n, e, BT_FIX);
+    for (const [n, e] of btActive(me, "fix")) if (e.w === "") add(me, n, e, 1); // 自己扣血（假面女僕）
+    if (!src.length) return;
+    const lose = (cur, max) => cur > 0 ? Math.min(cur - 1, Math.round(flat + cur * now + max * all)) : 0;
+    const [sol, hero] = me.total, cut = [me.sol ? lose(sol, me.max[0]) : 0, lose(hero, me.max[1])];
+    me.cut0 = { sol: cut[0], hero: cut[1], src: [...new Set(src)].join("、") };
+    u.hhp = hero - cut[1]; me.total = [sol - cut[0], u.hhp];
+    if (cut[0]) { const l = u.alive || [...Array(BT_SOL_COUNT).keys()], k = 1 - cut[0] / sol; u.hps = Object.fromEntries(l.map(i => [i, ((u.hps || {})[i] ?? u.hp) * k])); u.alive = l; }
+  }
+
+  // 找出「遭受傷害降低」的效果。給英雄或士兵以拆包為準，拆包沒連到的：天賦與鑄紋算整隊、其他看文字；看得懂的條件自動勾選
+  function btReductions(me, foe) {
+    const { b, sol, role, hero, job } = me, out = [], sp = !!(job && job.is_sp && job.talent_desc);
+    const res = RES_MAP.get(Number(b.resonanceId)), cast = b.star >= 6 ? hero.casting || {} : {};
+    // 拆包讀得到的：給誰、是否獨立相乘、條件都照欄位。同一效果給英雄與士兵、物理與魔法的併成一列
+    const done = new Set(), read = (side, foeSide, name, text, fx) => {
+      const rows = new Map();
+      for (const e of fx) {
+        const who = foeSide ? e.w[0] === "f" && e.w[1] : e.w, t = e.k[0] === "r" || e.k[0] === "s";
+        if (!t || !who || who === "f" || (!foeSide && e.w[0] === "f")) continue;
+        const id = `${e.k[0]}${e.k === "rr" ? "r" : ""}|${e.v}|${JSON.stringify(e.if)}`, r = rows.get(id) || { e, kinds: new Set(), who: new Set() };
+        r.kinds.add(e.k); r.who.add(who); rows.set(id, r);
+      }
+      let n = 0;
+      for (const { e, kinds, who } of rows.values()) {
+        const val = Math.round(-btFxVal(e, side) * 10) / 10, num = Math.abs(e.max ?? e.v), cl = String(text || "").split(/[。；\n]/).find(c => /遭受|受到/.test(c) && c.includes(`${num}%`)) || (e.k === "rr" ? "遭受遠程傷害" : "遭受傷害");
+        const one = kinds.size === 1 && e.k !== "rr" ? (/p$/.test(e.k) ? "phys" : "magic") : "";
+        out.push({ id: `${foeSide ? "foe" : "fx"}_${name}_${n++}_${Math.abs(e.v)}`, name: foeSide ? `對手${name}` : name, text: cl.trim(), val, type: one, mul: e.k[0] === "s",
+          hero: who.has("h"), sol: !!sol && who.has("s"), auto: val !== 0 && btFxOk(e, side, side.foe) && !(e.k === "rr" && btCfg.dist === 1) });
+      }
+      if (n && !foeSide) done.add(name);
+    };
+    for (const [name, text, fx] of btFxSources(me)) read(me, false, name, text, fx);
+    for (const [name, text, fx] of btFxSources(foe)) read(foe, true, name, text, fx);
+    const src = [["天賦", talentAtStar(b, hero, job).desc, sp ? hero.sp_recv : hero.recv],
+      ["鑄紋", cast.skill_desc, cast.recv, "both"],
+      ...[b.eqWeapon, b.eqArmor, b.eqHelm, b.eqAcc].map(id => EQUIP_MAP.get(Number(id))).filter(Boolean).map(e => [e.name, e.skill_desc, e.recv]),
+      ...(b.passiveSkillIds || []).map(id => SKILL_MAP.get(Number(id))).filter(Boolean).map(x => [x.name, x.desc]),
+      ...(res && b.resonanceActive ? [[res.name, res.desc4, res.recv]] : []),
+      ...getHeartMilestonesForBuild(b).map(m => [`大心Lv${m.lv}`, m.desc]),
+    ];
+    for (const [name, text, recv, base] of src) { // 拆包沒連到的才讀文字
+      if (done.has(name)) continue;
+      String(text || "").split(/[。；\n]/).forEach((cl, i) => {
+        const m = cl.match(/(?:遭受|受到)(?:的)?(?:所有)?(物理|魔法|近戰|遠程|遠端)?(?:攻擊|傷害|的傷害)*(?:降低|減少)(\d+)%/);
+        if (!m || /使[^，]*友軍|使目標|使敵軍|令周圍|友軍遭受|範圍傷害|技能傷害/.test(cl)) return;
+        const judge = btJudge(cl, me, foe), step = /攻擊前每移動[1一]格/.test(cl); // 每格減傷：只有主動方有移動
+        const val = step ? Math.min(Number((text.match(/上限(\d+)%/) || [])[1]) || Number(m[2]) * 5, Number(m[2]) * (role === "atk" ? me.cfg.move : 0)) : Number(m[2]);
+        const hard = /低於|小於|周圍|相鄰|地形|水中|狀態|層|持續|機率|使用|行動結束|獲得|護衛|兵種|形態|回合|友軍|技巧|擁有|具有/.test(cl);
+        const near = /近戰/.test(cl) && btCfg.dist > 1, far = /遠[程端]/.test(cl) && btCfg.dist === 1;
+        const on = near || far || judge === false ? false : /同時滿足|持續|機率|行動結束|獲得|層/.test(cl) ? false : judge ?? !hard;
+        const who = ((recv || []).find(r => r[1] === Number(m[2])) || [])[2] || base || (/部隊(?:的)?(?:遭受|受到)/.test(cl) ? "both" : "hero");
+        out.push({ id: `${name}_${i}`, name, text: cl.trim(), val, type: m[1] === "物理" ? "phys" : m[1] === "魔法" ? "magic" : "",
+          hero: who !== "sol", sol: !!sol && who !== "hero", auto: step ? val > 0 : on });
+      });
+    }
+    // 晨曦之祝：九個神契各自選的中心效果，只給英雄
+    for (const cov of GAME.covenants || []) {
+      const sel = (getBuildGearCfg(b).dawnBuffs || {})[cov.id], cb = sel && (cov.center_buffs || []).find(x => x.slot === Number(sel.slot));
+      if (!cb || cb.cat !== "drGen" || !(Number(sel.val) > 0)) continue;
+      const val = cb.id === "dc_6_1" ? Math.round(sel.val / 5 * Math.min(5, btCfg.dist) * 10) / 10 : Number(sel.val);
+      const on = { dc_3_2: me.cfg.ally === "1", dc_9_1: role === "def" && btCfg.dist === 1, dc_9_2: role === "def" && btCfg.dist > 1 }[cb.id] ?? true;
+      out.push({ id: cb.id, name: `晨曦·${cov.name}`, text: cb.name, val, type: cb.dmg_type === "all" ? "" : cb.dmg_type, hero: true, sol: false, auto: on });
+    }
+    return out;
+  }
+
+  // 本體生命：計算器沒有生命欄位，這裡用白字＋裝備＋鑄紋＋神契粗估，請以遊戲面板為準
+  function btHeroHp(b) {
+    const hero = HERO_MAP.get(Number(b.heroId)), job = buildJob(b);
+    if (!hero || !job) return 0;
+    const white = computeHeroMaxWhite(hero, job, "HP", b.star), pick = Object.values(b.gearPick || {});
+    let flat = 0, mul = 0, pct = 0;
+    for (const id of [b.eqWeapon, b.eqArmor, b.eqHelm, b.eqAcc]) {
+      const e = EQUIP_MAP.get(Number(id));
+      if (!e) continue;
+      flat += Number(((e.stats || {}).PropertyModifyType_Hero1_HPAdd || {}).max || 0);
+      for (const p of e.skill_props || []) if (/HPMul$/.test(p.prop_code)) mul += p.value / 100;
+    }
+    for (const p of ((RES_MAP.get(Number(b.resonanceId)) || {}).props2) || []) if (/HPMul$/.test(p.prop_code)) pct += p.value / 100;
+    for (const g of pick) { pct += Number((g.enchant || {}).HP_pct) || 0; flat += Number((g.enchant || {}).HP_flat) || 0; }
+    flat += Number((((hero.casting || {}).flat) || {})["生命"] || 0) + Number(((COV_MAP.get(Number(state.profile.covId)) || {}).flat || {})["生命"] || 0);
+    flat += Number((GAME.dawn_shared || {})["生命"] || 0) * (Number(state.profile.dawnScale) || 90) / 100;
+    return Math.round((white * (1 + pct / 100) + flat) * (1 + mul / 100) * (btCfg.arena ? 1.4 : 1));
+  }
+
+  // 英雄打小兵時，也吃自己士兵的對兵種特訓（物理；對步特訓連魔法也有）
+  function btTrainingVs(me, tag) {
+    if (!me.sol) return 0;
+    for (const q of ((GAME.soldier_tech || {})[String(me.sol.army_id)] || {}).conditions || []) {
+      const m = q.desc.match(/對(槍兵|騎兵|步兵|飛兵|魔物)戰鬥時，攻防(?:提升|\+)(\d+)%/);
+      if (m && m[1] === btArmyName(tag) && (me.b.dmgType !== "magic" || m[1] === "步兵")) return Number(m[2]);
+    }
+    return 0;
+  }
+
+  // 士兵特性寫「部隊不受近戰傷害減免」時，英雄也免除（例：[SP] 暗殺者；[SP] 靈宗鬥僧限被攻擊時）
+  function btSoldierGivesMeleeFree(me) {
+    return !!me.sol && !me.cfg.noSol && String(me.sol.skill_desc || "").split(/[。\n]/).some(cl => /部隊(?:攻擊)?不會?受到?近戰(?:傷害|攻擊)減免/.test(cl)
+      && !(/主動/.test(cl) && me.role !== "atk") && !(/被攻擊/.test(cl) && me.role !== "def") && !BT_PLACE_RX.test(cl));
+  }
+
+  function btHeroHit(me, target, vsSoldier) {
+    return btAs(me.role, target, () => {
+      const b = { ...me.b };
+      syncCountersForBuild(b);
+      if (!vsSoldier && me.sk) { // 「對士兵傷害提升」不算進打本體
+        b.activeTriggers = { ...b.activeTriggers };
+        for (const c of me.conds) if (me.skIds.has(c.id) && /對士兵/.test(c.desc)) b.activeTriggers[c.id] = false;
+      }
+      if (vsSoldier) b.skillCounter += btTrainingVs(me, target.armyTag);
+      if (me.sol && me.sol.is_sp && /驅魔師/.test(me.sol.name) && btArmyName(target.armyTag) === "魔物") b.skillCounter += 30;
+      if (target.noCr) b.classCounter = b.skillCounter = 0;
+      else if (b.classCounter < 0 && btNoCounter(me, "h")) b.classCounter = 0;
+      const job = buildJob(b), punish = job && !job.is_melee && btCfg.dist === 1 && !getHeroMeleeFree(b) && !btSoldierGivesMeleeFree(me) && !(me.sk && /該技能不會?受到?近戰傷害減免|（不會?受到?近戰傷害減免/.test(me.sk.desc)) ? SOL_MELEE_PUNISH : 1;
+      const r = calcDamage(b, target, btCfg.crit), fix = Number(me.cfg.fx[me.fxKey]) || 1;
+      const atk = r.effAtk * fix, crit = r.normal > 0 ? r.shown / r.normal : 1;
+      return Math.max(1, Math.round((atk - r.effDef) * r.K / 20 * punish * crit));
+    });
+  }
+
+  function btSoldierHit(me, target) {
+    if (!me.sol) return 0;
+    return btAs(me.role, target, () => {
+      const { b, sol } = me, r = calcSoldierDamage(b, target, btCfg.crit), bn = r.bn;
+      // 「對某兵種戰鬥時」的攻擊加成屬於克制係數；魔法兵只吃對步特訓與自己特性寫明的
+      let move = 0, keep = 0;
+      for (const c of bn.own.conditions) {
+        if (!c.on || !/^(?:在)?[對與和]?「?(?:步兵|槍兵|騎兵|飛兵|魔物|水兵|弓兵|法師|僧侶|刺客)」?戰鬥時/.test(c.cond)) continue;
+        for (const e of c.effects) if (e.stat === "buffPct" || e.stat === "buffPctPhys") {
+          move += e.val;
+          if (!sol.magic || c.src === "特性" || /步兵戰鬥時/.test(c.cond)) keep += e.val;
+        }
+      }
+      const cnt = target.noCr ? 0 : r.counter.total + keep - (r.counter.cls < 0 && btNoCounter(me, "s") ? r.counter.cls : 0);
+      const atk = (Number(me.cfg.v.sat) || r.stat.body) * (1 + (bn.buffPct - move) / 100) * (1 + btCmd(me, "AT", r.stat.cmd) / 100) * (1 + cnt / 100);
+      const crit = btCfg.crit === "crit" ? r.critMul : btCfg.crit === "expected" ? 1 + (r.critRate / 100) * (r.critMul - 1) : 1;
+      return Math.max(1, Math.round((atk - r.effDef) * SOL_HIT_POWER * Math.max(0, 1 + r.dmgPct / 100) * Math.max(0, 1 - Number(target.drMul || 0) / 100) * r.melee * crit));
+    });
+  }
+
+  function btEvaluate() {
+    btCut = null;
+    const S = btEvalOnce();
+    if (!S || !S.some(me => me.cut0)) return S;
+    btCut = S.map(me => ({ H: me.total[1] / me.max[1] * 100, S: me.sol ? me.total[0] / me.max[0] * 100 : me.cfg.S }));
+    try { const R = btEvalOnce(); R.forEach(me => me.hpCut = btCut[me.s]); return R; } finally { btCut = null; }
+  }
+  function btEvalOnce() {
+    const S = [0, 1].map(s => {
+      const src = state.builds[s], cfg = btCfg.side[s], role = s ? "def" : "atk";
+      if (!src || !HERO_MAP.get(Number(src.heroId))) return null;
+      const sk = btIsSingle(SKILL_MAP.get(Number(cfg.skill))) ? SKILL_MAP.get(Number(cfg.skill)) : null, b = btPrepare(src, sk ? sk.id : 0), solRef = SOLDIER_MAP.get(Number(b.soldierId)) || null, sol = cfg.S > 0 ? solRef : null, job = buildJob(b);
+      const fxKey = b.dmgType === jobDmgType(job) ? "atk" : "atk2"; // 技能改用另一種攻擊屬性時，校正比例分開記
+      const skIds = new Set((((GAME.mechanics.skills || {})[sk ? sk.id : ""] || {}).conditions || []).map(c => c.id));
+      return { s, src, cfg, role, b, sk, skIds, fxKey, sol, solRef, job, hero: HERO_MAP.get(Number(b.heroId)) };
+    });
+    if (!S[0] || !S[1]) return null;
+    for (const me of S) {
+      const foe = me.foe = S[1 - me.s];
+      me.tag = Number(me.b.armyTagOverride) || me.job.army_tag;
+      me.solTag = me.sol ? soldierTag(me.sol) : 0;
+    }
+    for (const me of S) {
+      const foe = S[1 - me.s];
+      btAs(me.role, btTarget({ armyTag: foe.tag }), () => btApplyConditions(me, foe));
+      me.cuts = btReductions(me, foe).map(c => ({ ...c, on: me.cfg.dr[c.id] ?? c.auto }));
+      const foeTag = Number(foe.b.armyTagOverride) || foe.job.army_tag;
+      const st = btAs(me.role, btTarget({ armyTag: foeTag }), () => ["DF", "MagicDF", "AT", "Magic"].map(k => computeAuxStat(me.b, k).final));
+      me.def = { def: st[0], mdef: st[1] };
+      const seen = foe.b.dmgType === "magic" ? "mdef" : "def", unseen = seen === "def" ? "mdef" : "def"; // 戰前預覽只顯示對方英雄打得到的那一種防禦，另一種要看戰場面板
+      const pre = { ...me.b, activeTriggers: { ...me.b.activeTriggers } };
+      for (const c of me.conds) if (/^psk_/.test(c.id) && /進入戰鬥/.test(c.desc) || me.skIds.has(c.id) && /(?:戰鬥|戰|攻擊)前|進入戰鬥/.test(c.desc) || /與[^，]*交戰時/.test(c.desc)) pre.activeTriggers[c.id] = false; // 看對手才成立的，預覽不會先加（de1 愛克雪拉）
+      // 「每移動 1 格」的攻防也不在預覽裡（df1、df2 實測：移動 5 格後預覽不變）
+      const step = me.conds.filter(c => c.tag === "sl" && c.unit === "格" && /每移動/.test(c.desc) && !/行動結束/.test(c.desc) && !/^大心/.test(c.src) && Number(c.val) > 0);
+      pre.sliderVals = { ...pre.sliderVals }; for (const c of step) pre.sliderVals[c.id] = 0;
+      const still = { ...me.b, sliderVals: pre.sliderVals };
+      const walk = step.length ? btAs(me.role, btTarget({ armyTag: foeTag }), () => ["DF", "MagicDF"].map(k => { const a = computeAuxStat(me.b, k).final, z = computeAuxStat(still, k).final; return z ? a / z : 1; })) : [1, 1];
+      if (step.length) { me.def.def /= walk[0]; me.def.mdef /= walk[1]; }
+      me.preAtk = btAs(me.role, btTarget({ armyTag: foeTag }), () => getFinalStat(pre));
+      me.walkAtk = step.length ? btAs(me.role, btTarget({ armyTag: foeTag }), () => getFinalStat({ ...pre, sliderVals: me.b.sliderVals })) / (me.preAtk || 1) : 1;
+      const mag = me.b.dmgType === "magic", atkNow = me.preAtk * (Number(me.cfg.fx[me.fxKey]) || 1), dex = computeEntryDex(me.b);
+      const face = { AT: mag ? st[2] : atkNow, Magic: mag ? atkNow : st[3], DEX: Number(me.cfg.v.dex) || dex.entryDex * (1 + dex.dexMul / 100) };
+      const turn = always => { for (const [, , fx] of btFxSources(me)) for (const e of fx) if (e.k === "cv" && e.w === "h" && !e.if.length === always && btFxOk(e, me, foe)) me.def[e.dst === "DF" ? "def" : "mdef"] += (face[e.src] || 0) * e.v / 100; };
+      turn(true); // 常駐的「攻擊轉防禦」戰前面板就看得到
+      me.panel = { atk: Math.round(me.preAtk), def: Math.round(me.def[seen]), other: Math.round(me.def[unseen]), magic: seen === "mdef" };
+      for (const [k, base] of [[seen, me.panel.def], [unseen, me.panel.other]]) if (Number(me.cfg.fx[k])) me.def[k] = base * Number(me.cfg.fx[k]);
+      me.face = { ...face, DF: me.def.def, MagicDF: me.def.mdef };
+      me.def.def *= walk[0]; me.def.mdef *= walk[1];
+      const inside = { DF: btTroopDefense(me, true, !!Number(me.cfg.fx.def)).DF, MagicDF: btTroopDefense(me, true, !!Number(me.cfg.fx.mdef)).MagicDF };
+      const hit = btFoeDefense(me, "h");
+      me.def.def *= 1 + (inside.DF + hit.df) / 100; me.def.mdef *= 1 + (inside.MagicDF + hit.mdf) / 100;
+      turn(false); // 進入戰鬥才有的（招架）
+    }
+    const vsDef = (me, atkTag) => { const c = btVsCounter(me, "h", atkTag); return { def: me.def.def * (1 + c.cd / 100), mdef: me.def.mdef * (1 + c.cm / 100) }; };
+    const cuts = (me, who, magic, mul) => me.cuts.filter(c => c.on && c[who] && !!c.mul === mul && (!c.type || c.type === (magic ? "magic" : "phys")));
+    const cut = (me, who, magic) => cuts(me, who, magic, false).reduce((a, c) => a + c.val, 0) + (Number(me.cfg.adr) || 0) - (Number(me.foe.cfg.aup) || 0);
+    const cutMul = (me, who, magic) => { // 獨立減傷：同一來源的各階先相加（df1 巴爾加斯 10%×3＝30%），不同來源相乘
+      const by = {}; for (const c of cuts(me, who, magic, true)) by[c.name] = (by[c.name] || 0) + c.val;
+      return 100 * (1 - Object.values(by).reduce((a, v) => a * (1 - v / 100), 1));
+    };
+    for (const me of S) {
+      const foe = S[1 - me.s], hMag = me.b.dmgType === "magic", sMag = !!(me.sol && me.sol.magic), a = {};
+      const heroT = (magic, atkTag) => btTarget({ ...vsDef(foe, atkTag), noCr: btNoCounter(foe, "h"), defDebuff: foe.cfg.deb, armyTag: foe.tag, drGen: cut(foe, "hero", magic), drMul: cutMul(foe, "hero", magic) });
+      const solT = (magic, atkTag) => { const d = btAs(foe.role, btTarget({ armyTag: atkTag }), () => btSoldierDefense(foe, atkTag)); return btTarget({ def: d.def, mdef: d.mdef, noCr: btNoCounter(foe, "s"), defDebuff: foe.cfg.deb, armyTag: foe.solTag, drGen: d.dr + cut(foe, "sol", magic), drMul: cutMul(foe, "sol", magic) }); };
+      a.hh = btHeroHit(me, heroT(hMag, me.tag), false);
+      a.sh = btSoldierHit(me, heroT(sMag, me.solTag));
+      a.hs = foe.sol ? btHeroHit(me, solT(hMag, me.tag), true) : 0;
+      a.ss = foe.sol && me.sol ? btSoldierHit(me, solT(sMag, me.solTag)) : 0;
+      a.hhp = btHeroHp(me.b);
+      a.shp = btSolHp(me);
+      if (me.solRef) for (const [k, z] of [["sat", "AT"], ["sdf", "DF"], ["smd", "MagicDF"]]) a[k] = Math.round(computeSoldierStat(me.b, me.solRef, z).body);
+      me.auto = a;
+      Object.assign(a, { atk: me.panel.atk, def: me.panel.def });
+      me.val = Object.fromEntries(Object.keys(a).map(k => [k, /^(?:[hs]hp|sat|sdf|smd)$/.test(k) && me.cfg.v[k] !== "" && me.cfg.v[k] != null ? Math.max(0, Number(me.cfg.v[k]) || 0) : a[k]]));
+      me.unit = btUnit(me, foe);
+    }
+    const kept = btCut; btCut = null; // 固傷本身的條件看扣血前
+    try { for (const me of S) btPreHit(me); } finally { btCut = kept; }
+    return S;
+  }
+
+  // 組成模擬器要的部隊
+  function btUnit(me, foe) {
+    const far = btCfg.dist > 1, M = GAME.attack_moves || {}, v = me.val, warn = me.warn = [];
+    me.firstBy = btAutoFirst(me);
+    const foeAir = foe.sol ? foe.sol.fly : foe.job.fly, id = me.job.atk[far || foeAir ? 1 : 0], mv = M[String(id)];
+    const u = { ss: v.ss, sh: v.sh, hs: v.hs, hh: v.hh, hhp: v.hhp * me.cfg.H / 100, hfly: me.job.fly ? 1 : 0, hw: mv ? btHeroMove(id, mv) : null };
+    me.moveName = mv ? mv.name : "";
+    if (mv && !BT_MEASURED.has(id % 10000)) warn.push(`英雄普攻「${mv.name}」沒有錄影對過，出手時間依拆包欄位推算`);
+    if (me.cfg.noHero) u.hw = null;
+    else if (foe.sk && foe.cfg.skNc) { u.hw = null; u.act = 0; }
+    else if (me.sk) { if (far && btReach(me.sk) < 2) { u.hw = null; warn.push(`「${me.sk.name}」射程 1 格，隔 2 格打不到`); } }
+    else if (far && me.job.is_melee && !me.cfg.ctr2) { u.hw = null; warn.push("近戰英雄隔 2 格打不到，當成不出手；例外請勾「隔 2 格能出手」"); }
+    if (me.sol) {
+      const [near, farMv] = me.sol.atk.map(i => btSoldierMove(M[String(i)]));
+      Object.assign(u, { hp: v.shp / BT_SOL_COUNT, near, far: farMv, spd: me.sol.spd, act: me.cfg.noSol || u.act === 0 ? 0 : 1 });
+      if (me.sol.fly) { u[near.k === "shoot" ? "air" : "flier"] = 1; if (near.k !== "shoot") u.far = near; }
+      const left = v.shp * me.cfg.S / 100;
+      if (left > 0 && left < v.shp) { // 開打前已受傷：編號後面的兵先倒，最後一隻殘血
+        const m = Math.min(BT_SOL_COUNT, Math.ceil(left / u.hp - 1e-9));
+        u.alive = [...Array(m).keys()];
+        u.hps = Object.fromEntries(u.alive.map(i => [i, i < m - 1 ? u.hp : left - u.hp * (m - 1)]));
+      }
+    } else Object.assign(u, { hp: 1, near: BT_SLASH, far: btShoot(500), spd: 400, alive: [] });
+    Object.assign(u, { ctr2: (me.cfg.ctr2 || (me.sk && btSolJoins(me.sk))) && u.act !== 0 ? 1 : 0, first: me.cfg.first || (me.firstBy && !me.cfg.noFirst) ? 1 : 0, late: me.cfg.late ? 1 : 0, shield: Number(me.cfg.shield) || 0, thorn: (Number(me.cfg.thorn) || 0) / 100 });
+    me.max = [v.shp, v.hhp];
+    me.total = [me.sol ? v.shp * me.cfg.S / 100 : 0, u.hhp];
+    return u;
+  }
+
+  // 把某一方的每下傷害乘上倍率，用來看估算有誤差時結果會不會翻盤
+  const btScale = (S, k0, k1) => S.map((me, s) => {
+    const unit = { ...me.unit }, k = s ? k1 : k0;
+    for (const x of ["ss", "sh", "hs", "hh"]) if (unit[x] > 0) unit[x] = Math.max(1, Math.round(unit[x] * k));
+    return { ...me, unit };
+  });
+
+  function btRun(S, runs = BT_RUNS) {
+    const loss = [[], [], [], []], hits = Array.from({ length: 8 }, () => []);
+    for (let i = 0; i < runs; i++) {
+      const r = simulateBattle(S[0].unit, S[1].unit, btRandom(i * 7919 + 1), btCfg.dist > 1);
+      r.loss.forEach((x, k) => loss[k].push(x));
+      r.hits.forEach((x, k) => hits[k].push(x));
+    }
+    const at = (l, q) => l[Math.min(l.length - 1, Math.floor(q * l.length))];
+    return {
+      loss: loss.map((l, k) => { l.sort((a, b) => a - b); const tot = S[k >> 1].total[k & 1]; return { tot, mid: at(l, 0.5), lo: at(l, 0.05), hi: at(l, 0.95), dead: tot > 0 ? l.filter(x => x >= tot - 0.5).length / l.length : 0 }; }),
+      hits: hits.map(l => at(l.sort((a, b) => a - b), 0.5)),
+    };
+  }
+
+  // ================= 畫面 =================
+  const $ = id => document.getElementById(id);
+  const KEY = "langrisser_pvp_v1", RUNS = 60, RUNS_EDGE = 30, ERR = 0.1, ERR_SK = 0.2; // 技能沒有實測過，估錯的空間抓兩倍
+  const SLOTS = [["eqWeapon", "武器", 0], ["eqArmor", "防具", 1], ["eqHelm", "頭飾", 2], ["eqAcc", "飾品", 3], ["resonanceId", "附魔套裝"], ["soldierId", "士兵"]];
+  // G.team[0] 我方、[1] 敵方；lib 記住每位英雄上次的配裝，下一場再選到就直接帶入
+  let G = { team: [Array(5).fill(null), Array(5).fill(null)], sel: [0, 0], dist: 0, mastery: true, lib: [{}, {}] };
+  let past = [], memo = new Map(), timer = 0, dlg = null, condOpen = false, moreOpen = false;
+
+  const clone = x => JSON.parse(JSON.stringify(x));
+  const heroOf = u => HERO_MAP.get(Number(u.build.heroId));
+  const nameOf = u => heroOf(u).name;
+  const alive = u => !!u && u.cfg.H > 0;
+  const icon = (stem, txt) => `<span class="ico">${escapeHtml(String(txt || "?").replace(/^\[SP\]\s*/, "").slice(0, 1))}${stem ? `<img src="${ICON_BASE}${encodeURIComponent(stem)}.webp" alt="" loading="lazy" onerror="this.remove()">` : ""}</span>`;
+
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(G)); } catch {} }
+  function change(fn, undoable = true) {
+    if (undoable) { past.push(JSON.stringify({ team: G.team, sel: G.sel })); if (past.length > 30) past.shift(); }
+    fn();
+    save();
+    render();
+  }
+
+  // ---------- 計算 ----------
+  // 「超絕」一定算有強化，被降防一定算有弱化
+  const cfgOf = u => ({ ...u.cfg, buffed: u.cfg.buffed || !!u.build.commonBuffs.fb, debuffed: u.cfg.debuffed || u.cfg.deb > 0 });
+  // 沒指定距離時看攻方：用技能照技能射程，普攻照英雄遠近（3 格以上都當隔 2 格）
+  const skillsFor = u => heroOf(u).skills.map(id => SKILL_MAP.get(Number(id))).filter(btIsSingle).sort((a, b) => b.mult - a.mult);
+  const skillOf = u => (u.skill && skillsFor(u).find(k => k.id === u.skill)) || null;
+  const distOf = atk => { const k = skillOf(atk); return G.dist || ((k ? btReach(k) < 2 : buildJob(atk.build).is_melee) ? 1 : 2); };
+  function evalPair(atk, def, dist = distOf(atk)) {
+    state.arenaMode = G.mastery;
+    state.builds = [atk.build, def.build];
+    Object.assign(btCfg, { dist, side: [{ ...cfgOf(atk), skill: (skillOf(atk) || {}).id || 0, ...(atk.skOpt || {}) }, cfgOf(def)] });
+    return btEvaluate();
+  }
+
+  // 一次交手的結果。who = 0 我方主動、1 敵方主動；回傳一律以我方角度
+  function fight(me, foe, who) {
+    const key = JSON.stringify([me.build, me.cfg, foe.build, foe.cfg, who, (who ? foe : me).skill || 0, (who ? foe : me).skOpt || 0, G.dist, G.mastery]);
+    if (memo.has(key)) return memo.get(key);
+    const S = who ? evalPair(foe, me) : evalPair(me, foe), m = who ? 1 : 0, f = 1 - m;
+    const sum = (T, n) => {
+      const L = btRun(T, n).loss, at = s => ({ sol: L[2 * s], hero: L[2 * s + 1], dead: L[2 * s + 1].dead });
+      return { me: at(m), foe: at(f) };
+    };
+    const err = S[0].sk ? ERR_SK : ERR, k = [1 - err, 1 + err], base = sum(S, RUNS);
+    const low = sum(btScale(S, k[m], k[f]), RUNS_EDGE), high = sum(btScale(S, k[f], k[m]), RUNS_EDGE); // 我方低估、敵方高估，以及相反
+    const frac = (x, s) => (x.sol.mid + x.hero.mid) / Math.max(1, S[s].max[0] + S[s].max[1]);
+    const gain = frac(base.foe, f) - frac(base.me, m);
+    const r = { S, m, f, sk: S[0].sk, base, low, high, dist: btCfg.dist, kill: base.foe.dead, die: base.me.dead, gain, warn: [...S[0].warn, ...S[1].warn] };
+    r.score = gain + r.kill - r.die;
+    r.v = verdict(r);
+    if (memo.size > 600) memo.clear();
+    memo.set(key, r);
+    return r;
+  }
+  function verdict({ base, low, high, gain }) {
+    const kill = base.foe.dead, die = base.me.dead;
+    if (kill >= 0.5 && die >= 0.5) return ["對死", "mid"];
+    if (kill >= 0.9 && low.foe.dead >= 0.9) return ["穩殺", "g2"];
+    if (kill >= 0.5) return ["可能殺", "g1"];
+    if (die >= 0.9 && high.me.dead >= 0.9) return ["必死", "b2"];
+    if (die >= 0.5) return ["可能死", "b2"];
+    return gain >= 0.25 ? ["大賺", "g1"] : gain >= 0.08 ? ["小賺", "g1"] : gain > -0.08 ? ["互換", "mid"] : gain > -0.25 ? ["小虧", "b1"] : ["大虧", "b1"];
+  }
+  const pct = x => `${Math.round(x * 100)}%`;
+  function riskText(r) {
+    const { base, low, high } = r, n = r.sk ? "兩成" : "一成";
+    if (base.me.dead < 0.5 && low.me.dead >= 0.5) return `小心：傷害差${n}，我方就會陣亡`;
+    if (base.foe.dead >= 0.5 && low.foe.dead < 0.5) return `差${n}就殺不掉`;
+    if (base.foe.dead < 0.5 && high.foe.dead >= 0.5) return "差一點可殺，先消耗一下";
+    if (base.me.dead >= 0.5 && high.me.dead < 0.5) return `差${n}就活得下來`;
+    return "";
+  }
+
+  // ---------- 自動配裝：和固定的物理、魔法對手各打一次，比輸出與耐打 ----------
+  let bench = null;
+  const blankBuild = (h, job) => ({ ...ACCT_BLANK, heroId: h.id, jobConnId: job.conn_id, soldierId: 0, eqWeapon: 0, eqArmor: 0, eqHelm: 0, eqAcc: 0, resonanceId: 0, resonanceActive: true, passiveSkillIds: [],
+    star: 6, dmgType: jobDmgType(job), baseWhite: 0, greenStat: 0, critRate: 0, useProfile: true, noFbExt: true, commonBuffs: { fb: false } });
+  const mainJob = h => h.jobs.find(j => j.conn_id === h.default_job_conn_id) || h.jobs[0];
+  const newUnit = build => ({ build, cfg: btBlankSide() });
+  function getBench() {
+    if (bench) return bench;
+    const pick = magic => GAME.heroes.find(h => h.rank === "SSR" && h.soldier_ids.length && jobDmgType(mainJob(h)) === magic && mainJob(h).is_melee === (magic === "phys"));
+    return bench = ["phys", "magic"].map(t => { const h = pick(t), u = newUnit(blankBuild(h, mainJob(h))); u.build.soldierId = h.soldier_ids[0]; u.cfg.fx.atk = 1.5; return u; });
+  }
+  function optionsFor(u, k) {
+    const h = heroOf(u), job = buildJob(u.build);
+    if (k === "soldierId") return [...new Set(h.soldier_ids)].map(id => SOLDIER_MAP.get(id)).filter(Boolean);
+    if (k === "resonanceId") return GAME.resonances.filter(r => r.id < 9000);
+    const slot = SLOTS.find(x => x[0] === k)[2];
+    return GAME.equips.filter(e => e.slot === slot && (e.rank == null || e.rank >= 4 || e.whitelisted_sr) && !e.blankOf && !e.name.startsWith("魂·") && canJobUseEquip(e, h, job));
+  }
+  const isTank = u => { const w = buildJob(u.build).max_white_6star; return (w.DF + w.MagicDF) / Math.max(w.AT, w.Magic) > 1.35; };
+  function rate(u, tank) {
+    let v = 0;
+    const w = tank ? 0.3 : 0.7;
+    for (const b of getBench()) {
+      const S = evalPair(u, b, 1), a = S[0].val, d = S[1].val;
+      v += w * Math.log(a.hh + a.hs + a.sh + a.ss + 1) + (1 - w) * (Math.log(a.hhp / d.hh) + Math.log((a.shp || 1) / Math.max(1, d.hs + d.ss)) / 2);
+    }
+    return v;
+  }
+  function autoGear(u, tank = isTank(u)) {
+    const b = u.build, t = { build: { ...b, passiveSkillIds: b.passiveSkillIds }, cfg: btBlankSide() };
+    delete t.build.gearCfg; delete t.build.gearPick;
+    for (let round = 0; round < 2; round++) for (const k of ["soldierId", "eqWeapon", "eqAcc", "eqArmor", "eqHelm", "resonanceId"]) {
+      let best = -Infinity, id = t.build[k];
+      for (const x of optionsFor(t, k)) { t.build[k] = x.id; const v = rate(t, tank) - (collabTwin(x.id) ? 1e-9 : 0); if (v > best) { best = v; id = x.id; } }
+      t.build[k] = id;
+    }
+    return t.build;
+  }
+
+  // 依序找：上次的配裝 → 帳號匯出（只給我方）→ 自動配
+  function makeUnit(side, heroId) {
+    const h = HERO_MAP.get(heroId), old = G.lib[side][heroId];
+    if (old) return { ...newUnit(clone(old.build)), skill: old.skill || 0, cfg: { ...btBlankSide(), fx: { ...old.fx }, v: { ...old.v } } };
+    const u = newUnit(blankBuild(h, mainJob(h))), acct = side ? null : loadAccountImport(), rec = acct && acct.heroes.find(x => Number(x.heroId) === heroId);
+    if (rec) {
+      const b = makeBuild({ ...blankBuild(h, mainJob(h)) });
+      if (applyAccountHero(acct, rec, b)) { u.build = slim(b); u.from = "帳號"; return u; }
+    }
+    u.build = autoGear(u);
+    u.from = "自動";
+    return u;
+  }
+  // 只留會影響計算的欄位，存檔才不會太大
+  const slim = b => { const o = blankBuild(HERO_MAP.get(Number(b.heroId)), buildJob(b)); for (const k of [...Object.keys(o), "gearCfg", "gearPick", "armyTagOverride"]) if (b[k] != null) o[k] = clone(b[k]); return o; };
+  const remember = (side, u) => { G.lib[side][u.build.heroId] = { build: clone({ ...u.build, commonBuffs: { fb: false } }), fx: { ...u.cfg.fx }, v: { ...u.cfg.v }, skill: u.skill || 0 }; };
+
+  // ---------- 隊伍列 ----------
+  function teamHtml(s) {
+    return G.team[s].map((u, i) => {
+      const key = `${s ? (i + 6) % 10 : i + 1}`;
+      if (!u) return `<button type="button" class="unit ${G.sel[s] === i ? "on" : ""}" data-add="${s},${i}">${icon("", "＋")}<b>選英雄</b></button>`;
+      return `<button type="button" class="unit ${G.sel[s] === i ? "on" : ""} ${alive(u) ? "" : "dead"}" data-sel="${s},${i}" aria-pressed="${G.sel[s] === i}" title="快速鍵 ${key}">${icon(heroOf(u).icon, nameOf(u))}<b>${escapeHtml(nameOf(u))}</b><div class="hp"><i style="width:${u.cfg.H}%"></i></div><div class="hp"><i class="s" style="width:${u.cfg.S}%"></i></div></button>`;
+    }).join("");
+  }
+
+  // ---------- 目前對位 ----------
+  function sideBars(r, s, cls) {
+    const me = r.S[s], x = s === r.m ? r.base.me : r.base.foe, line = (zh, l, max) => {
+      if (!max) return "";
+      const now = Math.max(0, l.tot - l.mid);
+      return `<span>${zh}</span><b>${now < 1 ? (zh === "英雄" ? "陣亡" : "全滅") : `剩 ${pct(now / max)}`}</b><div class="bar ${cls}"><i class="was" style="width:${l.tot / max * 100}%"></i><i class="now" style="width:${now / max * 100}%"></i></div>`;
+    };
+    const c0 = me.cut0, pre = c0 ? `戰前先扣 英雄 ${c0.hero}${c0.sol ? `、士兵 ${c0.sol}` : ""}（${escapeHtml(c0.src)}）` : "", fst = me.unit.first ? `先攻${me.firstBy ? `（${escapeHtml(me.firstBy)}）` : ""}` : "";
+    return `<div><div class="sub">${cls === "m" ? "我方" : "敵方"} ${escapeHtml(me.hero.name)}${[fst, pre].filter(Boolean).map(x => `・${x}`).join("")}</div><div class="who">${line("英雄", x.hero, me.max[1])}${line("士兵", x.sol, me.max[0])}</div></div>`;
+  }
+  // 有前提的「無法反擊」「先手」：場上看到成立就按一下
+  function skillTags(sk, r, atk, who) {
+    const o = atk.skOpt || {}, first = btFirst(sk, r.S[1].job.fly), btn = (k, zh) => `<button type="button" class="btn tg ${o[k] ? "on" : ""}" style="width:auto;margin:0" aria-pressed="${!!o[k]}" data-skopt="${who},${k}">${zh}</button>`;
+    const list = [btSaysNoCounter(sk) ? btn("skNc", "這次無法反擊") : "", first === "maybe" ? btn("skFirst", "這次先手") : first === "yes" ? `<span class="sub">先手已計入</span>` : ""].join("");
+    return list ? `<div class="row">${list}</div>` : "";
+  }
+  function skillNote(sk, r) {
+    const out = ["出手方式沿用普攻，是估算"], d = String(sk.desc || "");
+    if (/(?:戰鬥|戰|攻擊|行動結束|傷害)後|行動結束時|固定傷害|恢復傷害/.test(d)) out.push("戰後效果沒算");
+    if (btReach(sk) < 2 && r.dist > 1) out.push("射程 1 格，這個距離打不到");
+    if (/直接對[^。]{0,6}(?:英雄|對方)|雙方士兵無法攻擊/.test(d)) out.push("「直接打英雄」或「士兵不能攻擊」沒算");
+    return `${out.join("；")}。<details><summary>技能說明</summary>${escapeHtml(d)}</details>`;
+  }
+  function duelHtml(me, foe) {
+    const dist = `<div class="row"><span class="sub">距離</span>${[[0, "依攻方射程"], [1, "貼身"], [2, "隔 2 格"]].map(([v, t]) => `<button type="button" class="btn tg ${G.dist === v ? "on" : ""}" aria-pressed="${G.dist === v}" data-dist="${v}">${t}</button>`).join("")}</div>`;
+    if (!alive(me) || !alive(foe)) return `<h2>選雙方各一位，就會顯示交手結果</h2><div class="sub">點上方「＋」加入英雄。賽前排好 5 對 5，場上點一下就能換對位。</div>`;
+    const card = who => {
+      const r = fight(me, foe, who), [word, cls] = r.v, atk = who ? foe : me, list = skillsFor(atk), sk = r.sk;
+      return `<article class="v"><header class="${cls}"><small>${who ? "敵方先打我" : "我先打敵方"}・${r.dist > 1 ? "隔 2 格" : "貼身"}${sk ? `・<b class="est">技能未實測</b>` : ""}</small><strong>${word}</strong><span>${riskText(r) || (r.kill >= 0.05 || r.die >= 0.05 ? `擊殺 ${pct(r.kill)}・陣亡 ${pct(r.die)}` : "")}</span></header>
+        <div><label class="skill"><span class="sub">${escapeHtml(nameOf(atk))}用</span><select data-skill="${who}" aria-label="${escapeHtml(nameOf(atk))}用的招式"><option value="0">普攻</option>${list.map(k => `<option value="${k.id}" ${sk && sk.id === k.id ? "selected" : ""}>${escapeHtml(k.name)} ×${k.mult}</option>`).join("")}</select></label>
+          ${sk ? `<div class="warn">${skillNote(sk, r)}</div>${skillTags(sk, r, atk, who)}` : ""}${sideBars(r, r.f, "f")}${sideBars(r, r.m, "m")}<button type="button" class="btn" data-apply="${who}">打完了，套用剩血</button></div></article>`;
+    };
+    return `${dist}<div class="duel">${card(0)}${card(1)}</div>`;
+  }
+
+  // ---------- 雙方狀態 ----------
+  const missing = u => SLOTS.filter(([k]) => !Number(u.build[k])).map(x => x[1]).join("、");
+  function statusHtml() {
+    const us = [0, 1].map(s => G.team[s][G.sel[s]]);
+    if (!us[0] && !us[1]) return "";
+    const tg = (s, k, zh, on, tip = "") => `<button type="button" class="btn tg ${on ? "on" : ""}" aria-pressed="${!!on}" data-tg="${s},${k}" title="${tip}">${zh}</button>`;
+    const one = (u, s) => {
+      if (!u) return `<div class="side ${s ? "foe" : ""}"></div>`;
+      const c = u.cfg, sol = SOLDIER_MAP.get(Number(u.build.soldierId)), sl = (k, zh) => `<label class="sl"><span>${zh}</span><input type="range" min="0" max="100" step="5" value="${c[k]}" data-hp="${s},${k}"><b>${Math.round(c[k])}%</b></label>`;
+      return `<div class="side ${s ? "foe" : ""}"><div class="row"><span class="name">${escapeHtml(nameOf(u))}</span><button type="button" class="btn tg" data-edit="${s}">配裝</button></div>
+        <div class="sub">${sol ? escapeHtml(sol.name) : "沒帶士兵"}${u.from === "自動" ? "・裝備是自動猜的" : ""}・被動 ${(u.build.passiveSkillIds || []).length} 個</div>${missing(u) ? `<div class="warn">${missing(u)}沒裝，結果會偏低</div>` : ""}
+        ${sl("H", "英雄")}${sol ? sl("S", "士兵") : ""}
+        <div class="row">${tg(s, "fb", "超絕", u.build.commonBuffs.fb, "攻擊、智力 +20%")}${tg(s, "buffed", "有強化", c.buffed)}${tg(s, "debuffed", "有弱化", c.debuffed)}${tg(s, "d20", "降防 20", c.deb === 20)}${tg(s, "d30", "降防 30", c.deb === 30)}${tg(s, "ally", "旁有友軍", c.ally === "1")}</div></div>`;
+    };
+    return `<h2>雙方現在的狀態</h2><div class="sides">${us.map(one).join("")}</div>${us.every(alive) ? moreHtml(us) : ""}`;
+  }
+  // 平常不用開：先後攻、校正數字、逐條加成
+  function moreHtml(us) {
+    const r = fight(us[0], us[1], 0), num = (s, k, zh, v, ph) => `<label>${zh}<input type="number" min="0" inputmode="numeric" data-num="${s},${k}" value="${v}" placeholder="${ph}"></label>`;
+    const cols = us.map((u, s) => {
+      const me = r.S[s], c = u.cfg, seen = me.panel.magic ? "mdef" : "def", unseen = me.panel.magic ? "def" : "mdef", foe = r.S[1 - s], mixed = !!foe.sol && !!foe.sol.magic !== me.panel.magic, chk = (k, zh) => `<label><input type="checkbox" data-chk="${s},${k}" ${c[k] ? "checked" : ""}>${zh}</label>`;
+      return `<div class="side ${s ? "foe" : ""}"><div class="nums">${num(s, "atk", me.b.dmgType === "magic" ? "預覽智力" : "預覽攻擊", c.fx[me.fxKey] ? Math.round(me.panel.atk * c.fx[me.fxKey]) : "", me.panel.atk)}${num(s, seen, me.panel.magic ? "預覽魔防" : "預覽防禦", c.fx[seen] ? Math.round(me.panel.def * c.fx[seen]) : "", me.panel.def)}${mixed ? num(s, unseen, me.panel.magic ? "面板防禦（對方士兵打這個）" : "面板魔防（對方士兵打這個）", c.fx[unseen] ? Math.round(me.panel.other * c.fx[unseen]) : "", me.panel.other) : ""}${num(s, "hhp", "英雄滿血", c.v.hhp || "", me.auto.hhp)}${me.solRef ? num(s, "shp", "士兵滿血", c.v.shp || "", me.auto.shp) + num(s, "sat", "士兵攻擊", c.v.sat || "", me.auto.sat) + num(s, "sdf", "士兵防禦", c.v.sdf || "", me.auto.sdf) + num(s, "smd", "士兵魔防", c.v.smd || "", me.auto.smd) + BT_GREEN.map(([k, body, z, zh]) => num(s, k, `${zh}綠字`, c.v[k] == null || c.v[k] === "" ? "" : Math.round(me.val[body] * c.v[k] / 100), Math.round(me.val[body] * computeSoldierStat(me.b, me.solRef, z).cmd.total / 100))).join("") : ""}${num(s, "shield", "護盾", c.shield || "", 0)}${num(s, "thorn", "反彈 %", c.thorn || "", 0)}${num(s, "aup", "友軍給的增傷 %", c.aup || "", 0)}${num(s, "adr", "友軍給的減傷 %", c.adr || "", 0)}${num(s, "move", "攻擊前移動格", c.move, 0)}</div>
+        <div class="conds"><label><input type="checkbox" data-chk="${s},first" ${me.firstBy ? "data-auto" : ""} ${me.unit.first ? "checked" : ""}>先攻（對方晚 3 秒出手）${me.firstBy ? `<b>${escapeHtml(me.firstBy)}</b>` : ""}</label>${chk("late", "後攻")}${chk("noHero", "英雄不出手")}${chk("noSol", "士兵不出手")}${chk("ctr2", "隔 2 格能出手")}</div>
+        <details data-cond ${condOpen ? "open" : ""}><summary>${s ? "被打時" : "主動時"}的加成與減傷（${me.conds.filter(x => x.tag === "tr" ? x.on : x.val > 0).length + me.cuts.filter(x => x.on).length} 項成立）</summary><div class="conds">${me.conds.map(x => x.tag === "tr"
+          ? `<label><input type="checkbox" data-map="${s},tr" data-id="${escapeHtml(x.id)}" ${x.on ? "checked" : ""}><span><b>${escapeHtml(x.src)}</b> ${escapeHtml(x.desc)}</span></label>`
+          : `<label><input type="number" min="0" max="${x.max}" data-map="${s},sl" data-id="${escapeHtml(x.id)}" value="${x.val}" style="width:58px"><span><b>${escapeHtml(x.src)}</b> ${escapeHtml(x.desc)}（最多 ${x.max}）</span></label>`).join("")}${me.cuts.map(x => `<label><input type="checkbox" data-map="${s},dr" data-id="${escapeHtml(x.id)}" ${x.on ? "checked" : ""}><span><b>${escapeHtml(x.name)}</b> ${x.val < 0 ? "增傷" : "減傷"} ${Math.abs(x.val)}%${x.mul ? "（獨立相乘）" : ""}：${escapeHtml(x.text)}</span></label>`).join("")}</div></details></div>`;
+    });
+    return `<details id="more" style="margin-top:12px" ${moreOpen ? "open" : ""}><summary>校正與細節（以「我先打」的情況顯示）</summary><div class="sub" style="margin:6px 0">照遊戲戰前預覽填一次，之後這位英雄都會照比例校正。改到對不上時清空就好。士兵綠字是面板右邊的指揮加成，沒練滿的英雄一定要填；留空當作練滿。</div><div class="sides">${cols.join("")}</div>${r.warn.map(w => `<div class="warn">${escapeHtml(w.replace("；例外請勾「隔 2 格能出手」", ""))}</div>`).join("")}</details>`;
+  }
+
+  // ---------- 全場對位 ----------
+  const pairs = () => { const out = []; for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) if (alive(G.team[0][i]) && alive(G.team[1][j])) out.push([i, j]); return out; };
+  function boardHtml(done) {
+    const [A, B] = G.team, list = pairs();
+    if (!list.length) return `<h2>全場對位</h2><div class="sub">雙方都有英雄後，這裡會列出每一組對位的結果。</div>`;
+    const at = (i, j, w) => done.get(`${i},${j},${w}`);
+    const rows = A.map((u, i) => alive(u) ? `<tr><th scope="row">${escapeHtml(nameOf(u))}</th>${B.map((f, j) => {
+      if (!alive(f)) return "";
+      const c = [0, 1].map(w => { const r = at(i, j, w); return r ? `<span class="${r.v[1]}">${r.v[0]}${r.sk ? "＊" : ""}</span>` : `<span>…</span>`; }).join("");
+      return `<td><button type="button" class="cell ${G.sel[0] === i && G.sel[1] === j ? "on" : ""}" data-pair="${i},${j}" aria-label="${escapeHtml(nameOf(u))}對${escapeHtml(nameOf(f))}">${c}</button></td>`;
+    }).join("")}</tr>` : "").join("");
+    const rank = w => list.map(([i, j]) => ({ i, j, r: at(i, j, w) })).filter(x => x.r).sort((x, y) => w ? x.r.score - y.r.score : y.r.score - x.r.score).filter(x => w ? x.r.score < -0.05 : x.r.score > 0.05).slice(0, 3);
+    const item = w => ({ i, j, r }) => { const m = r.base.me, left = 1 - m.hero.mid / Math.max(1, m.hero.tot), use = r.sk ? `用${escapeHtml(r.sk.name)}` : ""; return `<button type="button" class="pick" data-pair="${i},${j}"><em class="${r.v[1]}">${r.v[0]}${r.sk ? "＊" : ""}</em><span>${w ? `${escapeHtml(nameOf(B[j]))} ${use}打 ${escapeHtml(nameOf(A[i]))}` : `${escapeHtml(nameOf(A[i]))} ${use}打 ${escapeHtml(nameOf(B[j]))}`}<br><small>${m.dead >= 0.5 ? "我方會陣亡" : `我方英雄血量剩 ${pct(Math.max(0, left) * A[i].cfg.H / 100)}`}</small></span></button>`; };
+    const best = rank(0), bad = rank(1);
+    return `<div class="lists"><div><h2>最值得打</h2>${best.map(item(0)).join("") || `<div class="sub">目前沒有划算的交手</div>`}</div><div><h2>最該提防</h2>${bad.map(item(1)).join("") || `<div class="sub">目前沒有明顯威脅</div>`}</div></div>
+      <h2 style="margin-top:14px">全場對位 <span class="sub">上排我先打，下排敵方先打</span></h2><table><thead><tr><th></th>${B.map(f => alive(f) ? `<th scope="col">${escapeHtml(nameOf(f))}</th>` : "").join("")}</tr></thead><tbody>${rows}</tbody></table><div class="sub">＊ 用技能，未實測。不看走不走得到，只看打起來的結果。</div>`;
+  }
+  function runBoard() {
+    clearTimeout(timer);
+    const done = new Map(), todo = pairs().flatMap(([i, j]) => [[i, j, 0], [i, j, 1]]);
+    let shown = 0;
+    const step = () => {
+      const t0 = performance.now();
+      while (todo.length && performance.now() - t0 < 30) { const [i, j, w] = todo.shift(); done.set(`${i},${j},${w}`, fight(G.team[0][i], G.team[1][j], w)); }
+      if (!todo.length || performance.now() - shown > 250) { shown = performance.now(); keepFocus(() => { $("board").innerHTML = boardHtml(done); }); }
+      if (todo.length) timer = setTimeout(step, 0);
+    };
+    step();
+  }
+
+  // 重畫後把鍵盤焦點放回同一個控制項
+  function keepFocus(fn) {
+    const a = document.activeElement, d = a && a.dataset ? Object.entries(a.dataset) : [];
+    fn();
+    if (d.length && !a.isConnected) {
+      const t = [...document.querySelectorAll(`[data-${d[0][0]}]`)].find(x => d.every(([k, v]) => x.dataset[k] === v));
+      if (t) t.focus({ preventScroll: true });
+    }
+  }
+  function render() {
+    keepFocus(() => {
+      $("teamMe").innerHTML = teamHtml(0);
+      $("teamFoe").innerHTML = teamHtml(1);
+      $("duel").innerHTML = duelHtml(G.team[0][G.sel[0]], G.team[1][G.sel[1]]);
+      $("status").innerHTML = statusHtml();
+      $("status").hidden = !$("status").innerHTML;
+    });
+    $("undo").disabled = !past.length;
+    runBoard();
+  }
+  $("note").innerHTML = `<b>這是估算，要留餘地。</b>攻方可選普攻或單體技能，被打的一方一律用普攻反擊。技能只有倍率和加成有依據，打兵、打本體的比例沿用普攻，沒有實測過。不含範圍技能、戰後效果、「技能傷害降低」類減傷、抵擋致命和暴擊。盲測裡每下傷害有時會高估兩到四成，所以「穩殺」是指我方傷害少一成、敵方多一成仍然成立（用技能時抓兩成），不是保證。填過戰前預覽數字會準很多。
+    <label class="row" style="margin-top:8px"><input type="checkbox" id="mastery"> 計入競技精通（雙方都算滿級）</label>`;
+
+  // ---------- 選英雄、配裝 ----------
+  function openDlg(title, draw, { search = false, back = null } = {}) {
+    dlg = { draw, back };
+    $("dlgTitle").textContent = title;
+    $("dlgQ").value = "";
+    $("dlgQ").hidden = !search;
+    $("dlgBack").hidden = !back;
+    draw();
+    if (!$("dlg").open) $("dlg").showModal();
+    $("dlgList").scrollTop = 0;
+    if (search && !matchMedia("(pointer: coarse)").matches) $("dlgQ").focus();
+  }
+  function pickHero(s, i) {
+    openDlg(s ? "選敵方英雄" : "選我方英雄", () => {
+      const q = $("dlgQ").value.trim(), used = new Set(G.team[s].filter(Boolean).map(u => Number(u.build.heroId)));
+      const known = h => G.lib[s][h.id] ? 1 : 0; // 用過的排前面
+      const hs = GAME.heroes.filter(h => !used.has(h.id) && heroMatchesSavedSearch(h, q)).sort((a, b) => (b.name === q) - (a.name === q) || known(b) - known(a));
+      $("dlgList").innerHTML = hs.length ? `<div class="heroes">${hs.map(h => `<button type="button" data-hero="${s},${i},${h.id}">${icon(h.icon, h.name)}${escapeHtml(h.name)}</button>`).join("")}</div>` : `<div class="sub">找不到這位英雄，換個寫法試試。</div>`;
+    }, { search: true });
+  }
+  const infoOf = (k, id) => (k === "soldierId" ? SOLDIER_MAP : k === "resonanceId" ? RES_MAP : EQUIP_MAP).get(Number(id));
+  const textOf = (k, x) => k === "resonanceId" ? x.desc4 || x.desc2 : x.skill_desc;
+  const iconOf = (k, x) => x.icon || (k === "soldierId" ? (GAME.army_icons || {})[soldierTag(x)] : "");
+  function editUnit(s) {
+    const i = G.sel[s];
+    openDlg(`配裝：${nameOf(G.team[s][i])}`, () => {
+      const u = G.team[s][i], b = u.build, h = heroOf(u), saved = s ? [] : loadSavedBuilds().filter(x => x.build && Number(x.build.heroId) === h.id).slice(0, 6);
+      const passive = h.skills.map(id => SKILL_MAP.get(id)).filter(k => k && /\[被動\]/.test(k.desc || ""));
+      $("dlgList").innerHTML = `${h.jobs.length > 1 ? `<h3>職業</h3><div class="row">${h.jobs.map(j => `<button type="button" class="btn tg ${j.conn_id === Number(b.jobConnId) ? "on" : ""}" data-job="${j.conn_id}">${escapeHtml(j.name)}・${escapeHtml(j.army_name)}</button>`).join("")}</div>` : ""}
+        <h3>裝備和士兵</h3><div class="gear">${SLOTS.map(([k, zh]) => { const x = infoOf(k, b[k]); return `<button type="button" class="tile" data-slot="${k}">${icon(x && iconOf(k, x), x ? x.name : "＋")}<span><small>${zh}</small><b>${x ? escapeHtml(x.name) : "沒有裝"}</b></span></button>`; }).join("")}</div>
+        <div class="row" style="margin-top:10px"><button type="button" class="btn" data-auto="0">自動配：偏輸出</button><button type="button" class="btn" data-auto="1">自動配：偏耐打</button>${saved.map((x, n) => `<button type="button" class="btn" data-saved="${n}">帶入「${escapeHtml(x.title || "已儲存配置")}」</button>`).join("")}</div>
+        ${passive.length ? `<h3>帶的被動技能（最多 3 個，普攻也會生效）</h3><div class="list">${passive.map(k => { const on = (b.passiveSkillIds || []).map(Number).includes(k.id); return `<button type="button" class="tile ${on ? "on" : ""}" aria-pressed="${on}" data-psk="${k.id}">${icon(k.icon, k.name)}<span><b>${on ? "✓ " : ""}${escapeHtml(k.name)}</b><small>${escapeHtml(k.desc)}</small></span></button>`; }).join("")}</div>` : ""}
+        <h3>其他</h3><div class="row"><button type="button" class="btn" data-swaphero="${s},${i}">換成別的英雄</button><button type="button" class="btn" data-remove="${s},${i}">從隊伍移除</button></div>`;
+      dlg.edit = { s, i, saved };
+    });
+  }
+  function pickSlot(k) {
+    const { s, i } = dlg.edit, u = G.team[s][i], edit = dlg.edit;
+    openDlg(`選${SLOTS.find(x => x[0] === k)[1]}`, () => {
+      const q = $("dlgQ").value.trim();
+      const own = x => (x.hero_ids || []).length ? 1 : 0;
+      const rows = optionsFor(u, k).filter(x => !q || x.name.includes(q)).sort((a, b) => own(b) - own(a) || (b.rank || 0) - (a.rank || 0));
+      $("dlgList").innerHTML = `<div class="list">${rows.map(x => `<button type="button" class="tile ${Number(u.build[k]) === x.id ? "on" : ""}" data-use="${k},${x.id}">${icon(iconOf(k, x), x.name)}<span><b>${escapeHtml(x.name)}</b><small>${escapeHtml(textOf(k, x) || "沒有特殊效果")}</small></span></button>`).join("")}${q ? "" : `<button type="button" class="tile" data-use="${k},0">${icon("", "－")}<span><b>不帶</b></span></button>`}</div>`;
+    }, { search: true, back: () => editUnit(s) });
+    dlg.edit = edit;
+  }
+  // 改配裝後，舊的校正比例與逐條勾選就不適用
+  function setBuild(patch) {
+    const { s, i } = dlg.edit;
+    change(() => {
+      const u = G.team[s][i];
+      Object.assign(u.build, patch);
+      Object.assign(u.cfg, { fx: {}, v: {}, tr: {}, sl: {}, dr: {} });
+      u.from = "手動";
+      remember(s, u);
+    });
+    editUnit(s);
+  }
+
+  // ---------- 操作 ----------
+  const nums = t => t.split(",").map(Number);
+  document.addEventListener("click", e => {
+    const t = e.target.closest("button");
+    if (!t) { if (e.target === $("dlg")) $("dlg").close(); return; }
+    const d = t.dataset;
+    if (d.sel) { const [s, i] = nums(d.sel); change(() => { G.sel[s] = i; }, false); }
+    else if (d.pair) { change(() => { G.sel = nums(d.pair); }, false); if (matchMedia("(max-width: 860px)").matches) scrollTo({ top: 0 }); }
+    else if (d.add || d.swaphero) pickHero(...nums(d.add || d.swaphero));
+    else if (d.hero) {
+      const [s, i, id] = nums(d.hero);
+      $("dlgList").innerHTML = `<div class="sub">正在配裝…</div>`;
+      setTimeout(() => { // 先讓畫面更新，再做比較久的自動配裝
+        const u = makeUnit(s, id);
+        change(() => { G.team[s][i] = u; G.sel[s] = i; });
+        const next = G.team[s].indexOf(null);
+        if (next >= 0) pickHero(s, next); else $("dlg").close(); // 連續選滿 5 位
+      }, 20);
+    }
+    else if (d.remove) { const [s, i] = nums(d.remove); $("dlg").close(); change(() => { G.team[s][i] = null; }); }
+    else if (d.dist) change(() => { G.dist = Number(d.dist); }, false);
+    else if (d.apply) {
+      const [me, foe] = [0, 1].map(s => G.team[s][G.sel[s]]), r = fight(me, foe, Number(d.apply));
+      change(() => {
+        for (const [u, x, s] of [[me, r.base.me, r.m], [foe, r.base.foe, r.f]]) {
+          const left = (l, max) => max ? Math.max(0, Math.round((l.tot - l.mid) / max * 1000) / 10) : 0;
+          u.cfg.H = left(x.hero, r.S[s].max[1]);
+          if (r.S[s].solRef) u.cfg.S = left(x.sol, r.S[s].max[0]);
+        }
+      });
+    }
+    else if (d.tg) {
+      const [a, k] = d.tg.split(","), u = G.team[a][G.sel[a]], c = u.cfg;
+      change(() => {
+        if (k === "fb") u.build.commonBuffs = { fb: !u.build.commonBuffs.fb };
+        else if (k === "ally") c.ally = c.ally === "1" ? "0" : "1";
+        else if (k === "d20" || k === "d30") { const n = Number(k.slice(1)); c.deb = c.deb === n ? 0 : n; }
+        else c[k] = !c[k];
+      });
+    }
+    else if (d.skopt) { const [s, k] = d.skopt.split(","), u = G.team[s][G.sel[s]]; change(() => { u.skOpt = { ...(u.skOpt || {}), [k]: !(u.skOpt || {})[k] }; }); }
+    else if (d.edit) editUnit(Number(d.edit));
+    else if (d.slot) pickSlot(d.slot);
+    else if (d.use) { const [k, id] = d.use.split(","); setBuild({ [k]: Number(id), ...(k !== "soldierId" && k !== "resonanceId" ? { gearPick: {} } : {}) }); }
+    else if (d.job) {
+      const u = G.team[dlg.edit.s][dlg.edit.i], job = heroOf(u).jobs.find(j => j.conn_id === Number(d.job));
+      const x = newUnit({ ...u.build, jobConnId: job.conn_id, dmgType: jobDmgType(job) });
+      setBuild(autoGear(x));
+    }
+    else if (d.auto) { const u = G.team[dlg.edit.s][dlg.edit.i]; setBuild({ ...autoGear(u, d.auto === "1"), gearCfg: null, gearPick: null }); }
+    else if (d.saved) setBuild(slim(makeBuild(clone(dlg.edit.saved[Number(d.saved)].build))));
+    else if (d.psk) {
+      const cur = (G.team[dlg.edit.s][dlg.edit.i].build.passiveSkillIds || []).map(Number), id = Number(d.psk), top = $("dlgList").scrollTop;
+      setBuild({ passiveSkillIds: cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id].slice(-3) });
+      $("dlgList").scrollTop = top;
+    }
+    else if (t.id === "dlgClose") $("dlg").close();
+    else if (t.id === "dlgBack") dlg.back();
+    else if (t.id === "undo") { Object.assign(G, JSON.parse(past.pop())); save(); render(); }
+    else if (t.id === "newGame") change(() => {
+      for (const s of [0, 1]) for (const u of G.team[s]) if (u) { u.cfg = { ...btBlankSide(), v: u.cfg.v, fx: u.cfg.fx }; u.build.commonBuffs = { fb: false }; u.skOpt = {}; }
+    });
+    else if (t.id === "acct") $("acctFile").click();
+  });
+  $("dlgQ").addEventListener("input", () => dlg.draw());
+  document.addEventListener("change", e => {
+    const el = e.target, d = el.dataset, unit = s => G.team[s][G.sel[s]];
+    if (d.hp) { const [s, k] = d.hp.split(","); change(() => { unit(s).cfg[k] = Number(el.value); }); }
+    else if (d.chk) { const [s, k] = d.chk.split(","); change(() => { if (k === "first" && "auto" in d) { unit(s).cfg.first = false; unit(s).cfg.noFirst = !el.checked; } else unit(s).cfg[k] = el.checked; }); }
+    else if (d.map) { const [s, k] = d.map.split(","); change(() => { unit(s).cfg[k][d.id] = k === "sl" ? Number(el.value) || 0 : el.checked; }); }
+    else if (d.skill) { const s = Number(d.skill), u = unit(s); change(() => { u.skill = Number(el.value) || 0; u.skOpt = {}; remember(s, u); }); }
+    else if (d.num) {
+      const [s, k] = d.num.split(","), u = unit(s), v = Math.max(0, Number(el.value) || 0), me = fight(unit(0), unit(1), 0).S[s];
+      change(() => {
+        const green = BT_GREEN.find(g => g[0] === k);
+        if (green) { if (el.value.trim() !== "" && me.val[green[1]]) u.cfg.v[k] = v / me.val[green[1]] * 100; else delete u.cfg.v[k]; } // 0 也算有填：完全沒有指揮
+        else if (/^(?:hhp|shp|sat|sdf|smd)$/.test(k)) { if (v) u.cfg.v[k] = v; else delete u.cfg.v[k]; }
+        else if (k === "atk" || k === "def" || k === "mdef") { const base = k === "atk" ? me.panel.atk : (k === "mdef") === me.panel.magic ? me.panel.def : me.panel.other; const key = k === "atk" ? me.fxKey : k; if (v && base) u.cfg.fx[key] = v / base; else delete u.cfg.fx[key]; }
+        else u.cfg[k] = v;
+        remember(s, u);
+      });
+    }
+    else if (el.id === "mastery") change(() => { G.mastery = el.checked; }, false);
+    else if (el.id === "acctFile") {
+      const f = el.files[0];
+      el.value = "";
+      if (f) f.text().then(text => {
+        const a = JSON.parse(text);
+        if (!a || a.format !== "langrisser-account" || !Array.isArray(a.heroes)) throw new Error("這不是帳號匯出檔");
+        localStorage.setItem(ACCOUNT_KEY, JSON.stringify(a));
+        change(() => {
+          G.lib[0] = {};
+          G.team[0] = G.team[0].map(u => u && makeUnit(0, Number(u.build.heroId)));
+        });
+        $("acct").textContent = `已匯入 ${a.heroes.length} 位英雄`;
+      }).catch(err => { $("acct").textContent = "匯入失敗，請選 account_export.json"; console.warn(err); });
+    }
+  });
+  // 拖血條時只更新旁邊的數字，放開才重算
+  document.addEventListener("input", e => { if (e.target.dataset.hp) e.target.nextElementSibling.textContent = `${e.target.value}%`; });
+  document.addEventListener("toggle", e => { if (e.target.id === "more") moreOpen = e.target.open; else if (e.target.dataset && e.target.dataset.cond != null) condOpen = e.target.open; }, true);
+  // 快速鍵：1–5 選我方，6–0 選敵方
+  document.addEventListener("keydown", e => {
+    if (!/^\d$/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey || $("dlg").open || (e.target.matches && e.target.matches("input:not([type=range]):not([type=checkbox]), select"))) return;
+    const n = (Number(e.key) + 9) % 10, s = n > 4 ? 1 : 0;
+    if (G.team[s][n % 5]) change(() => { G.sel[s] = n % 5; }, false);
+  });
+
+  if (!GAME || !GAME.attack_moves) { $("duel").textContent = "檔案內的遊戲資料太舊，請重新執行「更新遊戲資料」。"; return; }
+  indexGameData(GAME);
+  solCfg = { level: 70, army: {}, unit: {}, ult: {}, cov: {}, actual: {} }; // 雙方士兵科技都以滿級計
+  try {
+    const o = JSON.parse(localStorage.getItem(KEY));
+    if (o && Array.isArray(o.team)) {
+      const fix = u => u && u.build && HERO_MAP.has(Number(u.build.heroId)) ? { ...u, cfg: { ...btBlankSide(), ...u.cfg } } : null;
+      G = { ...G, ...o, team: [0, 1].map(s => Array.from({ length: 5 }, (_, i) => fix((o.team[s] || [])[i]))) };
+    }
+  } catch {}
+  $("mastery").checked = G.mastery;
+  render();
+})();
+</script>
+</body>
+</html>

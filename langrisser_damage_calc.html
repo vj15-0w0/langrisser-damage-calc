@@ -1299,8 +1299,6 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
 @media (max-width: 600px) {
   .ocr-preview-wrap, .ocr-dual-slots { grid-template-columns: 1fr; }
 }
-  .page-nav .nav-link { display: inline-flex; align-items: center; padding: 6px 12px; border: 1px solid var(--line); border-radius: 9px; color: var(--ink-2); text-decoration: none; font-size: 13px; font-weight: 600; }
-  .page-nav .nav-link:hover { color: var(--ink); border-color: var(--accent); }
 </style>
 </head>
 <body>
@@ -1321,7 +1319,6 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       <button class="ghost" data-page="pageProfile">🛠️ 帳號養成</button>
       <button class="ghost" data-page="pageSaved">📦 已儲存配置 <span id="savedBuildsBadge"></span></button>
       <button class="ghost" data-page="pageGear">🎒 個人裝備庫</button>
-      <a class="nav-link" href="pvp.html">🆚 PVP 戰場速判</a>
     </div>
     <div class="seg" id="layoutModeSeg" title="切換版面配置：左右雙欄工作台 或 Simple/Pro 上下並排（配裝卡片並排、圖表在下方）">
       <button type="button" data-layout="split" class="active">◫ 左右工作台</button>
@@ -1351,10 +1348,6 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       <section class="card">
         <div class="card-head" style="margin-bottom:8px">
           <div class="card-title">🛡️ 目標敵人 <span class="badge" id="effDefHint" style="font-family:var(--mono);font-weight:600">強化+地形後：—</span></div>
-          <div class="seg" id="arenaModeSeg" title="競技模式會在 (1+強化比率)×(白字+綠字) 之後額外加上競技精通數值">
-            <button data-arena="0" class="active">PVE</button>
-            <button data-arena="1">PVP +競技</button>
-          </div>
         </div>
 
         <div class="field">
@@ -1718,7 +1711,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       <!-- 2. 鑄紋與精通石 -->
       <div class="card" style="background:var(--surface-2)">
         <div class="card-head" style="margin-bottom:8px">
-          <div class="card-title">🔰 鑄紋 &amp; 💎 精通石（一般／競技分開）</div>
+          <div class="card-title">🔰 鑄紋 &amp; 💎 精通石</div>
           <div style="display:flex;gap:4px">
             <button class="sm primary" id="btnCastMax">鑄紋滿</button>
             <button class="sm primary" id="btnMasteryMax">精通滿</button>
@@ -1750,16 +1743,6 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
           <div class="field">
             <label>一般精通 技巧 (+) <span class="hint">滿 50</span></label>
             <input type="number" id="profMasteryDex" value="50" min="0" max="50" step="5">
-          </div>
-        </div>
-        <div class="picker-row">
-          <div class="field">
-            <label>競技精通 攻擊 (+) <span class="hint">乘完後加，滿 60</span></label>
-            <input type="number" id="profArenaAtk" value="60" step="5">
-          </div>
-          <div class="field">
-            <label>競技精通 智力 (+) <span class="hint">乘完後加，滿 60</span></label>
-            <input type="number" id="profArenaMag" value="60" step="5">
           </div>
         </div>
       </div>
@@ -1799,11 +1782,6 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
               <td>一般精通 <span class="hint">（4部位合計滿 60）</span></td>
               <td><input type="number" id="profMasteryDf" step="5" value="60"></td>
               <td><input type="number" id="profMasteryMdf" step="5" value="60"></td>
-            </tr>
-            <tr>
-              <td>競技精通 <span class="hint">（競技模式乘完後加，滿 45）</span></td>
-              <td><input type="number" id="profArenaDf" step="5" value="45"></td>
-              <td><input type="number" id="profArenaMdf" step="5" value="45"></td>
             </tr>
             <tr>
               <td>自訂鑄紋 <span class="hint">（封頂 90，開啟自動滿級時讀拆包）</span></td>
@@ -1968,7 +1946,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
           <b>精確計算結構：</b><br>
           <code>白字 = Lv70(星數) × (1 + 5小心+大心30% + SP第二階段5%) + 職業精通 + 心之羈絆固定值</code><br>
           <code>綠字 = 裝備白值 + 白字 × (附魔2件% + 4部位附魔%) + 附魔+值 + 鑄紋 + 一般精通 + 神契 + 聖鏡</code><br>
-          <code>最終攻智 = (1 + 強化比率) × (白字 + 綠字) + [競技模式時 + 競技精通]</code>
+          <code>最終攻智 = (1 + 強化比率) × (白字 + 綠字)</code>
         </div>
       </div>
     </div>
@@ -2271,7 +2249,6 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       dfPct: 45, dfFlat: 0,
       mdfPct: 45, mdfFlat: 0,
       masteryDf: 60, masteryMdf: 60,
-      arenaDf: 45, arenaMdf: 45,
       castDf: 90, castMdf: 90,
     };
     if (src && typeof src === "object") {
@@ -2297,8 +2274,6 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       masteryAtk: 80,
       masteryMag: 80,
       masteryDex: 50,
-      arenaAtk: 60,
-      arenaMag: 60,
       defGear: defaultDefGear(),
       dawnBuffs: buildDefaultDawnBuffs(false),
     };
@@ -2312,7 +2287,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       });
     }
     if (src.castAutoMax != null) base.castAutoMax = !!src.castAutoMax;
-    ["castAtk", "castMag", "masteryAtk", "masteryMag", "masteryDex", "arenaAtk", "arenaMag"].forEach(k => {
+    ["castAtk", "castMag", "masteryAtk", "masteryMag", "masteryDex"].forEach(k => {
       if (src[k] != null) base[k] = Number(src[k]) || 0;
     });
     const rawDef = src.defGear || src.defStats;
@@ -2352,7 +2327,6 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     schemaVersion: 3,
     dmgMode: "normal",
     includeSoldier: false, // 傷害試算的總值是否加上士兵傷害
-    arenaMode: false,
     syncAllConditions: false,
     activeBuildIdx: 0,
     defender: { def: 750, defBuff: 0, defDebuff: 0, specialDefDebuff: 0, vuln15: false, vulnCrit25: false, armyTag: 0, terrain: 0, drGen: 0, drMul: 0 },
@@ -2640,12 +2614,6 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     return computeProfileGreenDetail(b).total;
   }
 
-  function getArenaMasteryAdd(b) {
-    if (!state.arenaMode) return 0;
-    const g = getBuildGearCfg(b);
-    return b.dmgType === "magic" ? Number(g.arenaMag || 0) : Number(g.arenaAtk || 0);
-  }
-
   // ---------------- Trigger & Heart Fetter Auto-Parser ----------------
   function parseEffectsFromClause(clause, dmgType) {
     const effs = [];
@@ -2740,6 +2708,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
 
   function applyTypedStatEffect(bonus, stat, val, dmgType, srcLabel = "", buffSubType = 0) {
     if (!val) return;
+    if (bonus.hitsMagic && /^dmg(?:Phys|Mag)$|^(?:special)?M?m?[dD]efDebuff$/.test(stat)) dmgType = "magic"; // 增傷、破防看「視為」哪種傷害，攻智加成仍看本身
     const add = (key) => {
       if (buffSubType && bonus._stBuckets) {
         const bKey = `${buffSubType}|${key}`;
@@ -2829,7 +2798,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       if (!eq) continue;
       if (eq.stats && eq.stats["PropertyModifyType_Hero1_DEXAdd"]) dexEq += eq.stats["PropertyModifyType_Hero1_DEXAdd"].max || 0;
       for (const p of eq.skill_props || []) {
-        if ((p.prop_code || "").endsWith("DEXMul")) dexMul += (p.value || 0) / 100;
+        if (/DEXMul$|Hero2_AllMul$/.test(p.prop_code || "")) dexMul += (p.value || 0) / 100;
       }
     }
     const resForDex = RES_MAP.get(Number(b.resonanceId));
@@ -3165,10 +3134,6 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     }
 
     const sliders = [...sliderMap.values()];
-    if (battleRole) {
-      const fit = x => fitsBattleRole([x.label, x.desc, ...(x.descs || [])].filter(Boolean).join("，"));
-      return { passives: passives.filter(fit), conditions: markDefaultTriggers(b, conditions.filter(fit), sliders.filter(fit)), sliders: sliders.filter(fit) };
-    }
     return { passives, conditions: markDefaultTriggers(b, conditions, sliders), sliders };
   }
 
@@ -3193,30 +3158,17 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     return job && sol ? Number(job.army_id) !== Number(sol.army_id) : null;
   }
 
-  // 完整部隊交戰時的身分："atk" 主動攻擊、"def" 被攻擊；其他頁面是空字串，不影響計算
-  let battleRole = "";
-  const BT_PLACE_RX = /水中|樹林|草地|山地|沙漠|洞穴|「天空」|處於\[?天空/; // 地形預設不成立，除非使用者自己勾過
-  function fitsBattleRole(text) {
-    const t = String(text || ""), active = /主動(?:攻擊|進入|進戰|戰鬥)/.test(t);
-    const passive = /被(?!動)[^，。]{0,14}攻擊|遭受攻擊|受到攻擊|反擊(?:時|傷害)/.test(t);
-    if (battleRole === "atk") return active || !passive;
-    if (battleRole === "def") return !active && !/每?移動\d*[一\d]?格|進入戰鬥前移動|攻擊前每移動/.test(t);
-    return true;
-  }
-
   // 主動攻擊、我方滿血的前提下，這個條件是否該預設觸發
   function isOffenseDefault(b, text, effects) {
     const t = String(text || "");
-    if (battleRole && (!fitsBattleRole(t) || BT_PLACE_RX.test(t))) return false;
-    if (battleRole !== "def" && /被(?!動)[^，。]{0,14}攻擊|遭受攻擊|受到攻擊/.test(t) && !/主動/.test(t)) return false;
-    if ((battleRole === "def" ? /護衛友軍時/ : /反擊(?:時|傷害)|護衛友軍時/).test(t) && !/主動/.test(t)) return false;
+    if (/被(?!動)[^，。]{0,14}攻擊|遭受攻擊|受到攻擊/.test(t) && !/主動/.test(t)) return false;
+    if (/反擊(?:時|傷害)|護衛友軍時/.test(t) && !/主動/.test(t)) return false;
     if ((effects || []).length && effects.every(e => Number(e.val ?? e.per) < 0) && !/^主動進入戰鬥時/.test(t)) return false;
     if (/普通攻擊(?:）|傷害)/.test(t) && Number(b.skillId)) return false;
     if (/使用技能(?:攻擊|進戰)|（技能攻擊）/.test(t) && !Number(b.skillId)) return false;
     if (/士兵生命(?:低於|小於)|百分比高於本部隊/.test(t)) return false;
     if (/^自身為\[?混合部隊/.test(t)) return isMixedTroop(b) === true;
     if (/^\[4件\]暴擊時/.test(t) && state.dmgMode === "normal") return false;
-    if (/非玩家|非競技/.test(t) && state.arenaMode) return false;
     const dTag = Number(state.defender.armyTag) || 0;
     // 屠龍勳章、審判魔符、真十字架這類限定目標兵種的裝備：沒指定敵方兵種就不算，指定且符合才觸發
     if (!dTag && /^與「[^」]+」戰鬥時/.test(t)) return false;
@@ -3244,7 +3196,8 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       return false;
     };
     const out = conditions.map(c => /^(裝備|共鳴|士兵):/.test(c.src || "")
-      ? Object.assign({}, c, { defOn: isOffenseDefault(b, c.desc, c.effects) && !clash(String(c.desc || "")) }) : c);
+      ? Object.assign({}, c, { defOn: isOffenseDefault(b, c.desc, c.effects) && !clash(String(c.desc || "")) })
+      : c.always && !c.lockedStar6 ? Object.assign({}, c, { defOn: true }) : c); // 拆包沒有任何條件：一定成立
     for (const sl of sliders) {
       if (sl._defMax && isOffenseDefault(b, sl.descs.join(" "), sl.effects)) sl.defVal = Math.min(sl.max, sl._defMax);
       delete sl._defMax;
@@ -3268,7 +3221,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const bonus = {
       buffPct: 0, restrain: 0, dexPct: 0, dmgGen: 0, dmgSkill: 0, dmgSkillAoe: 0, dmgSkillSingle: 0, critDmg: 0, critRate: 0, defIgnore: 0, defDebuff: 0, specialDefDebuff: 0, enemyRestrainDef: 0, multAdd: 0, critOverflowCap: 0,
       sources: { buffPct: [], restrain: [], dexPct: [], dmgGen: [], dmgSkill: [], dmgSkillAoe: [], dmgSkillSingle: [], critDmg: [], critRate: [], defIgnore: [], defDebuff: [], specialDefDebuff: [], enemyRestrainDef: [], multAdd: [] },
-      _stBuckets: new Map(),
+      _stBuckets: new Map(), hitsMagic: hitsMagic(b),
     };
     const isAllStatOrDex = (txt) => /全屬性|除生命外|技巧/.test(String(txt || "")) && !/士兵全屬性/.test(String(txt || ""));
     const dexSubTypeFor = (st) => (st === 10001 ? 10004 : (st === 1100 ? 1400 : 0));
@@ -3311,7 +3264,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         for (const e of c.effects || []) {
           if (c.fbGroup && !isFbEffectLive(b, e)) continue;
           const eSt = c.fbGroup ? 0 : e.buffSubType || 0;
-          applyTypedStatEffect(bonus, skillStatOf(e, c.desc || ""), e.val, b.dmgType, cSrcLabel, eSt);
+          applyTypedStatEffect(bonus, skillStatOf(e, c.desc || ""), e.val * (b.fxPart?.[c.id] ?? 1), b.dmgType, cSrcLabel, eSt);
           if (e.stat === "buffPct" && (cAllDex || isAllStatOrDex(e.label))) {
             applyTypedStatEffect(bonus, "dexPct", e.val, b.dmgType, cSrcLabel, dexSubTypeFor(eSt));
           }
@@ -3509,15 +3462,13 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       const altBn = getBonusFromChecklists(altBuild);
       const manualPct = Math.round((Number(b.buffPct || 0) + Number(b.convBuffPct || 0)) * 10) / 10;
       const boostPct = Math.round((altEquipPct + (altBn.buffPct || 0) + manualPct) * 10) / 10;
-      const gCfg = getBuildGearCfg(b);
-      const arenaAdd = state.arenaMode ? Number(statKey === "Magic" ? gCfg.arenaMag : gCfg.arenaAtk || 0) : 0;
-      const finalVal = entry * (1 + boostPct / 100) + arenaAdd;
+      const finalVal = entry * (1 + boostPct / 100);
       const bParts = [];
       if (altEquipPct) bParts.push(`裝備共鳴+${altEquipPct}%`);
       if (altBn.buffPct) bParts.push(`狀態/天賦+${Math.round(altBn.buffPct * 10) / 10}%`);
       if (manualPct) bParts.push(`手填${manualPct > 0 ? "+" : ""}${manualPct}%`);
       return {
-        statKey, white, green, entry, boostPct, arenaAdd, final: finalVal,
+        statKey, white, green, entry, boostPct, final: finalVal,
         useProfile: useProf, isOverride: isOv,
         detail: useProf ? greenDet : null,
         boostDesc: bParts.length ? bParts.join("+") : "0%",
@@ -3538,11 +3489,16 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       const eq = EQUIP_MAP.get(Number(eid));
       if (!eq) continue;
       if (eq.stats && eq.stats[addCode]) eqFlat += Number(eq.stats[addCode].max || 0);
+      let propDef = 0;
       for (const sp of (eq.skill_props || [])) {
-        if (sp.prop_code === mulCode1 || sp.prop_code === mulCode2) {
-          eqDefPct += (sp.value || 0) / 100;
-        }
+        if (sp.prop_code === mulCode1 || sp.prop_code === mulCode2 || /Hero2_AllMul$/.test(sp.prop_code || "")) propDef += (sp.value || 0) / 100;
       }
+      // 有前提的防禦（被攻擊時、血量門檻…）只算成立的；計算器固定是主動方，「被攻擊時」不算
+      const off = e => e.if.some(c => c[0] === "role" && c[1] === 2);
+      const cond = (((GAME.battle_fx || {}).equips || {})[eq.id] || []).filter(e => e.w === "h" && e.k === (isMdf ? "mdf" : "df") && e.max == null && e.move == null && e.if.length);
+      const sum = list => list.reduce((n, e) => n + e.v, 0);
+      const flat = cond.filter(e => e.fmove == null); // 對手每移動 1 格的防禦不算
+      eqDefPct += Math.max(0, propDef - sum(flat)) + sum(flat.filter(e => !off(e)));
     }
     const resObj = RES_MAP.get(Number(b.resonanceId));
     let res2Pct = 0;
@@ -3587,8 +3543,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const manualBoostPct = Math.round((Number(isMdf ? (b.mdfManualBuffPct || 0) : (b.dfManualBuffPct || 0)) + Number(b.convBuffPct || 0)) * 10) / 10;
     const autoBoostPct = Math.round((fbDefPct + cmdDefPct + eqDefPct + res4Pct + allStatPct) * 10) / 10;
     const boostPct = Math.round((autoBoostPct + manualBoostPct) * 10) / 10;
-    const arenaAdd = state.arenaMode ? Number(isMdf ? ds.arenaMdf : ds.arenaDf) || 0 : 0;
-    const finalVal = entry * (1 + boostPct / 100) + arenaAdd;
+    const finalVal = entry * (1 + boostPct / 100);
     const autoParts = [];
     if (fbDefPct) autoParts.push(`超絕${isMdf ? "魔防" : "防禦"}+${fbDefPct}%`);
     if (cmdDefPct) autoParts.push(`${isMdf ? "魔防指揮" : "防禦指揮"}+${cmdDefPct}%`);
@@ -3598,7 +3553,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const bParts = [...autoParts];
     if (manualBoostPct) bParts.push(`手填${manualBoostPct > 0 ? "+" : ""}${manualBoostPct}%`);
     return {
-      statKey, white, green, entry, boostPct, autoBoostPct, manualBoostPct, autoParts, arenaAdd, final: finalVal,
+      statKey, white, green, entry, boostPct, autoBoostPct, manualBoostPct, autoParts, final: finalVal,
       useProfile: useProf, isOverride: isOv,
       detail: useProf ? { eqFlat, res2Pct, enPctTotal, enFromPct, enFlat, castVal, masVal: masteryVal, covVal, mirVal: mirrorVal } : null,
       boostDesc: bParts.length ? bParts.join("+") : "0%",
@@ -3620,7 +3575,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const bn = bonus || getBonusFromChecklists(b);
     const entry = getEntryWhite(b);
     const mult = 1 + 0.01 * (Number(b.equipPct || 0) + Number(b.buffPct || 0) + bn.buffPct);
-    const baseFinal = entry * mult + getArenaMasteryAdd(b);
+    const baseFinal = entry * mult;
     const convs = getActiveStatConversions(b);
     if (!convs.length) {
       return { final: baseFinal, baseFinal, convs: [], hasReplace: false, items: [] };
@@ -3649,7 +3604,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         ? `進場 <b>${fmt(it.aux.entry)}</b> <span style="color:var(--ink-3)">(手填覆寫)</span>`
         : `白字 <b>${fmt(it.aux.white)}</b> + 綠字 <b>${fmt(it.aux.green)}</b>${detTag(it.aux.detail)}${smInheritTag}`;
       const boostTip = it.aux.boostPct ? ` title="${escapeHtml(it.aux.boostDesc)}"` : "";
-      return `<div>${statTag(STAT_LABEL_ZH[it.conv.src] || it.conv.src)} ${basePart} → <span${boostTip}>×${(1 + it.aux.boostPct / 100).toFixed(2)}</span>${it.aux.arenaAdd ? ` + 競技<b>${it.aux.arenaAdd}</b>` : ""} = <b>${fmt(it.aux.final, 1)}</b> × ${it.conv.ratio} = <b>${fmt(it.contrib, 1)}</b> <span style="color:var(--ink-3)">（${escapeHtml(it.conv.srcName || "轉換")}）</span></div>`;
+      return `<div>${statTag(STAT_LABEL_ZH[it.conv.src] || it.conv.src)} ${basePart} → <span${boostTip}>×${(1 + it.aux.boostPct / 100).toFixed(2)}</span> = <b>${fmt(it.aux.final, 1)}</b> × ${it.conv.ratio} = <b>${fmt(it.contrib, 1)}</b> <span style="color:var(--ink-3)">（${escapeHtml(it.conv.srcName || "轉換")}）</span></div>`;
     });
     if (fsDet.hasReplace && fsDet.items.length) {
       srcLines.push(`<div style="margin-top:2px;color:var(--ink-2)">${fsDet.items.length > 1 ? "轉換合計" : ""}最終${dstLbl} = <span class="hl">${fmt(res.finalStat, 1)}</span> <span style="color:var(--ink-3)">(原${dstLbl}已由 -500% 取代)</span></div>`);
@@ -3659,15 +3614,14 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const effGreen = b.useProfile ? computeProfileGreenForBuild(b) : Number(b.greenStat || 0);
     const gDetail = b.useProfile ? computeProfileGreenDetail(b) : null;
     const totalBoostPct = Number(b.equipPct || 0) + Number(b.buffPct || 0) + (bn.buffPct || 0);
-    const arenaAdd = getArenaMasteryAdd(b);
     const hasAddConv = fsDet.items.length > 0;
     const mainStat = b.overrideBase
-      ? `進場白字 <b>${fmt(entryW)}</b> × (1 + ${totalBoostPct}%)${arenaAdd ? ` + 競技精通 <b>${arenaAdd}</b>` : ""}`
-      : `白字 <b>${fmt(b.baseWhite)}</b> + 綠字 <b>${fmt(effGreen)}</b>${detTag(gDetail)}${smInheritTag} → ×${(1 + totalBoostPct / 100).toFixed(2)}${arenaAdd ? ` + 競技<b>${arenaAdd}</b>` : ""}`;
+      ? `進場白字 <b>${fmt(entryW)}</b> × (1 + ${totalBoostPct}%)`
+      : `白字 <b>${fmt(b.baseWhite)}</b> + 綠字 <b>${fmt(effGreen)}</b>${detTag(gDetail)}${smInheritTag} → ×${(1 + totalBoostPct / 100).toFixed(2)}`;
     const altKey = b.dmgType === "magic" ? "AT" : "Magic";
     const idle = isHybridBuild(b) && !fsDet.items.some(it => it.conv.src === altKey) ? computeAuxStat(b, altKey, bn) : null;
     const idleLine = idle
-      ? `<div>${statTag(STAT_LABEL_ZH[altKey])} ${idle.isOverride ? `進場 <b>${fmt(idle.entry)}</b> <span style="color:var(--ink-3)">(手填覆寫)</span>` : `白字 <b>${fmt(idle.white)}</b> + 綠字 <b>${fmt(idle.green)}</b>${detTag(idle.detail)}`} → ×${(1 + idle.boostPct / 100).toFixed(2)}${idle.arenaAdd ? ` + 競技<b>${idle.arenaAdd}</b>` : ""} = <b>${fmt(idle.final, 1)}</b> <span style="color:var(--ink-3)">（目前技能不轉換，未計入傷害）</span></div>` : "";
+      ? `<div>${statTag(STAT_LABEL_ZH[altKey])} ${idle.isOverride ? `進場 <b>${fmt(idle.entry)}</b> <span style="color:var(--ink-3)">(手填覆寫)</span>` : `白字 <b>${fmt(idle.white)}</b> + 綠字 <b>${fmt(idle.green)}</b>${detTag(idle.detail)}`} → ×${(1 + idle.boostPct / 100).toFixed(2)} = <b>${fmt(idle.final, 1)}</b> <span style="color:var(--ink-3)">（目前技能不轉換，未計入傷害）</span></div>` : "";
     if (!hasAddConv) {
       const only = `${mainStat} = <span class="hl">${fmt(res.finalStat, 1)}</span>`;
       return idle ? `<div>${statTag(dstLbl)} ${only}</div>${idleLine}` : only;
@@ -3676,9 +3630,9 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       + `<div style="margin-top:2px;color:var(--ink-2)">最終${dstLbl} = ${dstLbl} <b>${fmt(fsDet.baseFinal, 1)}</b>${fsDet.items.map(it => ` + ${STAT_LABEL_ZH[it.conv.src] || it.conv.src}轉換 <b>${fmt(it.contrib, 1)}</b>`).join("")} = <span class="hl">${fmt(res.finalStat, 1)}</span></div>`;
   }
 
-  // 士兵特性裡連英雄也有的克制。PVP 頁在 btHeroHit 自己算，這裡不重複
+  // 士兵特性裡連英雄也有的克制
   function getSoldierGivenRestrain(b) {
-    return !battleRole && Number(b.soldierId) === SP_EXORCIST && (GAME.army_tags || {})[Number(state.defender.armyTag)] === "魔物" ? 30 : 0;
+    return Number(b.soldierId) === SP_EXORCIST && (GAME.army_tags || {})[Number(state.defender.armyTag)] === "魔物" ? 30 : 0;
   }
 
   function getFinalStat(b, bonus = null) {
@@ -3728,8 +3682,15 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     return buffMult * terrMult;
   }
 
+  // 「此次傷害視為魔法傷害」：仍用攻擊，但打對手魔防、吃魔法減傷（電流劍、騎槍炮）；閃煌要看對手防禦是否高於魔防
+  function hitsMagic(b) {
+    if (!b || b.dmgType === "magic") return !!b;
+    const am = (SKILL_MAP.get(Number(b.skillId)) || {}).as_magic, d = state.defender;
+    return am === "higher" ? !!(d && d.splitDef) && Number(d.def) > Number(d.mdef ?? d.def) : !!am;
+  }
+
   function getTargetBaseDef(b, defObj = state.defender) {
-    if (defObj && defObj.splitDef && b && b.dmgType === "magic") {
+    if (defObj && defObj.splitDef && hitsMagic(b)) {
       return Number(defObj.mdef ?? defObj.def ?? 0);
     }
     return Number((defObj && defObj.def) || 0);
@@ -3855,7 +3816,8 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
 
     for (const p of eq.skill_props || []) {
       const code = p.prop_code || "";
-      if (code.includes("Recv")) continue; // 「遭受…降低」是防禦效果，不是自身的暴擊率或範圍傷害
+      if (code.includes("Recv") || code.includes("_Soldier")) continue; // 「遭受…降低」是防禦效果；給士兵的由士兵計算收
+      if (code.endsWith("Hero2_AllMul")) { statPct += p.value / 100; continue; } // 全屬性
       const kind = code.includes("CriticalDamage") ? "critDmg" : code.includes("CriticalRate") ? "critRate"
         : code.includes("BFSkillDmgMul") ? "dmgSkillAoe" : code.includes("SkillDmgMul") ? "dmgSkill"
         : /(?:ATMul|MagicMul)$/.test(code) ? "stat" : "";
@@ -3959,7 +3921,8 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     if (resObj && b.resonanceActive && resObj.name === "閃電") {
       list.push({ kind: "relation_mod", atk_pct: 0.1, mag_pct: 0.1, is_passive: true });
     }
-    return list;
+    const selfTag = Number(b.armyTagOverride) || (curJob ? curJob.army_tag : 0);
+    return list.filter(r => !r.self_tag || r.self_tag === selfTag);
   }
 
   function computeClassCounterPct(b, defArmyTag = state.defender.armyTag) {
@@ -4252,7 +4215,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const bn = res.bn || {};
     const srcs = bn.sources || {};
     const statLabel = b.dmgType === "magic" ? "智力" : "攻擊";
-    const defLabel = b.dmgType === "magic" ? "魔防" : "防禦";
+    const defLabel = hitsMagic(b) ? "魔防" : "防禦";
     const diff = Math.max(0, res.effAtk - res.effDef);
     const vulnAdd = defObj.vuln15 ? 15 : 0;
     const totalGenPct = Math.round(((Number(b.dmgGen) || 0) + (bn.dmgGen || 0) + vulnAdd - Number(defObj.drGen || 0)) * 10) / 10;
@@ -4293,7 +4256,6 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const entryW = getEntryWhite(b);
     const totalBoost = Math.round(((Number(b.equipPct) || 0) + (Number(b.buffPct) || 0) + (bn.buffPct || 0)) * 10) / 10;
     const boostSrc = joinSrc(srcs.buffPct, Number(b.buffPct) || 0, Number(b.equipPct) ? [`裝備技能+${b.equipPct}%`] : []);
-    const arenaAdd = getArenaMasteryAdd(b);
     const gazeCnt = getGazeCounterBonus(b);
     const cntTotal = (Number(b.classCounter) || 0) + (Number(b.skillCounter) || 0) + gazeCnt + bn.restrain;
     const cntSrc = [...(gazeCnt ? ["含幽瞳+10%"] : []), ...((srcs || {}).restrain || [])].join(" + ");
@@ -4332,16 +4294,16 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const erDef = bn.enemyRestrainDef || 0;
     const erSrc = joinSrc(srcs.enemyRestrainDef, 0);
     const fsDet = getFinalStatDetail(b, bn);
-    let step1Html = `進場白字 ${fmt(entryW)} × (1 + ${totalBoost}% [<span class="f-src">${escapeHtml(boostSrc)}</span>])${arenaAdd ? ` + 競技精通 ${arenaAdd}` : ""} = <b>${fmt(res.finalStat, 1)}</b>`;
+    let step1Html = `進場白字 ${fmt(entryW)} × (1 + ${totalBoost}% [<span class="f-src">${escapeHtml(boostSrc)}</span>]) = <b>${fmt(res.finalStat, 1)}</b>`;
     if (fsDet.convs.length) {
       const convExprs = fsDet.items.map(it => {
         const sLbl = STAT_LABEL_ZH[it.conv.src] || it.conv.src;
-        return `${sLbl} ${fmt(it.aux.entry, 0)}×(1+${it.aux.boostPct}% [${escapeHtml(it.aux.boostDesc)}])${it.aux.arenaAdd ? `+競技${it.aux.arenaAdd}` : ""} = ${fmt(it.aux.final, 1)} × ${it.conv.ratio}`;
+        return `${sLbl} ${fmt(it.aux.entry, 0)}×(1+${it.aux.boostPct}% [${escapeHtml(it.aux.boostDesc)}]) = ${fmt(it.aux.final, 1)} × ${it.conv.ratio}`;
       }).join(" + ");
       if (fsDet.hasReplace) {
         step1Html = `<span class="f-src">【屬性替換】</span> ${convExprs} = <b>${fmt(res.finalStat, 1)}</b>（取代原${statLabel} ${fmt(fsDet.baseFinal, 1)}）`;
       } else {
-        step1Html = `基礎${statLabel} ${fmt(entryW)}×(1+${totalBoost}% [<span class="f-src">${escapeHtml(boostSrc)}</span>])${arenaAdd ? `+競技${arenaAdd}` : ""} = ${fmt(fsDet.baseFinal, 1)} + <span class="f-src">【屬性附加】</span> (${convExprs}) = <b>${fmt(res.finalStat, 1)}</b>`;
+        step1Html = `基礎${statLabel} ${fmt(entryW)}×(1+${totalBoost}% [<span class="f-src">${escapeHtml(boostSrc)}</span>]) = ${fmt(fsDet.baseFinal, 1)} + <span class="f-src">【屬性附加】</span> (${convExprs}) = <b>${fmt(res.finalStat, 1)}</b>`;
       }
     }
     const detailHtml = `
@@ -6682,15 +6644,6 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     });
   });
 
-  document.querySelectorAll("#arenaModeSeg button").forEach(btn => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll("#arenaModeSeg button").forEach(x => x.classList.remove("active"));
-      btn.classList.add("active");
-      state.arenaMode = btn.dataset.arena === "1";
-      renderAll();
-    });
-  });
-
   function syncDmgModeUI() {
     document.querySelectorAll("#dmgModeSeg button, #dmgModeSegBottom button").forEach(x => {
       x.classList.toggle("active", x.dataset.mode === state.dmgMode);
@@ -6851,8 +6804,6 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
         masteryAtk: Number(g.masteryAtk || 0),
         masteryMag: Number(g.masteryMag || 0),
         masteryDex: Number(g.masteryDex || 0),
-        arenaAtk: Number(g.arenaAtk || 0),
-        arenaMag: Number(g.arenaMag || 0),
         defGear: g.defGear,
         dawnBuffs: normDawn,
       },
@@ -7474,8 +7425,6 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     document.getElementById("profMasteryMag").value = g.masteryMag;
     const mDexEl = document.getElementById("profMasteryDex");
     if (mDexEl) mDexEl.value = g.masteryDex ?? 50;
-    document.getElementById("profArenaAtk").value = g.arenaAtk;
-    document.getElementById("profArenaMag").value = g.arenaMag;
     const ds = g.defGear;
     const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
     setV("profDefEnPct", ds.dfPct);
@@ -7484,8 +7433,6 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     setV("profMdefEnFlat", ds.mdfFlat);
     setV("profMasteryDf", ds.masteryDf);
     setV("profMasteryMdf", ds.masteryMdf);
-    setV("profArenaDf", ds.arenaDf);
-    setV("profArenaMdf", ds.arenaMdf);
     setV("profCastDf", ds.castDf);
     setV("profCastMdf", ds.castMdf);
 
@@ -7552,7 +7499,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     if (sumEl) {
       sumEl.innerHTML = `
         <span>目前編輯：<b>${escapeHtml(b.name || "")}</b> ｜ ${b.dmgType === "magic" ? "智力" : "攻擊"}附魔 <b>+${en.pct.toFixed(1)}%</b> / <b>+${en.flat}</b>${hybrid ? ` ｜ ${altLbl}附魔 <b>+${enFor(b.dmgType === "magic" ? "phys" : "magic").pct.toFixed(1)}%</b> / <b>+${enFor(b.dmgType === "magic" ? "phys" : "magic").flat}</b>` : ""}（飾品暴 +${g.enchant.o.crit || 0}%）</span>
-        <span>鑄紋+一般精通：<strong>攻+${flatAtk} ／ 智+${flatMag}</strong> ｜ 競技精通：<strong>攻+${g.arenaAtk} ／ 智+${g.arenaMag}</strong> ｜ 晨曦中詞條：<strong>${activeDawnCnt} 條</strong></span>
+        <span>鑄紋+一般精通：<strong>攻+${flatAtk} ／ 智+${flatMag}</strong> ｜ 晨曦中詞條：<strong>${activeDawnCnt} 條</strong></span>
       `;
     }
   }
@@ -7723,8 +7670,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     });
   });
   ["profCastAtk:castAtk", "profCastMag:castMag",
-   "profMasteryAtk:masteryAtk", "profMasteryMag:masteryMag", "profMasteryDex:masteryDex",
-   "profArenaAtk:arenaAtk", "profArenaMag:arenaMag"].forEach(pair => {
+   "profMasteryAtk:masteryAtk", "profMasteryMag:masteryMag", "profMasteryDex:masteryDex"].forEach(pair => {
     const [id, key] = pair.split(":");
     const el = document.getElementById(id);
     if (!el) return;
@@ -7760,8 +7706,6 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     g.masteryAtk = 80;
     g.masteryMag = 80;
     g.masteryDex = 50;
-    g.arenaAtk = 60;
-    g.arenaMag = 60;
     syncGearCfgUI();
     renderAll();
   });
@@ -7775,7 +7719,6 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
   });
   ["profDefEnPct:dfPct", "profDefEnFlat:dfFlat", "profMdefEnPct:mdfPct", "profMdefEnFlat:mdfFlat",
    "profMasteryDf:masteryDf", "profMasteryMdf:masteryMdf",
-   "profArenaDf:arenaDf", "profArenaMdf:arenaMdf",
    "profCastDf:castDf", "profCastMdf:castMdf"].forEach(pair => {
     const [id, key] = pair.split(":");
     const el = document.getElementById(id);
@@ -9406,6 +9349,11 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
   const SOL_STATS = [["HP", "生命"], ["AT", "攻擊"], ["DF", "防禦"], ["MagicDF", "魔防"]];
   // 練兵場是整個帳號共用，與方案分開儲存；沒改過的欄位一律採拆包滿級
   const SOLDIER_KEY = "langrisser_soldier_tech_v1";
+  // 兵種科技；喚潮者「額外生效水兵科技」另外借四項（sol.extra_tech）
+  function soldierTechConds(sol) {
+    const of = id => ((GAME.soldier_tech || {})[String(id)] || {}).conditions || [], x = sol.extra_tech;
+    return x ? [...of(sol.army_id), ...of(x.army).filter(q => x.names.includes(q.name))] : of(sol.army_id);
+  }
   let solCfg = { level: 70, army: {}, unit: {}, ult: {}, cov: {}, actual: {} };
   try { solCfg = { ...solCfg, ...(JSON.parse(localStorage.getItem(SOLDIER_KEY)) || {}) }; } catch {}
   let solSort = "AT";
@@ -9517,10 +9465,9 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       const same = out.conditions.find(c => c.src === src && c.cond === cond && c.desc === desc);
       if (same) { same.effects.push(...effects); return; }
       const auto = solAutoState(b, sol, cond);
-      const forced = auto != null && !battleRole ? solOpt(b).trig[`${id}!`] : undefined; // 自動判斷的科技，使用者手動改過
+      const forced = auto != null ? solOpt(b).trig[`${id}!`] : undefined; // 自動判斷的科技，使用者手動改過
       const basic = SOL_DEFAULT_ON_RX.test(cond.replace(/：.*$/, "").trim());
-      const on = battleRole && !fitsBattleRole(cond) ? false : battleRole && BT_PLACE_RX.test(cond) ? solOpt(b).trig[id] ?? false : battleRole === "def" && cond === "被攻擊時" ? true
-        : forced ?? (auto != null ? auto : (solOpt(b).trig[id] ?? (src === "特性" ? isOffenseDefault(b, cond, effects) : basic || SOL_TECH_ON_RX.test(cond))));
+      const on = forced ?? (auto != null ? auto : (solOpt(b).trig[id] ?? (src === "特性" ? isOffenseDefault(b, cond, effects) : basic || SOL_TECH_ON_RX.test(cond))));
       out.conditions.push({ id, src, cond, desc, effects: [...effects], auto, forced: forced != null, basic, on: !!on, ...extra });
     };
     (t.passives || []).filter(keep).forEach(e => out.passives.push({ src: "特性", ...e }));
@@ -9542,7 +9489,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
       || (sol.melee_free === "在水中時" && /^(?:進入戰鬥前)?在水中(?:時|：)/.test(c.cond))));
     if (wet) Object.assign(wet, { meleeFree: true, desc: /近戰傷害減免/.test(wet.desc) ? wet.desc : `${wet.desc}，且不受近戰傷害減免` });
     else if (typeof sol.melee_free === "string") push("特性", `${sol.id}:mf`, sol.melee_free, `${sol.melee_free}，不受近戰傷害減免`, [], { meleeFree: true });
-    for (const q of ((GAME.soldier_tech || {})[String(sol.army_id)] || {}).conditions || []) {
+    for (const q of soldierTechConds(sol)) {
       q.desc.split("。").filter(Boolean).forEach((cl, i) => {
         const body = cl.replace(/^所有(?:步兵|槍兵|騎兵|飛兵|水兵|弓兵|刺客|法師|僧侶|魔物|[和、])+[，,]?/, "").replace(/^同時/, "");
         const id = `tech${q.id}_${i}`, src = `科技・${q.name}`;
@@ -9657,7 +9604,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     for (const c of mech.conditions) {
       if (c.lockedStar6 || !isTriggerOn(b, c) || (c.fbGroup && c.fbGroup !== skillFb)) continue;
       const effs = (c.effects || []).filter(e => reaches(c, e));
-      for (const e of effs) add(e, e.val, c.fbGroup ? "超絕特效" : short(c.src || "條件"), effs, !!c.fbGroup);
+      for (const e of effs) add(e, e.val * (b.fxPart?.[c.id] ?? 1), c.fbGroup ? "超絕特效" : short(c.src || "條件"), effs, !!c.fbGroup);
     }
     for (const sl of mech.sliders) {
       const v = getSliderVal(b, sl);
@@ -9693,7 +9640,7 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     const dTag = Number(state.defender.armyTag) || 0;
     if (!dTag) return { cls: 0, mod: 0, total: 0 };
     let cls = RESTRAINT_MAP.get(`${soldierTag(sol)}_${dTag}`) || 0;
-    if (cls < 0 && /無視兵種剋制/.test(sol.skill_desc || "")) cls = 0;
+    if (cls < 0 && /無視兵種[剋克]制/.test(sol.skill_desc || "")) cls = 0;
     let mod = 0;
     if (cls > 0) {
       for (const r of collectBuildRestraints(b)) if (r.kind === "relation_mod") mod += Math.round(Number(r.atk_pct || 0) * 1000) / 10;
