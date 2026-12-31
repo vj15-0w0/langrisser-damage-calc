@@ -819,13 +819,13 @@ def extract_game_data(game_dir: str, out_dir: Path | None = None):
 
     print(f"[1/4] Parsing protobuf descriptors from {meta_path} ...")
     schema, enums = build_descriptor_schema(meta_path.read_bytes())
-    # Inject hotfix SP Equipment protobuf fields added after PC client metadata build
+    # SP 裝備欄位一律用這裡的名稱：舊版主程式沒有這幾欄，新版則改叫 CanSP、SPStrengthenSkillId 等
     if "ConfigDataEquipmentInfo" in schema:
         eq_fmap = schema["ConfigDataEquipmentInfo"]
-        eq_fmap.setdefault(39, {"name": "IsSPEquip", "type": 8, "label": 1, "type_name": ""})
-        eq_fmap.setdefault(40, {"name": "SPSkillId", "type": 5, "label": 1, "type_name": ""})
-        eq_fmap.setdefault(42, {"name": "SPExtSkillIds", "type": 5, "label": 3, "type_name": ""})
-        eq_fmap.setdefault(45, {"name": "SPIcon", "type": 9, "label": 1, "type_name": ""})
+        eq_fmap[39] = {"name": "IsSPEquip", "type": 8, "label": 1, "type_name": ""}
+        eq_fmap[40] = {"name": "SPSkillId", "type": 5, "label": 1, "type_name": ""}
+        eq_fmap[42] = {"name": "SPExtSkillIds", "type": 5, "label": 3, "type_name": ""}
+        eq_fmap[45] = {"name": "SPIcon", "type": 9, "label": 1, "type_name": ""}
     print(f"      Found {len(schema)} message types, {len(enums)} enums.")
 
     print("[2/4] Reading UnityFS configdata bundles ...")
