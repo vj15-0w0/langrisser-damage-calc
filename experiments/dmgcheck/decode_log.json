@@ -329,6 +329,8 @@
 "sk_13171 critDmg",
 "sk_13172 multAdd",
 "sk_13189 specialDefDebuff",
+"sk_13193 restrainMag",
+"sk_13193 restrainPhys",
 "psk_13176 buffPctMag",
 "psk_13176 buffPctPhys",
 "sk_13176 buffPctMag",
