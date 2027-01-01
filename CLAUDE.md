@@ -65,6 +65,7 @@
 
 - 來源路徑：`C:\Users\vj\Desktop\LangrisserPc\client`、`C:\Users\vj\AppData\LocalLow\Unity\BlackJack_夢幻模擬戰\`，程式會自動抓最新檔。
 - 已實測的規則與驗證等級在 `docs/battle-formula.md`。
+- 要在訓練場實測時，先讀 `docs/training-ground-guide.md`（座標、流程、紅線）。
 
 ## 改完
 1. 只改頁面：`python rebuild.py`

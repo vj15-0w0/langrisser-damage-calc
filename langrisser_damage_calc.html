@@ -3170,6 +3170,12 @@ details.formula-note code { font-family: var(--mono); color: var(--ink-2); backg
     if (/^自身為\[?混合部隊/.test(t)) return isMixedTroop(b) === true;
     if (/^\[4件\]暴擊時/.test(t) && state.dmgMode === "normal") return false;
     const dTag = Number(state.defender.armyTag) || 0;
+    // 創世法則：使用中的技能本身要對敵方英雄兵種有一般克制（Restrain 21）；元素創滅的爆彈特效是 Restrain2（98），實測不觸發
+    if (/有特效的技能/.test(t)) {
+      const sk = SKILL_MAP.get(Number(b.skillId));
+      return !!dTag && !!sk && (sk.restrain || []).some(r => r.kind === "army" && !r.is_passive
+        && (Number(r.atk_pct) > 0 || Number(r.mag_pct) > 0) && (r.exclude ? Number(r.tag) !== dTag : Number(r.tag) === dTag));
+    }
     // 屠龍勳章、審判魔符、真十字架這類限定目標兵種的裝備：沒指定敵方兵種就不算，指定且符合才觸發
     if (!dTag && /^與「[^」]+」戰鬥時/.test(t)) return false;
     if (!dTag && /^與剋制的部隊/.test(t)) return Number(b.classCounter) > 0;
